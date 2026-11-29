@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/ai_reasoning_effort.dart';
 import 'package:anx_reader/models/ai_provider.dart';
+import 'package:anx_reader/service/ai/ai_key_rotator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +34,35 @@ AiProvider _fullProvider() => AiProvider(
     );
 
 void main() {
+  group('AiKeyRotator', () {
+    test('skips blank and disabled keys while preserving round-robin order',
+        () {
+      final provider = _fullProvider().copyWith(apiKeys: const [
+        AiApiKey(id: 'empty', key: ''),
+        AiApiKey(id: 'first', key: 'test-first'),
+        AiApiKey(id: 'spaces', key: '  '),
+        AiApiKey(id: 'disabled', key: 'test-disabled', enabled: false),
+        AiApiKey(id: 'second', key: 'test-second'),
+      ]);
+
+      expect(AiKeyRotator.getNextKey(provider.copyWith(keyIndex: 0)),
+          'test-first');
+      expect(AiKeyRotator.getNextKey(provider.copyWith(keyIndex: 1)),
+          'test-second');
+      expect(AiKeyRotator.getNextKey(provider.copyWith(keyIndex: 2)),
+          'test-first');
+    });
+
+    test('returns null when no enabled key has non-blank content', () {
+      final provider = _fullProvider().copyWith(apiKeys: const [
+        AiApiKey(id: 'spaces', key: '  '),
+        AiApiKey(id: 'disabled', key: 'test-disabled', enabled: false),
+      ]);
+
+      expect(AiKeyRotator.getNextKey(provider), isNull);
+    });
+  });
+
   group('AiProvider JSON', () {
     test('round-trips through toJson / fromJson', () {
       final provider = _fullProvider();
