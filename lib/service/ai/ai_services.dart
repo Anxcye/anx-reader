@@ -78,5 +78,13 @@ List<AiServiceOption> buildDefaultAiServices() {
       defaultApiKey: 'YOUR_API_KEY',
       defaultModel: 'openai/gpt-4o-mini',
     ),
+    AiServiceOption(
+      identifier: 'aimlapi',
+      title: 'AI/ML API',
+      logo: 'assets/images/aimlapi.png',
+      defaultUrl: 'https://api.aimlapi.com/v1/chat/completions',
+      defaultApiKey: 'YOUR_API_KEY',
+      defaultModel: 'openai/gpt-4o-mini',
+    ),
   ];
 }
