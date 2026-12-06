@@ -78,5 +78,13 @@ List<AiServiceOption> buildDefaultAiServices() {
       defaultApiKey: 'YOUR_API_KEY',
       defaultModel: 'openai/gpt-4o-mini',
     ),
+    AiServiceOption(
+      identifier: 'impact_relay',
+      title: 'Impact Relay',
+      logo: 'assets/images/impact_relay.png',
+      defaultUrl: 'https://api.impact-relay.com/v1/chat/completions',
+      defaultApiKey: 'YOUR_API_KEY',
+      defaultModel: 'gpt-6-luna',
+    ),
   ];
 }
