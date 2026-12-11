@@ -14,6 +14,7 @@ import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/network/http_proxy_overrides.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/utils/get_path/macos_migration.dart';
+import 'package:anx_reader/utils/get_path/storage_migration.dart';
 import 'package:anx_reader/utils/color_scheme.dart';
 import 'package:anx_reader/utils/error/common.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
@@ -59,7 +60,10 @@ Future<void> main() async {
 
   // If no migration needed, initialize paths normally
   if (!_needsMigration) {
-    initBasePath();
+    // 收尾上一次自定义存储位置迁移：切换路径并清理旧目录。
+    // 必须在这里做——数据库还没打开、日志还没 init，删旧数据不会撞文件占用。
+    await completePendingStorageMigration();
+    await initBasePath();
     AnxLog.init();
     AnxError.init();
     await DBHelper().initDB();
@@ -312,7 +316,8 @@ class _MigrationWrapperState extends State<_MigrationWrapper> {
 
   Future<void> _onMigrationComplete() async {
     // Initialize paths and DB after migration
-    initBasePath();
+    await completePendingStorageMigration();
+    await initBasePath();
     AnxLog.init();
     AnxError.init();
     await DBHelper().initDB();

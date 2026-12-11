@@ -836,6 +836,31 @@ class Prefs extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 迁移中途状态：数据已复制到新位置，等待下次启动完成切换并清理旧目录。
+  /// 在数据库和日志都还没打开的时候做删除，才不会撞上 Windows 的文件占用。
+  String? get pendingStorageMoveFrom =>
+      prefs.getString('pendingStorageMoveFrom');
+
+  set pendingStorageMoveFrom(String? value) {
+    if (value == null) {
+      prefs.remove('pendingStorageMoveFrom');
+    } else {
+      prefs.setString('pendingStorageMoveFrom', value);
+    }
+    notifyListeners();
+  }
+
+  String? get pendingStorageMoveTo => prefs.getString('pendingStorageMoveTo');
+
+  set pendingStorageMoveTo(String? value) {
+    if (value == null) {
+      prefs.remove('pendingStorageMoveTo');
+    } else {
+      prefs.setString('pendingStorageMoveTo', value);
+    }
+    notifyListeners();
+  }
+
   void saveAiConfig(String identifier, Map<String, String> config) {
     prefs.setString('aiConfig_$identifier', jsonEncode(config));
     notifyListeners();

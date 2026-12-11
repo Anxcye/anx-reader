@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:math';
+
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
@@ -8,16 +10,40 @@ import 'package:path_provider/path_provider.dart';
 
 String documentPath = '';
 
-/// Check if a path is accessible (can read and write)
+/// 本次运行解析出的数据根目录。
+///
+/// 启动阶段 initBasePath / AnxLog.init / DBHelper.initDB 会并发解析路径，
+/// 每次解析都会去探测自定义目录。探针文件名原先固定为 .anx_permission_test，
+/// 并发时互相踩踏：一方刚删掉探针，另一方 delete 就抛异常，异常被当成
+/// “权限已丢失”，进而把用户设置的自定义路径清空。缓存解析结果既修掉这个
+/// 竞态，也避免每次取路径都去戳一次磁盘。
+String? _cachedDocumentsPath;
+
+final Random _probeRandom = Random();
+
+/// 清除缓存，让下一次解析重新读取设置（切换存储位置后调用）
+void invalidateDocumentsPathCache() {
+  _cachedDocumentsPath = null;
+}
+
+/// 探测目录是否可写。
+///
+/// 探针文件名每次唯一，避免并发探测互相干扰；探针删除失败不影响判定结论。
 Future<bool> _isPathAccessible(String path) async {
   try {
     final dir = Directory(path);
     if (!dir.existsSync()) return false;
 
-    // Try to create and delete a test file to verify write permission
-    final testFile = File('$path${Platform.pathSeparator}.anx_permission_test');
-    await testFile.writeAsString('test');
-    await testFile.delete();
+    final probeName = '.anx_permission_test_${pid}_'
+        '${DateTime.now().microsecondsSinceEpoch}_'
+        '${_probeRandom.nextInt(1 << 32)}';
+    final probe = File('$path${Platform.pathSeparator}$probeName');
+    await probe.writeAsString('test', flush: true);
+    try {
+      await probe.delete();
+    } catch (_) {
+      // 删不掉只是留个临时文件，不代表目录不可写
+    }
     return true;
   } catch (e) {
     AnxLog.warning('Path not accessible: $path, error: $e');
@@ -25,19 +51,35 @@ Future<bool> _isPathAccessible(String path) async {
   }
 }
 
-Future<String> getAnxDocumentsPath() async {
+/// 获取数据根目录。
+///
+/// [refresh] 为 true 时忽略缓存重新解析。
+Future<String> getAnxDocumentsPath({bool refresh = false}) async {
+  if (!refresh && _cachedDocumentsPath != null) {
+    return _cachedDocumentsPath!;
+  }
+  final resolved = await _resolveAnxDocumentsPath();
+  _cachedDocumentsPath = resolved;
+  return resolved;
+}
+
+Future<String> _resolveAnxDocumentsPath() async {
   // Windows only: Check for custom storage path first
   if (AnxPlatform.isWindows) {
     final customPath = Prefs().customStoragePath;
-    if (customPath != null) {
-      // Verify the path is still accessible (permission may have been revoked)
-      if (await _isPathAccessible(customPath)) {
+    if (customPath != null && customPath.isNotEmpty) {
+      if (!Directory(customPath).existsSync()) {
+        // 目录确实不存在（盘符消失或被手动删除），这时才丢弃设置
+        AnxLog.warning('Custom storage path does not exist, '
+            'resetting to default: $customPath');
+        Prefs().customStoragePath = null;
+      } else if (await _isPathAccessible(customPath)) {
         return customPath;
       } else {
-        // Permission lost, clear the custom path
-        AnxLog.warning(
-            'Custom storage path no longer accessible, resetting to default');
-        Prefs().customStoragePath = null;
+        // 目录还在但此刻写不进去（杀毒软件、索引、临时占用）。
+        // 保留用户的设置，本次运行退回默认目录，下次启动再试。
+        AnxLog.warning('Custom storage path temporarily inaccessible, '
+            'keeping it configured: $customPath');
       }
     }
   }
@@ -49,37 +91,28 @@ Future<String> getAnxDocumentsPath() async {
       return directory.path;
     case AnxPlatformEnum.windows:
     case AnxPlatformEnum.linux:
-      return (await getApplicationSupportDirectory()).path;
     case AnxPlatformEnum.macos:
-      return (await getApplicationSupportDirectory()).path;
     case AnxPlatformEnum.ios:
       return (await getApplicationSupportDirectory()).path;
   }
 }
 
-Future<Directory> getAnxDocumentDir() async {
-  return Directory(await getAnxDocumentsPath());
+Future<Directory> getAnxDocumentDir({bool refresh = false}) async {
+  return Directory(await getAnxDocumentsPath(refresh: refresh));
 }
 
-void initBasePath() async {
-  Directory appDocDir = await getAnxDocumentDir();
+/// 初始化数据根目录并建好各子目录。
+///
+/// 必须 await：documentPath 是全局值，AnxLog.init / DBHelper.initDB 都依赖
+/// 它已经就绪，之前不 await 会让它们读到空字符串。
+Future<void> initBasePath({bool refresh = false}) async {
+  final appDocDir = await getAnxDocumentDir(refresh: refresh);
   documentPath = appDocDir.path;
   debugPrint('documentPath: $documentPath');
-  final fileDir = getFileDir();
-  final coverDir = getCoverDir();
-  final fontDir = getFontDir();
-  final bgimgDir = getBgimgDir();
-  if (!fileDir.existsSync()) {
-    fileDir.createSync(recursive: true);
-  }
-  if (!coverDir.existsSync()) {
-    coverDir.createSync(recursive: true);
-  }
-  if (!fontDir.existsSync()) {
-    fontDir.createSync(recursive: true);
-  }
-  if (!bgimgDir.existsSync()) {
-    bgimgDir.createSync(recursive: true);
+  for (final dir in [getFileDir(), getCoverDir(), getFontDir(), getBgimgDir()]) {
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
   }
 }
 
