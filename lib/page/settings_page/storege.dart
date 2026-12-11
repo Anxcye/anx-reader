@@ -128,13 +128,17 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
       });
 
       if (success) {
-        Prefs().customStoragePath = _selectedNewPath;
+        // 数据已全部复制到新位置。这里只登记待办，真正的切换与旧目录清理
+        // 放到下次启动执行：那时数据库和日志都还没打开，删除旧数据不会再
+        // 撞上 Windows 的文件占用（原实现在这里删，必然 errno=32）。
+        Prefs().pendingStorageMoveFrom = _currentStoragePath;
+        Prefs().pendingStorageMoveTo = _selectedNewPath;
         setState(() {
-          _currentStoragePath = _selectedNewPath;
           _selectedNewPath = null;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            duration: const Duration(seconds: 10),
             content: Text(L10n.of(context).storageMigrationSuccess),
           ),
         );
