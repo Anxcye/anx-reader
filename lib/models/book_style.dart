@@ -124,7 +124,7 @@ class BookStyle {
     if (fontsSize > 3 || fontsSize < 0.5) {
       fontsSize = 1.4;
     }
-    if (paragraphSpacing > 3 || paragraphSpacing < 0) {
+    if (paragraphSpacing > 5 || paragraphSpacing < 0) {
       paragraphSpacing = 1.5;
     }
 
