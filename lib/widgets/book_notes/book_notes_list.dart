@@ -1,4 +1,6 @@
+import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/constants/note_annotations.dart';
+import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/enums/hint_key.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/book.dart';
@@ -288,14 +290,20 @@ class BookNotesList extends ConsumerWidget {
   ) {
     final notifier = ref.read(bookNotesControllerProvider(book).notifier);
 
+    final colors = NoteFilterDefaults.availableColors(
+      presetColors: Prefs().annotationColors,
+      notes: state.allNotes,
+    );
+
     Widget colorButton(String color) {
-      final key = '${type.type}#$color';
+      final normalized = normalizeAnnotationColor(color);
+      final key = '${type.type}#$normalized';
       final selected = state.enabledTypeColors.contains(key);
       return IconButton(
-        onPressed: () => notifier.toggleTypeColor(type.type, color),
+        onPressed: () => notifier.toggleTypeColor(type.type, normalized),
         icon: Icon(
           selected ? EvaIcons.checkmark_circle_2 : Icons.circle,
-          color: Color(int.parse('0x99$color')),
+          color: annotationHexToColor(normalized, alpha: 0x99),
         ),
         iconSize: 35,
       );
@@ -309,8 +317,21 @@ class BookNotesList extends ConsumerWidget {
             onPressed: () => notifier.toggleTypeColors(type.type),
             icon: Icon(type.icon),
           ),
-          const Spacer(),
-          for (final color in notesColors) colorButton(color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final color in colors) colorButton(color),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -464,23 +485,61 @@ class BookNotesList extends ConsumerWidget {
                               );
                             }).toList(),
                           ),
-                          Row(
-                            children: notesColors.map((color) {
-                              return IconButton(
-                                icon: Icon(
-                                  currentColor == color
-                                      ? EvaIcons.checkmark_circle_2
-                                      : Icons.circle,
-                                  color: Color(int.parse('0x99$color')),
-                                  size: 30,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    currentColor = color;
-                                  });
-                                },
+                          Builder(
+                            builder: (context) {
+                              final normalizedCurrent =
+                                  normalizeAnnotationColor(currentColor);
+                              final presetColors = Prefs().annotationColors;
+                              final editColors = [
+                                ...presetColors,
+                                if (!presetColors.contains(normalizedCurrent))
+                                  normalizedCurrent,
+                              ];
+                              return Row(
+                                children: [
+                                  ...editColors.map((color) {
+                                    return IconButton(
+                                      icon: Icon(
+                                        normalizedCurrent == color
+                                            ? EvaIcons.checkmark_circle_2
+                                            : Icons.circle,
+                                        color: annotationHexToColor(color,
+                                            alpha: 0x99),
+                                        size: 30,
+                                      ),
+                                      onPressed: () {
+                                        setState(() {
+                                          currentColor = color;
+                                        });
+                                      },
+                                    );
+                                  }),
+                                  IconButton(
+                                    icon: const Icon(Icons.palette_outlined),
+                                    onPressed: () async {
+                                      final result =
+                                          await showAnnotationColorPickerDialog(
+                                        context: context,
+                                        initialColor: annotationHexToColor(
+                                            normalizedCurrent),
+                                        onPresetsChanged: () {
+                                          setState(() {});
+                                        },
+                                      );
+                                      if (result != null) {
+                                        if (result.saveAsPreset) {
+                                          Prefs().addAnnotationColor(
+                                              result.hexColor);
+                                        }
+                                        setState(() {
+                                          currentColor = result.hexColor;
+                                        });
+                                      }
+                                    },
+                                  ),
+                                ],
                               );
-                            }).toList(),
+                            },
                           ),
                         ],
                       ),

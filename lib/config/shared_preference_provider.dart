@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:core';
 
+import 'package:anx_reader/constants/note_annotations.dart';
 import 'package:anx_reader/enums/ai_prompts.dart';
 import 'package:anx_reader/enums/bgimg_alignment.dart';
 import 'package:anx_reader/enums/bgimg_type.dart';
@@ -438,12 +439,75 @@ class Prefs extends ChangeNotifier {
   }
 
   set annotationColor(String color) {
-    prefs.setString('annotationColor', color);
+    prefs.setString('annotationColor', normalizeAnnotationColor(color));
     notifyListeners();
   }
 
   String get annotationColor {
-    return prefs.getString('annotationColor') ?? '66CCFF';
+    final fallback = annotationColors.first;
+    final stored = prefs.getString('annotationColor');
+    if (stored == null || stored.trim().isEmpty) {
+      return fallback;
+    }
+    return normalizeAnnotationColor(stored, fallback: fallback);
+  }
+
+  List<String> get annotationColors {
+    final stored = prefs.getStringList('annotationColors');
+    if (stored == null || stored.isEmpty) {
+      return List<String>.from(notesColors);
+    }
+    final cleaned = <String>[];
+    final seen = <String>{};
+    for (final raw in stored) {
+      final normalized = normalizeAnnotationColor(raw, fallback: '');
+      if (normalized.isNotEmpty && seen.add(normalized)) {
+        cleaned.add(normalized);
+      }
+    }
+    return cleaned.isEmpty ? List<String>.from(notesColors) : cleaned;
+  }
+
+  set annotationColors(List<String> colors) {
+    final cleaned = <String>[];
+    final seen = <String>{};
+    for (final raw in colors) {
+      final normalized = normalizeAnnotationColor(raw, fallback: '');
+      if (normalized.isNotEmpty && seen.add(normalized)) {
+        cleaned.add(normalized);
+      }
+    }
+    final nextColors =
+        cleaned.isEmpty ? List<String>.from(notesColors) : cleaned;
+    prefs.setStringList('annotationColors', nextColors);
+    final current = prefs.getString('annotationColor');
+    if (current == null ||
+        !nextColors.contains(normalizeAnnotationColor(current, fallback: ''))) {
+      prefs.setString('annotationColor', nextColors.first);
+    }
+    notifyListeners();
+  }
+
+  bool addAnnotationColor(String color) {
+    final normalized = normalizeAnnotationColor(color, fallback: '');
+    if (normalized.isEmpty) return false;
+    final current = annotationColors;
+    if (current.contains(normalized)) return false;
+    annotationColors = [...current, normalized];
+    return true;
+  }
+
+  bool removeAnnotationColor(String color) {
+    final normalized = normalizeAnnotationColor(color, fallback: '');
+    if (normalized.isEmpty) return false;
+    final current = annotationColors;
+    if (current.length <= 1 || !current.contains(normalized)) return false;
+    annotationColors = current.where((item) => item != normalized).toList();
+    return true;
+  }
+
+  void resetAnnotationColors() {
+    annotationColors = List<String>.from(notesColors);
   }
 
   set ttsVolume(double volume) {

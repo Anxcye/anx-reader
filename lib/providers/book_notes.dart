@@ -126,7 +126,11 @@ class BookNotesController extends _$BookNotesController {
     final current = state.valueOrNull;
     if (current == null) return;
     final updated = Set<String>.from(current.enabledTypeColors);
-    for (final color in notesColors) {
+    final colors = NoteFilterDefaults.availableColors(
+      presetColors: Prefs().annotationColors,
+      notes: current.allNotes,
+    );
+    for (final color in colors) {
       final key = _filterKey(type, color);
       if (updated.contains(key)) {
         updated.remove(key);
@@ -161,7 +165,10 @@ class BookNotesController extends _$BookNotesController {
   void resetFilters() {
     final current = state.valueOrNull;
     if (current == null) return;
-    final defaults = NoteFilterDefaults.initialTypeColorSelection();
+    final defaults = NoteFilterDefaults.initialTypeColorSelection(
+      presetColors: Prefs().annotationColors,
+      notes: current.allNotes,
+    );
     _emit(
       _recomputeVisible(
         current.copyWith(
@@ -276,8 +283,31 @@ class BookNotesController extends _$BookNotesController {
     required List<BookNote> notes,
     BookNotesState? previous,
   }) {
-    final enabledTypeColors = previous?.enabledTypeColors ??
-        NoteFilterDefaults.initialTypeColorSelection();
+    final presetColors = Prefs().annotationColors;
+    final Set<String> enabledTypeColors;
+    if (previous == null) {
+      enabledTypeColors = NoteFilterDefaults.initialTypeColorSelection(
+        presetColors: presetColors,
+        notes: notes,
+      );
+    } else {
+      enabledTypeColors = Set<String>.from(previous.enabledTypeColors);
+      final previousKnownColors = NoteFilterDefaults.availableColors(
+        presetColors: presetColors,
+        notes: previous.allNotes,
+      ).toSet();
+      final currentColors = NoteFilterDefaults.availableColors(
+        presetColors: presetColors,
+        notes: notes,
+      );
+      for (final color in currentColors) {
+        if (!previousKnownColors.contains(color)) {
+          for (final type in notesType) {
+            enabledTypeColors.add(_filterKey(type.type, color));
+          }
+        }
+      }
+    }
     final showBookmarks = previous?.showBookmarks ?? true;
     final viewSort = previous?.viewSortMode ?? _viewSortFromPrefs();
     final exportSort = previous?.exportSortMode ?? _exportSortFromPrefs();
@@ -306,7 +336,7 @@ class BookNotesController extends _$BookNotesController {
   }
 }
 
-String _filterKey(String type, String color) => '$type#${color.toUpperCase()}';
+String _filterKey(String type, String color) => '$type#${normalizeAnnotationColor(color)}';
 
 List<BookNote> _filterAndSort(
   List<BookNote> notes,

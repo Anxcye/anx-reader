@@ -1,0 +1,59 @@
+name: Build Android (Manual)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+
+      - name: Get Dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Generate temporary release keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore android/app/keystore.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias anxreader \
+            -storepass anxreader123 \
+            -keypass anxreader123 \
+            -dname "CN=AnxReader, OU=Dev, O=Custom, L=Local, S=Local, C=CN"
+          cat << 'EOF' > android/key.properties
+          storePassword=anxreader123
+          keyPassword=anxreader123
+          keyAlias=anxreader
+          storeFile=keystore.jks
+          EOF
+
+      - name: Build Android APK
+        run: |
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+          flutter build apk --release --split-per-abi
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: anx-reader-v1.15.0-beta.3-custom-palette-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error

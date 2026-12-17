@@ -953,5 +953,12 @@
   "notesJsonImportInvalid": "Invalid notes JSON format",
   "settingsSyncWebdavUrlHint": "Enter a writable directory URL. The app creates an anx/ folder under it for sync data.",
   "settingsAdvancedTrustUserCertificates": "Trust user / custom CA certificates",
-  "settingsAdvancedTrustUserCertificatesDesc": "Allow HTTPS with user-installed or self-signed certificates (e.g. private Nextcloud). Off by default; keep off on untrusted networks."
+  "settingsAdvancedTrustUserCertificatesDesc": "Allow HTTPS with user-installed or self-signed certificates (e.g. private Nextcloud). Off by default; keep off on untrusted networks.",
+  "annotationColorPaletteTitle": "Annotation Color",
+  "annotationColorPresetsLabel": "Preset colors (tap to select, × to remove)",
+  "annotationColorAddPreset": "Add Preset & Apply",
+  "annotationColorResetSuccess": "Preset colors reset to default",
+  "annotationColorKeepAtLeastOne": "Keep at least one preset color",
+  "annotationColorRemovePresetTitle": "Remove Preset Color",
+  "annotationColorRemovePresetConfirm": "Remove this color from quick presets? Existing highlights will not be affected."
 }
