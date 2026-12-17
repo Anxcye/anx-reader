@@ -956,7 +956,7 @@
   "settingsAdvancedTrustUserCertificatesDesc": "允许使用用户安装或自签名证书的 HTTPS（如私有 Nextcloud）。默认关闭；在不可信网络请保持关闭。",
   "annotationColorPaletteTitle": "标注调色盘",
   "annotationColorPresetsLabel": "预设颜色（点击选择，点 × 移除）",
-  "annotationColorAddPreset": "添加预设并标注",
+  "annotationColorAddPreset": "存为预设",
   "annotationColorResetSuccess": "已恢复默认预设颜色",
   "annotationColorKeepAtLeastOne": "至少保留一个预设颜色",
   "annotationColorRemovePresetTitle": "移除预设颜色",

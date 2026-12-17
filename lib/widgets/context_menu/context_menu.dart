@@ -299,6 +299,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
   bool _showSearchMenu = false;
   String _searchQuery = '';
   bool _waitingForFirstMeasurement = true;
+  bool _temporarilyHidden = false;
   late BoxConstraints _menuConstraints;
   late double _bottomInset;
   int? _noteId;
@@ -494,12 +495,23 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
     _scheduleRecalculate();
   }
 
+  void _setTemporarilyHidden(bool hidden) {
+    if (_temporarilyHidden == hidden || !mounted) {
+      return;
+    }
+    setState(() {
+      _temporarilyHidden = hidden;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Positioned(
       left: _position.dx,
       top: _position.dy,
-      child: PointerInterceptor(
+      child: Offstage(
+        offstage: _temporarilyHidden,
+        child: PointerInterceptor(
         child: Stack(
           children: [
             GestureDetector(
@@ -536,6 +548,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
                                   toggleSearchMenu: _toggleSearchMenu,
                                   openReaderNoteMenu: _openReaderNoteMenu,
                                   onNoteCreated: _handleNoteCreated,
+                                  onSetMenuHidden: _setTemporarilyHidden,
                                   axis: widget.axis,
                                   reverse: _reverse,
                                 ),
@@ -595,6 +608,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
               ),
             ),
           ],
+        ),
         ),
       ),
     );

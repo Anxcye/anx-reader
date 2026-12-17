@@ -30,6 +30,7 @@ class ExcerptMenu extends StatefulWidget {
   final void Function({bool? show, String? query}) toggleSearchMenu;
   final Future<void> Function(int noteId) openReaderNoteMenu;
   final void Function(int noteId) onNoteCreated;
+  final void Function(bool hidden)? onSetMenuHidden;
   final Axis axis;
   final bool reverse;
 
@@ -46,6 +47,7 @@ class ExcerptMenu extends StatefulWidget {
     required this.toggleSearchMenu,
     required this.openReaderNoteMenu,
     required this.onNoteCreated,
+    this.onSetMenuHidden,
     required this.axis,
     required this.reverse,
   });
@@ -222,6 +224,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
 
   Future<void> _openColorPalette() async {
     epubPlayerKey.currentState?.setSelectionClearLocked(true);
+    widget.onSetMenuHidden?.call(true);
     AnnotationColorPickerResult? result;
     try {
       result = await showAnnotationColorPickerDialog(
@@ -237,6 +240,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
       epubPlayerKey.currentState?.setSelectionClearLocked(false);
     }
     if (result == null) {
+      widget.onSetMenuHidden?.call(false);
       return;
     }
     if (result.saveAsPreset) {
@@ -256,6 +260,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     }
 
     epubPlayerKey.currentState?.setSelectionClearLocked(true);
+    widget.onSetMenuHidden?.call(true);
     try {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -295,6 +300,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
         }
       }
     } finally {
+      widget.onSetMenuHidden?.call(false);
       epubPlayerKey.currentState?.setSelectionClearLocked(false);
     }
   }

@@ -307,6 +307,8 @@ const AUTO_PAGE_POST_NEXT_RECHECK_INTERVAL_MS = 120;
 const AUTO_PAGE_POST_NEXT_RECHECK_MAX_ATTEMPTS = 12;
 const AUTO_PAGE_POST_NEXT_RECHECK_INITIAL_DELAY_MS = 80;
 
+const AUTO_PAGE_TURN_SETTLE_MS = 250;
+
 const getAutoPageState = (view) => {
   if (!view.__anxAutoPageState) {
     view.__anxAutoPageState = {
@@ -318,6 +320,10 @@ const getAutoPageState = (view) => {
       postNextRecheckTimer: null,
       postNextRecheckAttempts: 0,
       awaitingPageAdvanceFromKey: null,
+      isTurningPage: false,
+      turnSettleTimer: null,
+      scrollLockContainer: null,
+      scrollLockHandler: null,
     };
   }
   return view.__anxAutoPageState;
@@ -335,18 +341,35 @@ const clearAutoPagePostNextRecheck = (state) => {
   state.postNextRecheckTimer = null;
 };
 
+const clearAutoPageTurnSettle = (state) => {
+  if (!state.turnSettleTimer) return;
+  clearTimeout(state.turnSettleTimer);
+  state.turnSettleTimer = null;
+};
+
+const detachSelectionScrollLock = (state) => {
+  if (state.scrollLockContainer && state.scrollLockHandler) {
+    state.scrollLockContainer.removeEventListener('scroll', state.scrollLockHandler);
+  }
+  state.scrollLockContainer = null;
+  state.scrollLockHandler = null;
+};
+
 const resetAutoPageSessionState = (state) => {
   state.currentPageKey = null;
   state.triggeredPages.clear();
   state.pendingFromPageKey = null;
   state.postNextRecheckAttempts = 0;
   state.awaitingPageAdvanceFromKey = null;
+  state.isTurningPage = false;
 };
 
 const startAutoPageSession = (view) => {
   const state = getAutoPageState(view);
   clearAutoPageTimer(state);
   clearAutoPagePostNextRecheck(state);
+  clearAutoPageTurnSettle(state);
+  detachSelectionScrollLock(state);
   state.sessionId += 1;
   resetAutoPageSessionState(state);
   return state;
@@ -356,6 +379,8 @@ const stopAutoPageSession = (view) => {
   const state = getAutoPageState(view);
   clearAutoPageTimer(state);
   clearAutoPagePostNextRecheck(state);
+  clearAutoPageTurnSettle(state);
+  detachSelectionScrollLock(state);
   resetAutoPageSessionState(state);
 };
 
@@ -607,13 +632,62 @@ const setSelectionHandler = (view, doc, index) => {
     // go to the next page when selecting to the end of a page
     // this makes it possible to select across pages
 
+    const getPaginatorContainer = () =>
+      view.shadowRoot
+        ?.querySelector('foliate-paginator')
+        ?.shadowRoot
+        ?.querySelector('#container') ?? null;
+
+    const attachSelectionScrollLock = (container) => {
+      const state = getAutoPageState(view);
+      if (state.scrollLockContainer === container && state.scrollLockHandler) {
+        return;
+      }
+      detachSelectionScrollLock(state);
+
+      const preventScroll = () => {
+        if (state.isTurningPage || state.awaitingPageAdvanceFromKey) return;
+        const activeRange = getSelectionRange(doc.getSelection());
+        if (!activeRange) {
+          detachSelectionScrollLock(state);
+          return;
+        }
+        if (!view.lastLocation || !view.lastLocation.range) return;
+        if (typeof globalThis.originalScrollLeft !== 'number') return;
+
+        let compareEnd;
+        try {
+          compareEnd = activeRange.compareBoundaryPoints(
+            Range.END_TO_END,
+            view.lastLocation.range,
+          );
+        } catch {
+          return;
+        }
+        if (
+          compareEnd < 0
+          && Math.abs(container.scrollLeft - globalThis.originalScrollLeft) > 1
+        ) {
+          container.scrollLeft = globalThis.originalScrollLeft;
+        }
+      };
+
+      container.addEventListener('scroll', preventScroll, { passive: true });
+      state.scrollLockContainer = container;
+      state.scrollLockHandler = preventScroll;
+    };
+
     doc.addEventListener('selectstart', () => {
-      const container = view.shadowRoot.querySelector('foliate-paginator').shadowRoot.querySelector("#container");
+      const container = getPaginatorContainer();
       if (!container) return;
       globalThis.originalScrollLeft = container.scrollLeft;
       startAutoPageSession(view);
+      attachSelectionScrollLock(container);
     });
 
+    doc.addEventListener('pointerup', () => {
+      detachSelectionScrollLock(getAutoPageState(view));
+    });
 
     doc.addEventListener('selectionchange', () => {
       if (view.renderer.getAttribute('flow') !== 'paginated') return
@@ -621,14 +695,18 @@ const setSelectionHandler = (view, doc, index) => {
       if (!lastLocation) return
 
       const selRange = getSelectionRange(doc.getSelection())
-      if (!selRange) return
+      if (!selRange) {
+        detachSelectionScrollLock(getAutoPageState(view));
+        return
+      }
       if (!lastLocation.range) return;
 
-      const container = view.shadowRoot.querySelector('foliate-paginator').shadowRoot.querySelector("#container");
+      const container = getPaginatorContainer();
       if (!container) return;
 
       const state = getAutoPageState(view);
       if (state.sessionId === 0) {
+        globalThis.originalScrollLeft = container.scrollLeft;
         startAutoPageSession(view);
       }
 
@@ -643,6 +721,9 @@ const setSelectionHandler = (view, doc, index) => {
           clearAutoPagePostNextRecheck(state);
         }
         state.currentPageKey = pageKey;
+        if (!state.isTurningPage) {
+          globalThis.originalScrollLeft = container.scrollLeft;
+        }
       }
 
       if (state.pendingFromPageKey && state.pendingFromPageKey !== pageKey) {
@@ -683,9 +764,12 @@ const setSelectionHandler = (view, doc, index) => {
           state.pendingTimer = null;
           if (scheduledSessionId !== state.sessionId) return;
           state.triggeredPages.add(pageKey);
+          state.isTurningPage = true;
+          clearAutoPageTurnSettle(state);
+          detachSelectionScrollLock(state);
           try {
             await view.next();
-            const latestContainer = view.shadowRoot.querySelector('foliate-paginator').shadowRoot.querySelector("#container");
+            const latestContainer = getPaginatorContainer();
             if (latestContainer) {
               globalThis.originalScrollLeft = latestContainer.scrollLeft;
             }
@@ -696,6 +780,14 @@ const setSelectionHandler = (view, doc, index) => {
             state.awaitingPageAdvanceFromKey = pageKey;
             state.postNextRecheckAttempts = 0;
             clearAutoPagePostNextRecheck(state);
+            state.turnSettleTimer = setTimeout(() => {
+              state.turnSettleTimer = null;
+              state.isTurningPage = false;
+              const settledContainer = getPaginatorContainer();
+              if (settledContainer) {
+                globalThis.originalScrollLeft = settledContainer.scrollLeft;
+              }
+            }, AUTO_PAGE_TURN_SETTLE_MS);
             const runPostNextSelectionRecheck = () => {
               state.postNextRecheckTimer = null;
               if (scheduledSessionId !== state.sessionId) return;
@@ -721,20 +813,9 @@ const setSelectionHandler = (view, doc, index) => {
         return;
       }
 
-      const preventScroll = () => {
-        const selRange = getSelectionRange(doc.getSelection());
-        if (!selRange || !view.lastLocation || !view.lastLocation.range) return;
-
-        if (view.lastLocation.range.startContainer === selRange.endContainer) {
-          container.scrollLeft = globalThis.originalScrollLeft;
-        }
-      };
-
-      container.addEventListener('scroll', preventScroll);
-
-      doc.addEventListener('pointerup', () => {
-        container.removeEventListener('scroll', preventScroll);
-      }, { once: true });
+      if (!state.isTurningPage && !state.awaitingPageAdvanceFromKey) {
+        attachSelectionScrollLock(container);
+      }
     })
 
   }

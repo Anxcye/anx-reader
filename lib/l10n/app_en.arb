@@ -956,7 +956,7 @@
   "settingsAdvancedTrustUserCertificatesDesc": "Allow HTTPS with user-installed or self-signed certificates (e.g. private Nextcloud). Off by default; keep off on untrusted networks.",
   "annotationColorPaletteTitle": "Annotation Color",
   "annotationColorPresetsLabel": "Preset colors (tap to select, × to remove)",
-  "annotationColorAddPreset": "Add Preset & Apply",
+  "annotationColorAddPreset": "Save Preset",
   "annotationColorResetSuccess": "Preset colors reset to default",
   "annotationColorKeepAtLeastOne": "Keep at least one preset color",
   "annotationColorRemovePresetTitle": "Remove Preset Color",

@@ -902,7 +902,7 @@
   "aiChatFontSize": "字體大小",
   "annotationColorPaletteTitle": "標註調色盤",
   "annotationColorPresetsLabel": "預設顏色（點擊選擇，點 × 移除）",
-  "annotationColorAddPreset": "新增預設並標註",
+  "annotationColorAddPreset": "存為預設",
   "annotationColorResetSuccess": "已恢復預設顏色",
   "annotationColorKeepAtLeastOne": "至少保留一個預設顏色",
   "annotationColorRemovePresetTitle": "移除預設顏色",

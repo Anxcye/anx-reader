@@ -33,8 +33,12 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
           final presets = Prefs().annotationColors;
           final currentHex = colorToAnnotationHex(pickedColor);
           final isAlreadyPreset = presets.contains(currentHex);
+          final colorScheme = Theme.of(context).colorScheme;
 
           return AlertDialog(
+            titlePadding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
+            contentPadding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+            actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -69,7 +73,7 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
                         pickedColor = color.withAlpha(0xFF);
                       });
                     },
-                    pickerAreaHeightPercent: 0.65,
+                    pickerAreaHeightPercent: 0.45,
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -78,34 +82,82 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
                   ),
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 10,
+                    runSpacing: 10,
                     children: presets.map((hex) {
                       final isSelected = hex == currentHex;
                       final canRemove = presets.length > 1;
-                      return InputChip(
-                        avatar: Icon(
-                          Icons.circle,
-                          size: 18,
-                          color: annotationHexToColor(hex, alpha: 0xCC),
+                      final swatchColor =
+                          annotationHexToColor(hex, alpha: 0xFF);
+                      final checkColor = swatchColor.computeLuminance() > 0.5
+                          ? Colors.black87
+                          : Colors.white;
+
+                      return SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned.fill(
+                              child: GestureDetector(
+                                onTap: () {
+                                  setStateDialog(() {
+                                    pickedColor = swatchColor;
+                                  });
+                                },
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: swatchColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? colorScheme.onSurface
+                                          : colorScheme.outlineVariant,
+                                      width: isSelected ? 2.5 : 1,
+                                    ),
+                                  ),
+                                  child: isSelected
+                                      ? Icon(
+                                          Icons.check,
+                                          size: 18,
+                                          color: checkColor,
+                                        )
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            if (canRemove)
+                              Positioned(
+                                top: -4,
+                                right: -4,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    Prefs().removeAnnotationColor(hex);
+                                    onPresetsChanged?.call();
+                                    setStateDialog(() {});
+                                  },
+                                  child: Container(
+                                    width: 16,
+                                    height: 16,
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.surfaceContainerHighest,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: colorScheme.outlineVariant,
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.close,
+                                      size: 11,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        label: Text(
-                          '#$hex',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        selected: isSelected,
-                        onPressed: () {
-                          setStateDialog(() {
-                            pickedColor = annotationHexToColor(hex);
-                          });
-                        },
-                        onDeleted: canRemove
-                            ? () {
-                                Prefs().removeAnnotationColor(hex);
-                                onPresetsChanged?.call();
-                                setStateDialog(() {});
-                              }
-                            : null,
                       );
                     }).toList(),
                   ),
