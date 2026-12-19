@@ -3,27 +3,31 @@ name: Build Windows (Manual)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  test:
     runs-on: windows-latest
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-
-      - name: Read Flutter version
-        id: flutter_version
-        run: echo "version=$(cat .github/flutter-version)" >> $env:GITHUB_OUTPUT
-
+        with:
+          ref: 5408c5a9aa7920d4bb60bfebdfefea2b08cd8ecc
+          persist-credentials: false
+      - name: Confirm OS and source SHA
+        shell: pwsh
+        run: |
+          if (-not $IsWindows) { throw 'Windows required' }
+          if ((git rev-parse HEAD).Trim() -ne '5408c5a9aa7920d4bb60bfebdfefea2b08cd8ecc') { throw 'Unexpected source revision' }
+          git rev-parse HEAD
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: ${{ steps.flutter_version.outputs.version }}
-
-      - run: flutter pub get
+          flutter-version: '3.47.2'
+      - name: Prepare pinned application dependencies
+        run: flutter pub get
       - run: flutter gen-l10n
       - run: dart run build_runner build --delete-conflicting-outputs
-      - run: flutter build windows
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-build
-          path: build/windows/x64/runner/Release/
+      - name: Test real SQLite WAL migration on Windows
+        run: flutter test --no-pub test/storage_migration_test.dart --reporter expanded
