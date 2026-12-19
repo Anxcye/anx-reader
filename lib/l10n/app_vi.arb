@@ -877,6 +877,7 @@
   "storageResetPath": "Đặt lại về mặc định",
   "storagePathNotEmpty": "Vui lòng chọn một thư mục trống",
   "storageMigrationSuccess": "Đã di chuyển xong. Vui lòng khởi động lại ứng dụng.",
+  "storageMigrationScheduled": "Khởi động lại Anx Reader để chuyển thư viện vào thư mục con mới tại vị trí đã chọn. Thư viện cũ vẫn được giữ lại làm bản sao lưu.",
   "storageMigrationFailed": "Di chuyển thất bại. Dữ liệu vẫn ở vị trí ban đầu.",
   "storagePathPermissionLost": "Không còn truy cập được đường dẫn lưu trữ tùy chỉnh. Dữ liệu đã được đặt lại về vị trí mặc định.",
   "storagePathNoPermission": "Không có quyền ghi vào thư mục đã chọn",

@@ -1,4 +1,13 @@
 ## 1.15.0
+- Fix(windows): Verify custom storage migrations on restart and keep the original library as a backup (#1035)
+- Feat(l10n): Add Persian translation and a language-picker entry (#1014)
+- Feat(l10n): Add Vietnamese translation and a language-picker entry (#1016)
+- Fix(reader): Keep horizontal EPUB swipes on page boundaries when animations are off (#899)
+- Fix(webdav): Use separate visible folders for connection tests and clean up after failures (#1023)
+- Fix(windows): Use the system's normal shutdown path to avoid hanging after the window closes (#1009)
+- Fix(pdf): Skip invalid outline bookmarks so they do not block PDF imports (#1037)
+- Fix(reader): Preserve paragraph spacing above 3 when reloading book styles (#1036)
+- Fix(ai): Skip blank keys during API key rotation (#1025)
 - Fix(reader): Keep oversized images within the content area in continuous scroll mode while preserving their aspect ratio (#1001) Thanks @mattuylee
 - Fix(desktop): Hide the window immediately on close and bound resource cleanup with timeouts to avoid shutdown freezes (#1000) Thanks @1Cookie2gavh
 - Fix(log): Keep the app usable when log files cannot be created, written, read, or exported (#999) Thanks @1Cookie2gavh
@@ -40,6 +49,15 @@
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
+- Fix(windows): 在重启时验证自定义存储迁移，并保留旧书库作为备份 (#1035)
+- Feat(l10n): 新增波斯语翻译和语言设置入口 (#1014)
+- Feat(l10n): 新增越南语翻译和语言设置入口 (#1016)
+- Fix(reader): 修复关闭翻页动画时横滑 EPUB 卡在两页之间的问题 (#899)
+- Fix(webdav): 为每次连接测试创建独立的可见目录，失败后也尝试清理 (#1023)
+- Fix(windows): 使用系统正常退出流程，避免关闭窗口后进程卡住 (#1009)
+- Fix(pdf): 跳过目录中失效的书签，避免它们阻断 PDF 导入 (#1037)
+- Fix(reader): 重新加载书籍样式时保留大于 3 的段间距 (#1036)
+- Fix(ai): 轮换 API 密钥时跳过空白密钥 (#1025)
 - Fix(reader): 连续滚动模式下将过大图片限制在内容区域内，并保持图片比例 (#1001) 感谢 @mattuylee
 - Fix(desktop): 关闭时立即隐藏窗口，并为资源清理设置超时，避免退出卡顿 (#1000) 感谢 @1Cookie2gavh
 - Fix(log): 日志文件无法创建、写入、读取或导出时安全降级，避免应用卡死或异常 (#999) 感谢 @1Cookie2gavh
