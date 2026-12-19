@@ -84,8 +84,9 @@ class _Fixture {
             directories.add(path);
             if (isProbe) {
               probePath = path;
-              if (addUnexpectedChild)
+              if (addUnexpectedChild) {
                 files['$path/other.txt'] = _sentinelContent;
+              }
             }
             response.statusCode = HttpStatus.created;
           }
@@ -131,8 +132,9 @@ class _Fixture {
         case 'DELETE':
           deletions.add(path);
           final directory = directories.remove(path);
-          if (directory)
+          if (directory) {
             files.removeWhere((name, _) => name.startsWith('$path/'));
+          }
           final removed = directory || files.remove(path) != null;
           response.statusCode =
               removed ? HttpStatus.noContent : HttpStatus.notFound;
