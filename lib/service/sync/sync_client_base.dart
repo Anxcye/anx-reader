@@ -34,6 +34,15 @@ abstract class SyncClientBase {
     CancelToken? cancelToken,
   });
 
+  /// Publish a complete database snapshot without first deleting the live copy.
+  /// A null [expected] means that the destination must not already exist.
+  Future<RemoteFile> uploadDatabase(
+    String localPath,
+    String remotePath, {
+    required RemoteFile? expected,
+    void Function(int sent, int total)? onProgress,
+  });
+
   /// Download a file from remote path to local path
   Future<void> downloadFile(
     String remotePath,
