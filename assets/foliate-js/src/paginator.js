@@ -590,10 +590,12 @@ export class Paginator extends HTMLElement {
     this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
     this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
     this.addEventListener('touchend', this.#onTouchEnd.bind(this), opts)
+    this.addEventListener('touchcancel', this.#onTouchCancel.bind(this), opts)
     this.addEventListener('load', ({ detail: { doc } }) => {
       doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
       doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
       doc.addEventListener('touchend', this.#onTouchEnd.bind(this), opts)
+      doc.addEventListener('touchcancel', this.#onTouchCancel.bind(this), opts)
     })
 
     this.#mediaQueryListener = () => {
@@ -798,7 +800,7 @@ export class Paginator extends HTMLElement {
     if (this.#isSnapping) return
     
     const state = touchState ?? this.#touchState
-    const velocity = this.#vertical ? vy : vx
+    const velocity = this.#vertical ? vy : state?.manualDrag && this.#rtl ? -vx : vx
     const { pages, size } = this
     if (!pages || size === 0) return
 
@@ -840,7 +842,7 @@ export class Paginator extends HTMLElement {
     const distance = Math.abs(targetOffset - currentOffset)
     const duration = Math.max(200, Math.min(300, 250 * (distance / (size || 1))))
 
-    const pageArg = this.#rtl ? -targetPage : targetPage
+    const pageArg = this.#rtl && !state?.manualDrag ? -targetPage : targetPage
     this.#isSnapping = true
     
     return this.#scrollToPage(pageArg, 'snap', { animate: true, duration })
@@ -887,7 +889,8 @@ export class Paginator extends HTMLElement {
     }))
   }
   #onTouchMove(e) {
-    if (window.getSelection()?.toString()) return
+    if (window.getSelection()?.toString() ||
+        e.target.ownerDocument?.getSelection()?.toString()) return
 
     const touch = e.changedTouches[0]
     const state = this.#touchState
@@ -977,8 +980,24 @@ export class Paginator extends HTMLElement {
 
     if (horizontalDrag && horizontalAxis) {
       this.#touchScrolled = true
-      // rely on native scrolling for horizontal paging
+      if (!this.hasAttribute('animated') && e.cancelable) {
+        // Native momentum can overwrite an instant snap after touchend. Own
+        // just this horizontal drag so releasing it lands on the chosen page.
+        e.preventDefault()
+        state.manualDrag = true
+        const { size } = this
+        const start = state.startScroll
+        const displacement = Math.max(-size, Math.min(size, deltaX))
+        this.#container.scrollLeft = start - displacement
+      }
     }
+  }
+  #onTouchCancel() {
+    const state = this.#touchState
+    if (!state?.manualDrag) return
+    this.#touchState = null
+    this.#touchScrolled = false
+    this.#scrollTo(state.startScroll, 'anchor')
   }
   #onTouchEnd(e) {
     const state = this.#touchState
@@ -1021,9 +1040,10 @@ export class Paginator extends HTMLElement {
     // at this point I'm basically throwing `requestAnimationFrame` at
     // anything that doesn't work
     requestAnimationFrame(() => {
+      if (this.#touchState !== state) return
       if (globalThis.visualViewport.scale === 1 && state)
         Promise.resolve(this.snap(state.vx, state.vy, state))
-          .finally(() => { this.#touchState = null })
+          .finally(() => { if (this.#touchState === state) this.#touchState = null })
       else this.#touchState = null
     })
   }
