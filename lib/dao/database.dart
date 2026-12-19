@@ -97,9 +97,37 @@ CREATE TABLE tb_groups (
 )
 ''';
 
+/// Coalesce first access from startup and the shelf. A restore can wait for
+/// the open in progress, close it, and then replace the file on disk.
+class DatabaseConnection {
+  DatabaseConnection(this._open);
+  final Future<Database> Function() _open;
+  Future<Database>? _current;
+  Future<void>? _closing;
+
+  Future<Database> get() {
+    final closing = _closing;
+    if (closing != null) return closing.then((_) => get());
+    return _current ??=
+        Future<Database>.sync(_open).onError<Object>((error, stack) {
+      _current = null;
+      Error.throwWithStackTrace(error, stack);
+    });
+  }
+
+  Future<void> close() {
+    final current = _current;
+    if (current == null) return _closing ?? Future.value();
+    return _closing ??= current.then((db) => db.close()).whenComplete(() {
+      _current = null;
+      _closing = null;
+    });
+  }
+}
+
 class DBHelper {
   static final DBHelper _instance = DBHelper._internal();
-  static Database? _database;
+  static final _connection = DatabaseConnection(_instance._openDatabase);
   static bool updatedDB = false;
 
   factory DBHelper() {
@@ -108,13 +136,11 @@ class DBHelper {
 
   DBHelper._internal();
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await initDB();
-    return _database!;
-  }
+  Future<Database> get database => _connection.get();
 
-  Future<Database> initDB() async {
+  Future<Database> initDB() => database;
+
+  Future<Database> _openDatabase() async {
     int dbVersion = currentDbVersion;
     switch (AnxPlatform.type) {
       case AnxPlatformEnum.macos:
@@ -125,9 +151,7 @@ class DBHelper {
         return await openDatabase(
           path,
           version: dbVersion,
-          onCreate: (db, version) async {
-            onUpgradeDatabase(db, 0, version);
-          },
+          onCreate: (db, version) => onUpgradeDatabase(db, 0, version),
           onUpgrade: onUpgradeDatabase,
         );
       case AnxPlatformEnum.ios:
@@ -144,19 +168,14 @@ class DBHelper {
           path,
           options: OpenDatabaseOptions(
             version: dbVersion,
-            onCreate: (db, version) async {
-              onUpgradeDatabase(db, 0, version);
-            },
+            onCreate: (db, version) => onUpgradeDatabase(db, 0, version),
             onUpgrade: onUpgradeDatabase,
           ),
         );
     }
   }
 
-  static Future<void> close() async {
-    await _database?.close();
-    _database = null;
-  }
+  static Future<void> close() => _connection.close();
 
   /// Checkpoint WAL to merge data into main database file
   /// Returns true if checkpoint was successful or not needed
@@ -339,6 +358,8 @@ class DBHelper {
         continue case2;
       case2:
       case 2:
+        // New libraries have no legacy files or cover styles to migrate.
+        if (oldVersion == 0) continue case4;
         // replave ' ' with '_' in db and cut file name to 25
         await db.execute(
             "UPDATE tb_books SET file_path = REPLACE(file_path, ' ', '_')");
