@@ -257,10 +257,10 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
       _copyDirectorySync(Directory('$extractPath${pathSeparator}bgimg'),
           getBgimgDir(path: docPath));
 
-      DBHelper.close();
+      await DBHelper.close();
       _copyDirectorySync(Directory('$extractPath${pathSeparator}databases'),
           await getAnxDataBasesDir());
-      DBHelper().initDB();
+      await DBHelper().initDB();
 
       await _restorePrefsFromBackup(extractPath);
 
