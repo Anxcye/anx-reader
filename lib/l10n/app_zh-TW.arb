@@ -835,6 +835,7 @@
   "storageResetPath": "恢復默認",
   "storagePathNotEmpty": "請選擇一個空文件夾",
   "storageMigrationSuccess": "遷移完成，請重啟應用。",
+  "storageMigrationScheduled": "重新啟動安讀後，書庫將移至所選位置下的新資料夾。原書庫會保留為備份。",
   "storageMigrationFailed": "遷移失敗，數據仍在原位置。",
   "storagePathPermissionLost": "自訂儲存路徑已不可存取，資料已重設至預設位置。",
   "storagePathNoPermission": "所選資料夾無寫入權限",

@@ -884,6 +884,7 @@
   "storageResetPath": "Reset to Default",
   "storagePathNotEmpty": "Please select an empty folder",
   "storageMigrationSuccess": "Migration completed. Please restart the app.",
+  "storageMigrationScheduled": "Restart Anx Reader to move your library into a new subfolder of the selected location. The original library is kept as a backup.",
   "storageMigrationFailed": "Migration failed. Data remains in the original location.",
   "storagePathPermissionLost": "Custom storage path is no longer accessible. Data has been reset to default location.",
   "storagePathNoPermission": "No write permission for the selected folder",

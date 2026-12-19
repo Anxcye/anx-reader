@@ -16,6 +16,7 @@ import 'package:anx_reader/widgets/settings/settings_title.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 class StorageSettings extends ConsumerStatefulWidget {
   const StorageSettings({super.key});
@@ -31,10 +32,8 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
   // Custom storage location state
   String? _selectedNewPath;
   bool _isMigrating = false;
-  String _migrationCurrentItem = '';
-  int _migrationProgress = 0;
-  int _migrationTotal = 6;
   String? _currentStoragePath;
+  String? _defaultStoragePath;
 
   @override
   void initState() {
@@ -45,10 +44,21 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
 
   Future<void> _loadCurrentPath() async {
     final path = await getAnxDocumentsPath();
-    if (mounted) {
-      setState(() {
-        _currentStoragePath = path;
-      });
+    final defaultPath =
+        AnxPlatform.isWindows ? await getDefaultStoragePath() : null;
+    if (!mounted) return;
+    setState(() {
+      _currentStoragePath = path;
+      _defaultStoragePath = defaultPath;
+    });
+    if (storageMigrationStartup == StorageMigrationStartup.failed) {
+      storageMigrationStartup = StorageMigrationStartup.none;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(L10n.of(context).storageMigrationFailed),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
     }
   }
 
@@ -78,10 +88,8 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
 
     // Check write permission by creating a test file
     try {
-      final testFile =
-          File('$result${Platform.pathSeparator}.anx_permission_test');
-      await testFile.writeAsString('test');
-      await testFile.delete();
+      final probe = await Directory(result).createTemp('.anx-permission-');
+      await probe.delete();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -100,62 +108,47 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
   }
 
   Future<void> _startMigration() async {
-    if (_selectedNewPath == null || _currentStoragePath == null) return;
-
-    setState(() {
-      _isMigrating = true;
-      _migrationProgress = 0;
-      _migrationCurrentItem = '';
-    });
-
-    final success = await performStorageMigration(
-      sourcePath: _currentStoragePath!,
-      destinationPath: _selectedNewPath!,
-      onProgress: (currentItem, progress, total) {
-        if (mounted) {
-          setState(() {
-            _migrationCurrentItem = currentItem;
-            _migrationProgress = progress;
-            _migrationTotal = total;
-          });
-        }
-      },
-    );
-
-    if (mounted) {
-      setState(() {
-        _isMigrating = false;
-      });
-
-      if (success) {
-        Prefs().customStoragePath = _selectedNewPath;
-        setState(() {
-          _currentStoragePath = _selectedNewPath;
-          _selectedNewPath = null;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(L10n.of(context).storageMigrationSuccess),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(L10n.of(context).storageMigrationFailed),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
+    if (_selectedNewPath == null ||
+        _currentStoragePath == null ||
+        hasPendingStorageMigration) return;
+    setState(() => _isMigrating = true);
+    var scheduled = false;
+    try {
+      await queueStorageMigration(_currentStoragePath!, _selectedNewPath!);
+      scheduled = true;
+    } catch (_) {
+      // The active library has not been touched.
     }
+    if (!mounted) return;
+    setState(() {
+      _isMigrating = false;
+      if (scheduled) _selectedNewPath = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Text(
+          scheduled
+              ? L10n.of(context).storageMigrationScheduled
+              : L10n.of(context).storageMigrationFailed,
+        ),
+        backgroundColor: scheduled ? null : Theme.of(context).colorScheme.error,
+      ),
+    );
+  }
+
+  bool get _isDefaultLocation {
+    final current = _currentStoragePath;
+    final root = _defaultStoragePath;
+    return current != null &&
+        root != null &&
+        (p.equals(root, current) || p.isWithin(root, current));
   }
 
   Future<void> _resetToDefaultPath() async {
-    final defaultPath = await getDefaultStoragePath();
-    if (_currentStoragePath == defaultPath) return;
-
-    setState(() {
-      _selectedNewPath = defaultPath;
-    });
+    final defaultPath = _defaultStoragePath;
+    if (defaultPath == null || _isDefaultLocation) return;
+    setState(() => _selectedNewPath = defaultPath);
   }
 
   @override
@@ -293,7 +286,9 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
                         if (_selectedNewPath == null)
                           Expanded(
                             child: AnxButton(
-                              onPressed: _selectNewPath,
+                              onPressed: hasPendingStorageMigration
+                                  ? null
+                                  : _selectNewPath,
                               child: Text(L10n.of(context).storageSelectPath),
                             ),
                           )
@@ -307,6 +302,8 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
                           ),
                         const SizedBox(width: 8),
                         if (Prefs().customStoragePath != null &&
+                            !_isDefaultLocation &&
+                            !hasPendingStorageMigration &&
                             _selectedNewPath == null)
                           AnxButton.outlined(
                             onPressed:
@@ -316,33 +313,11 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
                       ],
                     ),
                   ),
-                  // Migration progress
-                  if (_isMigrating) ...[
+                  if (hasPendingStorageMigration)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Column(
-                        children: [
-                          LinearProgressIndicator(
-                            value: _migrationTotal > 0
-                                ? _migrationProgress / _migrationTotal
-                                : null,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _migrationCurrentItem.isNotEmpty
-                                ? '${L10n.of(context).migrationCurrentItem}: $_migrationCurrentItem'
-                                : L10n.of(context).migrationPreparing,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          Text(
-                            '$_migrationProgress / $_migrationTotal',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                      ),
+                      padding: const EdgeInsets.all(16),
+                      child: Text(L10n.of(context).storageMigrationScheduled),
                     ),
-                  ],
                 ],
               ),
             ),

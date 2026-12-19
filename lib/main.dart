@@ -14,6 +14,7 @@ import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/network/http_proxy_overrides.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/utils/get_path/macos_migration.dart';
+import 'package:anx_reader/utils/get_path/storage_migration.dart';
 import 'package:anx_reader/utils/color_scheme.dart';
 import 'package:anx_reader/utils/error/common.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
@@ -41,6 +42,7 @@ MigrationCheckResult? _migrationCheckResult;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Prefs().initPrefs();
+  if (AnxPlatform.isWindows) await initialiseWindowsStorageSession();
   HttpOverrides.global = AnxHttpProxyOverrides();
 
   // Initialize desktop window with validated position
@@ -60,7 +62,7 @@ Future<void> main() async {
 
   // If no migration needed, initialize paths normally
   if (!_needsMigration) {
-    initBasePath();
+    await initBasePath();
     AnxLog.init();
     AnxError.init();
     await DBHelper().initDB();
@@ -334,8 +336,8 @@ class _MigrationWrapperState extends State<_MigrationWrapper> {
   bool _migrationComplete = false;
 
   Future<void> _onMigrationComplete() async {
-    // Initialize paths and DB after migration
-    initBasePath();
+    // Initialize paths and DB after macOS migration
+    await initBasePath(refresh: true);
     AnxLog.init();
     AnxError.init();
     await DBHelper().initDB();

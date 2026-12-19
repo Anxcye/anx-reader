@@ -884,6 +884,7 @@
   "storageResetPath": "恢复默认",
   "storagePathNotEmpty": "请选择一个空文件夹",
   "storageMigrationSuccess": "迁移完成，请重启应用。",
+  "storageMigrationScheduled": "重启安读后，书库将迁移到所选位置下的新文件夹。原书库会保留为备份。",
   "storageMigrationFailed": "迁移失败，数据仍在原位置。",
   "storagePathPermissionLost": "自定义存储路径已不可访问，数据已重置到默认位置。",
   "storagePathNoPermission": "所选文件夹无写入权限",
