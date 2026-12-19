@@ -559,11 +559,39 @@ const renderPage = async (page, getImageBlob) => {
     return url
 }
 
-const makeTOCItem = item => ({
-    label: item.title,
-    href: JSON.stringify(item.dest),
-    subitems: item.items.length ? item.items.map(makeTOCItem) : null,
-})
+const createPageResolver = pdf => {
+    const pages = new Map()
+    const resolve = async href => {
+        try {
+            const parsed = JSON.parse(href)
+            const dest = typeof parsed === 'string'
+                ? await pdf.getDestination(parsed) : parsed
+            if (!Array.isArray(dest) || !dest.length) return
+            const [page] = dest
+            const index = Number.isInteger(page) ? page
+                : page && typeof page === 'object' ? await pdf.getPageIndex(page) : undefined
+            if (Number.isInteger(index) && index >= 0 && index < pdf.numPages) return index
+        } catch {
+            // A stale outline reference is not a failure to open the PDF itself.
+        }
+    }
+    return href => {
+        if (!pages.has(href)) pages.set(href, resolve(href))
+        return pages.get(href)
+    }
+}
+
+const makeTOC = async (outline, resolvePage) => {
+    const toc = []
+    for (const item of outline ?? []) {
+        const href = JSON.stringify(item.dest)
+        const index = await resolvePage(href)
+        const subitems = await makeTOC(item.items, resolvePage)
+        if (index === undefined) toc.push(...subitems)
+        else toc.push({ label: item.title, href, subitems: subitems.length ? subitems : null })
+    }
+    return toc
+}
 
 export const makePDF = async file => {
     const data = new Uint8Array(await file.arrayBuffer())
@@ -577,8 +605,8 @@ export const makePDF = async file => {
         author: info?.Author,
     }
 
-    const outline = await pdf.getOutline()
-    book.toc = outline?.map(makeTOCItem)
+    const resolvePage = createPageResolver(pdf)
+    book.toc = await makeTOC(await pdf.getOutline(), resolvePage)
 
     const cache = new Map()
     book.sections = Array.from({ length: pdf.numPages }).map((_, i) => ({
@@ -601,20 +629,12 @@ export const makePDF = async file => {
     }
     book.isExternal = uri => /^\w+:/i.test(uri)
     book.resolveHref = async href => {
-        const parsed = JSON.parse(href)
-        const dest = typeof parsed === 'string'
-            ? await pdf.getDestination(parsed) : parsed
-        if (!dest || !dest[0]) return { index: 0 }
-        const index = await pdf.getPageIndex(dest[0])
-        return { index }
+        const index = await resolvePage(href)
+        if (index !== undefined) return { index }
     }
     book.splitTOCHref = async href => {
-        const parsed = JSON.parse(href)
-        const dest = typeof parsed === 'string'
-            ? await pdf.getDestination(parsed) : parsed
-        if (!dest || !dest[0]) return [0, null]
-        const index = await pdf.getPageIndex(dest[0])
-        return [index, null]
+        const index = await resolvePage(href)
+        return index === undefined ? [] : [index, null]
     }
     book.getTOCFragment = doc => doc.documentElement
     book.getCover = async () => renderPage(await pdf.getPage(1), true)
