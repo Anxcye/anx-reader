@@ -18,6 +18,7 @@ import 'package:anx_reader/utils/color_scheme.dart';
 import 'package:anx_reader/utils/error/common.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/log/common.dart';
+import 'package:anx_reader/utils/windows_close_handoff.dart';
 import 'package:anx_reader/utils/window_position_validator.dart';
 import 'package:anx_reader/providers/sync.dart';
 import 'package:audio_service/audio_service.dart';
@@ -100,6 +101,7 @@ class MyApp extends ConsumerStatefulWidget {
 class _MyAppState extends ConsumerState<MyApp>
     with WidgetsBindingObserver, WindowListener {
   static const Locale _englishFallbackLocale = Locale('en');
+  final _windowsClose = WindowsCloseHandoff();
 
   @override
   void initState() {
@@ -116,6 +118,34 @@ class _MyAppState extends ConsumerState<MyApp>
 
   @override
   Future<void> onWindowClose() async {
+    if (AnxPlatform.isWindows) {
+      await _windowsClose.run(
+        prepare: _releaseWindowResources,
+        handOff: () async {
+          AnxLog.info('onWindowClose: handing over to default close path');
+          await _shutdownStep('hand over to default close path', () async {
+            await windowManager.setPreventClose(false);
+            await windowManager.close();
+          }, const Duration(seconds: 2));
+        },
+        forceExit: () {
+          AnxLog.warning('onWindowClose: graceful exit timed out, forcing exit');
+          exit(0);
+        },
+      );
+      return;
+    }
+
+    await _releaseWindowResources();
+    final destroyed = await _shutdownStep('destroy window',
+        () => windowManager.destroy(), const Duration(seconds: 3));
+    if (!destroyed) {
+      AnxLog.warning('onWindowClose: forcing exit');
+      exit(0);
+    }
+  }
+
+  Future<void> _releaseWindowResources() async {
     // 关闭窗口时先立即隐藏窗口：原先要等 Server/WebView2/数据库全部释放完
     // 才真正关闭窗口，期间窗口会长时间「无响应」（实测十几秒）。
     // 现在每一步都带超时兜底，任何一步卡住都不再拖住关闭流程。
@@ -140,13 +170,6 @@ class _MyAppState extends ConsumerState<MyApp>
     await _shutdownStep(
         'close database', () => DBHelper.close(), const Duration(seconds: 3));
 
-    final destroyed = await _shutdownStep('destroy window',
-        () => windowManager.destroy(), const Duration(seconds: 3));
-    if (!destroyed) {
-      // 兜底：连窗口销毁都超时的话，直接结束进程，避免应用关不掉
-      AnxLog.warning('onWindowClose: forcing exit');
-      exit(0);
-    }
   }
 
   /// 执行一步关闭清理：记录耗时、设置超时；返回是否在超时内完成。
