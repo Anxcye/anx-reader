@@ -8,6 +8,7 @@ import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:webdav_client/webdav_client.dart';
 
 class WebdavClient extends SyncClientBase {
@@ -74,109 +75,86 @@ class WebdavClient extends SyncClientBase {
 
   @override
   Future<void> testFullCapabilities() async {
-    final timestamp = DateTime.now().microsecondsSinceEpoch;
-    // Some servers ignore hidden paths; isolate each test in a visible folder.
-    final testDir = 'anx/connection-test-$timestamp';
+    // Some servers ignore hidden paths. A random name makes this a separate
+    // visible probe even when multiple clients test at the same time.
+    final testDir = 'anx/connection-test-${const Uuid().v4()}';
     final testFile = '$testDir/test.txt';
-    io.File? localTestFile;
-    io.File? downloadTestFile;
+    io.Directory? localProbe;
+    var ownsRemoteProbe = false;
+    var uploadAttempted = false;
 
     try {
       AnxLog.info('WebDAV full test: Starting comprehensive test');
-
-      // 1. Create local temporary test file
-      final tempDir = await getAnxTempDir();
-      localTestFile = io.File('${tempDir.path}/webdav_test_$timestamp.txt');
-
+      localProbe = await (await getAnxTempDir()).createTemp('webdav-test-');
+      final localTestFile = io.File('${localProbe.path}/upload.txt');
+      final downloadTestFile = io.File('${localProbe.path}/download.txt');
       final testContent = 'Anx Reader WebDAV Test\n'
           'Test Time: ${DateTime.now()}\n'
           'Platform: ${AnxPlatform.type.name}\n'
-          'Timestamp: $timestamp\n';
-
+          'Probe: $testDir\n';
       await localTestFile.writeAsString(testContent);
-      AnxLog.info('WebDAV full test: Created local test file');
 
-      // 2. Create remote test directory
       try {
-        await mkdirAll(testDir);
-        AnxLog.info('WebDAV full test: Created remote directory');
+        await mkdirAll('anx');
+        // The library's mkdirAll also treats 405 (already exists) as success.
+        // Only a 201 response proves this call created the probe collection.
+        final response = await _client.c.wdMkcol(_client, '/$testDir');
+        if (response.statusCode != io.HttpStatus.created) {
+          throw StateError('MKCOL returned ${response.statusCode}');
+        }
+        ownsRemoteProbe = true;
       } catch (e) {
         AnxLog.severe('WebDAV full test: Failed to create directory: $e');
         throw Exception('Failed to create test directory');
       }
 
-      // 3. Upload test file
       try {
-        await uploadFile(localTestFile.path, testFile, replace: true);
-        AnxLog.info('WebDAV full test: Uploaded test file');
+        uploadAttempted = true;
+        await uploadFile(localTestFile.path, testFile, replace: false);
       } catch (e) {
         AnxLog.severe('WebDAV full test: Failed to upload file: $e');
         throw Exception('Failed to upload test file');
       }
 
-      // 4. Download and verify content
+      final String downloadedContent;
       try {
-        downloadTestFile =
-            io.File('${tempDir.path}/webdav_download_test_$timestamp.txt');
         await downloadFile(testFile, downloadTestFile.path);
-        final downloadedContent = await downloadTestFile.readAsString();
-        AnxLog.info('WebDAV full test: Downloaded test file');
-
-        if (downloadedContent != testContent) {
-          AnxLog.severe(
-              'WebDAV full test: Content mismatch\nExpected: $testContent\nGot: $downloadedContent');
-          throw Exception('Test file content mismatch, data integrity issue');
-        }
-        AnxLog.info('WebDAV full test: Content verification passed');
+        downloadedContent = await downloadTestFile.readAsString();
       } catch (e) {
-        if (e.toString().contains('content mismatch')) {
-          rethrow;
-        }
         AnxLog.severe('WebDAV full test: Failed to download file: $e');
         throw Exception('Failed to download test file');
       }
-
-      // 5. Delete remote test file
-      try {
-        await remove(testFile);
-        AnxLog.info('WebDAV full test: Deleted remote test file');
-      } catch (e) {
-        AnxLog.warning('WebDAV full test: Failed to delete test file: $e');
-        // Don't throw here, test is essentially successful
-      }
-
-      // 6. Try to delete test directory (may fail if not empty, that's ok)
-      try {
-        await remove(testDir);
-        AnxLog.info('WebDAV full test: Deleted test directory');
-      } catch (e) {
-        AnxLog.info(
-            'WebDAV full test: Could not delete test directory (may not be empty)');
-        // Ignore error - directory might not be empty or already deleted
-      }
-
-      // 7. Clean up local files
-      if (await localTestFile.exists()) {
-        await localTestFile.delete();
-      }
-      if (await downloadTestFile.exists()) {
-        await downloadTestFile.delete();
+      if (downloadedContent != testContent) {
+        AnxLog.severe(
+            'WebDAV full test: Downloaded test content did not match');
+        throw Exception('Test file content mismatch, data integrity issue');
       }
 
       AnxLog.info('WebDAV full test: All tests passed successfully');
-    } catch (e) {
-      // Clean up resources on error
-      try {
-        if (localTestFile != null && await localTestFile.exists()) {
-          await localTestFile.delete();
+    } finally {
+      if (ownsRemoteProbe) {
+        if (uploadAttempted) {
+          try {
+            await remove(testFile);
+          } catch (e) {
+            AnxLog.warning(
+                'WebDAV full test: Could not clean up test file: $e');
+          }
         }
-        if (downloadTestFile != null && await downloadTestFile.exists()) {
-          await downloadTestFile.delete();
+        try {
+          // WebDAV DELETE can be recursive. Never delete an unverified or
+          // non-empty collection, even though this probe has a random name.
+          if ((await readDir(testDir)).isEmpty) await remove(testDir);
+        } catch (e) {
+          AnxLog.warning(
+              'WebDAV full test: Could not clean up test directory: $e');
         }
-      } catch (cleanupError) {
-        AnxLog.warning('WebDAV full test: Cleanup error: $cleanupError');
       }
-      rethrow;
+      try {
+        if (localProbe != null) await localProbe.delete(recursive: true);
+      } catch (e) {
+        AnxLog.warning('WebDAV full test: Could not clean up local files: $e');
+      }
     }
   }
 
