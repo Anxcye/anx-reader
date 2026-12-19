@@ -55,6 +55,31 @@ export class TOCProgress {
     }
 }
 
+export const buildTOCWithProgress = (toc, sections, location) => {
+    if (!toc?.length) return []
+    // Keep the first match, just like findIndex, when multiple sections share a URL.
+    const indexByHref = new Map()
+    for (const [i, { href }] of sections.entries())
+        if (!indexByHref.has(href)) indexByHref.set(href, i)
+
+    const currentHref = location?.tocItem?.href?.split('#', 1)[0]
+    const current = indexByHref.get(currentHref) ?? 0
+    const start = sections[current]?.fraction || 0
+    const end = sections[current + 1]?.fraction || 1
+    const totalPages = (location?.chapterLocation?.total || 1) / (end - start)
+
+    const buildItems = (items, level) => items?.map(({ label, href, id, subitems }) => {
+        const index = href ? indexByHref.get(href.split('#', 1)[0]) : undefined
+        const startPercentage = sections[index]?.fraction ?? 0
+        return {
+            label, href, id, level, startPercentage,
+            startPage: Math.ceil(startPercentage * totalPages),
+            subitems: buildItems(subitems, level + 1),
+        }
+    }) ?? []
+    return buildItems(toc, 1)
+}
+
 export class SectionProgress {
     constructor(sections, sizePerLoc, sizePerTimeUnit) {
         this.sizes = sections.map(s => s.linear != 'no' && s.size > 0 ? s.size : 0)
