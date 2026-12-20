@@ -1,5 +1,7 @@
 ## 1.15.0
 - Perf(reader): Speed up table-of-contents generation in large books (#1042) Thanks @zolicat
+- Fix(backup): Verify ZIP backups before restoring on restart, and keep the original library (#1043) Thanks @zolicat
+- Fix(webdav): Verify database snapshots before publishing and preserve the remote copy when safe replacement is not supported (#1044) Thanks @zolicat
 - Fix(windows): Verify custom storage migrations on restart and keep the original library as a backup (#1035)
 - Feat(l10n): Add Persian translation and a language-picker entry (#1014)
 - Feat(l10n): Add Vietnamese translation and a language-picker entry (#1016)
@@ -51,6 +53,8 @@
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
 - Perf(reader): 加快大型书籍的目录生成 (#1042) 感谢 @zolicat
+- Fix(backup): 验证 ZIP 备份后在重启时恢复，并保留原书库 (#1043) 感谢 @zolicat
+- Fix(webdav): 校验数据库快照后再发布，服务端不支持安全替换时保留原备份 (#1044) 感谢 @zolicat
 - Fix(windows): 在重启时验证自定义存储迁移，并保留旧书库作为备份 (#1035)
 - Feat(l10n): 新增波斯语翻译和语言设置入口 (#1014)
 - Feat(l10n): 新增越南语翻译和语言设置入口 (#1016)
