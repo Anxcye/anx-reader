@@ -126,11 +126,10 @@ class Sync extends _$Sync {
     return true;
   }
 
-  Future<SyncDirection?> determineSyncDirection(
-      SyncDirection requestedDirection) async {
-    final client = _syncClient;
-    if (client == null) return null;
-
+  // Keep the revision the user saw, even if another device writes while
+  // the direction dialog is open.
+  Future<({SyncDirection direction, RemoteFile? remote})?> _planDatabaseSync(
+      SyncClientBase client, SyncDirection requestedDirection) async {
     String remoteDbFileName = 'database$currentDbVersion.db';
 
     // Check for version mismatch
@@ -175,7 +174,7 @@ class Sync extends _$Sync {
       if (await _rejectEmptyLibraryUploadIfNeeded()) {
         return null;
       }
-      return SyncDirection.upload;
+      return (direction: SyncDirection.upload, remote: null);
     }
 
     if (requestedDirection == SyncDirection.both) {
@@ -186,7 +185,8 @@ class Sync extends _$Sync {
                   .inSeconds
                   .abs() >
               5) {
-        return await _showSyncDirectionDialog(localDb, remoteDb);
+        final choice = await _showSyncDirectionDialog(localDb, remoteDb);
+        return choice == null ? null : (direction: choice, remote: remoteDb);
       }
     }
 
@@ -195,7 +195,7 @@ class Sync extends _$Sync {
         return null;
       }
     }
-    return requestedDirection;
+    return (direction: requestedDirection, remote: remoteDb);
   }
 
   Future<SyncDirection?> _showSyncDirectionDialog(
@@ -287,7 +287,6 @@ class Sync extends _$Sync {
       return;
     }
 
-    // Check if already syncing - MOVED BEFORE determineSyncDirection
     if (state.isSyncing) {
       AnxLog.info('Sync already in progress, skipping');
       return;
@@ -304,20 +303,16 @@ class Sync extends _$Sync {
 
     AnxLog.info('Sync ping success');
 
-    // Determine sync direction
-    SyncDirection? finalDirection = await determineSyncDirection(direction);
-    if (finalDirection == null) {
-      return; // User cancelled or no sync needed
-    }
-
-    changeState(state.copyWith(isSyncing: true));
-
-    if (Prefs().syncCompletedToast) {
-      AnxToast.show(L10n.of(navigatorKey.currentContext!).webdavSyncing);
-    }
-
     try {
-      await syncDatabase(finalDirection);
+      final plan = await _planDatabaseSync(client, direction);
+      if (plan == null) return;
+
+      changeState(state.copyWith(isSyncing: true));
+      if (Prefs().syncCompletedToast) {
+        AnxToast.show(L10n.of(navigatorKey.currentContext!).webdavSyncing);
+      }
+
+      await _syncDatabase(client, plan.direction, plan.remote);
 
       if (await isCurrentEmpty()) {
         await _showSyncAbortedDialog();
@@ -432,34 +427,22 @@ class Sync extends _$Sync {
     ref.read(syncStatusProvider.notifier).refresh();
   }
 
-  Future<void> syncDatabase(SyncDirection direction) async {
-    final client = _syncClient;
-    if (client == null) return;
-
-    String remoteDbFileName = 'database$currentDbVersion.db';
-    RemoteFile? remoteDb = await client.readProps('anx/$remoteDbFileName');
-
+  Future<void> _syncDatabase(SyncClientBase client, SyncDirection direction,
+      RemoteFile? remoteDb) async {
+    const remoteDbFileName = 'database$currentDbVersion.db';
     final databasePath = await getAnxDataBasesPath();
     final localDbPath = join(databasePath, 'app_database.db');
     io.File localDb = io.File(localDbPath);
 
+    RemoteFile? uploaded;
     try {
       switch (direction) {
         case SyncDirection.upload:
           if (await _rejectEmptyLibraryUploadIfNeeded()) {
             return;
           }
-          // Use VACUUM INTO to create a snapshot, avoiding database locking/closing
-          final snapshotPath = await DBHelper.prepareUploadSnapshot();
-          try {
-            await uploadFile(snapshotPath, 'anx/$remoteDbFileName');
-          } finally {
-            // Clean up snapshot file
-            final snapshotFile = io.File(snapshotPath);
-            if (snapshotFile.existsSync()) {
-              await snapshotFile.delete();
-            }
-          }
+          uploaded =
+              await _uploadDatabase(client, 'anx/$remoteDbFileName', remoteDb);
           break;
 
         case SyncDirection.download:
@@ -497,17 +480,8 @@ class Sync extends _$Sync {
             if (await _rejectEmptyLibraryUploadIfNeeded()) {
               return;
             }
-            // Use VACUUM INTO to create a snapshot, avoiding database locking/closing
-            final snapshotPath = await DBHelper.prepareUploadSnapshot();
-            try {
-              await uploadFile(snapshotPath, 'anx/$remoteDbFileName');
-            } finally {
-              // Clean up snapshot file
-              final snapshotFile = io.File(snapshotPath);
-              if (snapshotFile.existsSync()) {
-                await snapshotFile.delete();
-              }
-            }
+            uploaded = await _uploadDatabase(
+                client, 'anx/$remoteDbFileName', remoteDb);
           } else if (remoteDb.mTime!.isAfter(localDb.lastModifiedSync())) {
             // Use safe database download method
             final result = await DatabaseSyncManager.safeDownloadDatabase(
@@ -535,13 +509,44 @@ class Sync extends _$Sync {
       }
 
       // Update last sync time
-      RemoteFile? newRemoteDb = await client.readProps('anx/$remoteDbFileName');
+      final newRemoteDb =
+          uploaded ?? await client.readProps('anx/$remoteDbFileName');
       if (newRemoteDb != null) {
         Prefs().lastUploadBookDate = newRemoteDb.mTime;
       }
     } catch (e) {
       AnxLog.severe('Failed to sync database\n$e');
       rethrow;
+    }
+  }
+
+  Future<RemoteFile> _uploadDatabase(
+      SyncClientBase client, String path, RemoteFile? expected) async {
+    final snapshot = io.File(await DBHelper.prepareUploadSnapshot());
+    try {
+      changeState(state.copyWith(
+        direction: SyncDirection.upload,
+        fileName: basename(path),
+      ));
+      ref.read(syncStatusProvider.notifier).addUploading(path);
+      try {
+        return await client.uploadDatabase(
+          snapshot.path,
+          path,
+          expected: expected,
+          onProgress: (sent, total) {
+            changeState(state.copyWith(
+              isSyncing: true,
+              count: sent,
+              total: total,
+            ));
+          },
+        );
+      } finally {
+        ref.read(syncStatusProvider.notifier).removeUploading(path);
+      }
+    } finally {
+      if (await snapshot.exists()) await snapshot.delete();
     }
   }
 
