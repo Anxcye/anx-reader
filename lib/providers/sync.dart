@@ -268,6 +268,8 @@ class Sync extends _$Sync {
     );
   }
 
+  bool _syncInProgress = false;
+
   Future<void> syncData(
     SyncDirection direction,
     WidgetRef? ref, {
@@ -287,23 +289,18 @@ class Sync extends _$Sync {
       return;
     }
 
-    if (state.isSyncing) {
+    if (_syncInProgress || state.isSyncing) {
       AnxLog.info('Sync already in progress, skipping');
       return;
     }
-
-    // Test ping and initialize
+    // Hold this across planning, dialogs and publication. Shared progress
+    // state can briefly report false during transfer callbacks.
+    _syncInProgress = true;
     try {
       await client.ping();
       await _createAnxDir();
-    } catch (e) {
-      AnxLog.severe('Sync connection failed, ping failed2\n${e.toString()}');
-      return;
-    }
+      AnxLog.info('Sync ping success');
 
-    AnxLog.info('Sync ping success');
-
-    try {
       final plan = await _planDatabaseSync(client, direction);
       if (plan == null) return;
 
@@ -312,7 +309,7 @@ class Sync extends _$Sync {
         AnxToast.show(L10n.of(navigatorKey.currentContext!).webdavSyncing);
       }
 
-      await _syncDatabase(client, plan.direction, plan.remote);
+      if (!await _syncDatabase(client, plan.direction, plan.remote)) return;
 
       if (await isCurrentEmpty()) {
         await _showSyncAbortedDialog();
@@ -351,7 +348,7 @@ class Sync extends _$Sync {
       }
     } finally {
       changeState(state.copyWith(isSyncing: false));
-      // _deleteBackUpDb();
+      _syncInProgress = false;
     }
   }
 
@@ -427,8 +424,11 @@ class Sync extends _$Sync {
     ref.read(syncStatusProvider.notifier).refresh();
   }
 
-  Future<void> _syncDatabase(SyncClientBase client, SyncDirection direction,
-      RemoteFile? remoteDb) async {
+  Future<bool> _syncDatabase(
+    SyncClientBase client,
+    SyncDirection direction,
+    RemoteFile? remoteDb,
+  ) async {
     const remoteDbFileName = 'database$currentDbVersion.db';
     final databasePath = await getAnxDataBasesPath();
     final localDbPath = join(databasePath, 'app_database.db');
@@ -439,10 +439,13 @@ class Sync extends _$Sync {
       switch (direction) {
         case SyncDirection.upload:
           if (await _rejectEmptyLibraryUploadIfNeeded()) {
-            return;
+            return false;
           }
-          uploaded =
-              await _uploadDatabase(client, 'anx/$remoteDbFileName', remoteDb);
+          uploaded = await _uploadDatabase(
+            client,
+            'anx/$remoteDbFileName',
+            remoteDb,
+          );
           break;
 
         case SyncDirection.download:
@@ -452,25 +455,26 @@ class Sync extends _$Sync {
               client: client,
               remoteDbFileName: remoteDbFileName,
               onProgress: (received, total) {
-                changeState(state.copyWith(
-                  direction: SyncDirection.download,
-                  fileName: remoteDbFileName,
-                  isSyncing: received < total,
-                  count: received,
-                  total: total,
-                ));
+                changeState(
+                  state.copyWith(
+                    direction: SyncDirection.download,
+                    fileName: remoteDbFileName,
+                    isSyncing: received < total,
+                    count: received,
+                    total: total,
+                  ),
+                );
               },
             );
 
             if (!result.isSuccess) {
               await DatabaseSyncManager.showSyncErrorDialog(result);
               AnxLog.severe('Database sync failed: ${result.message}');
-              // Don't throw exception, let sync continue with file sync
-              return;
+              return false;
             }
           } else {
             await _showSyncAbortedDialog();
-            return;
+            return false;
           }
           break;
 
@@ -478,31 +482,35 @@ class Sync extends _$Sync {
           if (remoteDb == null ||
               remoteDb.mTime!.isBefore(localDb.lastModifiedSync())) {
             if (await _rejectEmptyLibraryUploadIfNeeded()) {
-              return;
+              return false;
             }
             uploaded = await _uploadDatabase(
-                client, 'anx/$remoteDbFileName', remoteDb);
+              client,
+              'anx/$remoteDbFileName',
+              remoteDb,
+            );
           } else if (remoteDb.mTime!.isAfter(localDb.lastModifiedSync())) {
             // Use safe database download method
             final result = await DatabaseSyncManager.safeDownloadDatabase(
               client: client,
               remoteDbFileName: remoteDbFileName,
               onProgress: (received, total) {
-                changeState(state.copyWith(
-                  direction: SyncDirection.download,
-                  fileName: remoteDbFileName,
-                  isSyncing: received < total,
-                  count: received,
-                  total: total,
-                ));
+                changeState(
+                  state.copyWith(
+                    direction: SyncDirection.download,
+                    fileName: remoteDbFileName,
+                    isSyncing: received < total,
+                    count: received,
+                    total: total,
+                  ),
+                );
               },
             );
 
             if (!result.isSuccess) {
               await DatabaseSyncManager.showSyncErrorDialog(result);
               AnxLog.severe('Database sync failed: ${result.message}');
-              // Don't throw exception, let sync continue with file sync
-              return;
+              return false;
             }
           }
           break;
@@ -514,6 +522,7 @@ class Sync extends _$Sync {
       if (newRemoteDb != null) {
         Prefs().lastUploadBookDate = newRemoteDb.mTime;
       }
+      return true;
     } catch (e) {
       AnxLog.severe('Failed to sync database\n$e');
       rethrow;

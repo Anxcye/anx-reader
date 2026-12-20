@@ -5,6 +5,7 @@ import 'package:anx_reader/service/sync/sync_client_base.dart';
 import 'package:anx_reader/utils/get_path/get_temp_dir.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -214,6 +215,11 @@ class WebdavClient extends SyncClientBase {
     );
   }
 
+  static final _strongETag = RegExp(r'^"[\x21\x23-\x7e]*"$');
+  static final _lockToken = RegExp(
+    r'^<(?:[A-Za-z][A-Za-z0-9+.-]*:[A-Za-z0-9._~:/+%=-]+|[0-9]+)>$',
+  );
+
   @override
   Future<RemoteFile> uploadDatabase(
     String localPath,
@@ -227,103 +233,246 @@ class WebdavClient extends SyncClientBase {
     if (length == 0) throw StateError('Empty database snapshot');
 
     final path = _safeEncodePath(remotePath);
-    final temp = '$path.pending-${const Uuid().v4()}';
-    final root = client.uri.replaceFirst(RegExp(r'/+$'), '');
-    final target = Uri.parse('$root/$path').replace(userInfo: '').toString();
+    final tag = expected?.eTag;
+    if (expected != null && (tag == null || !_strongETag.hasMatch(tag))) {
+      throw StateError(
+        'WebDAV did not provide a strong database revision; kept the remote database',
+      );
+    }
 
-    Future<int?> put(String destination, Stream<List<int>> bytes, int size,
-        {String? ifMatch, bool probe = false}) async {
+    final split = path.lastIndexOf('/');
+    if (split <= 0) throw ArgumentError('Database path needs a collection');
+    final parent = path.substring(0, split);
+    final stage = '$parent/database-upload-${const Uuid().v4()}';
+    final stagedFile = '$stage/snapshot.db';
+    final occupied = '$stage/occupied';
+    final probe = '$stage/probe';
+    final root = client.uri.replaceFirst(RegExp(r'/+$'), '');
+    String destination(String value) =>
+        Uri.parse('$root/$value').replace(userInfo: '').toString();
+
+    Future<int?> put(
+      String name,
+      Stream<List<int>> bytes,
+      int size, {
+      bool sendProgress = false,
+    }) async {
       final response = await client.c.req<void>(
         client,
         'PUT',
-        destination,
+        name,
         data: bytes,
-        onSendProgress: probe ? null : onProgress,
+        onSendProgress: sendProgress ? onProgress : null,
         optionsHandler: (options) {
           options.headers!['content-length'] = size;
-          if (ifMatch == null) {
-            options.headers!['if-none-match'] = '*';
-          } else {
-            options.headers!['if-match'] = ifMatch;
-          }
+          options.headers!['if-none-match'] = '*';
         },
       );
       return response.statusCode;
     }
 
-    var staged = false;
-    try {
-      final status = await put(temp, file.openRead(), length);
-      if (![200, 201, 204].contains(status)) {
-        // A full server can leave a partial file. A 412 belongs to someone else.
-        staged = status == 507;
-        throw StateError('WebDAV snapshot PUT failed (HTTP $status)');
-      }
-      staged = true;
-      if ((await client.readProps(temp)).size != length) {
-        throw StateError('Incomplete WebDAV database snapshot');
-      }
-
-      // Fail closed on PROPFIND errors. Overwrite: F protects first uploads.
-      final tag = expected?.eTag;
-      if (expected != null) {
-        final current = await client.readProps(path);
-        if (current.eTag != tag ||
-            current.size != expected.size ||
-            current.mTime != expected.mTime ||
-            (current.mTime == null && (tag == null || tag.isEmpty))) {
-          throw StateError('Remote database changed during upload');
-        }
-      }
-
-      final move = await client.c.req<void>(
+    Future<int?> move(
+      String source,
+      String target, {
+      required bool overwrite,
+      String? lockToken,
+    }) async {
+      final url = destination(target);
+      return (await client.c.req<void>(
         client,
         'MOVE',
-        temp,
+        source,
         optionsHandler: (options) {
-          options.headers!['destination'] = target;
-          options.headers!['overwrite'] = expected == null ? 'F' : 'T';
-          // A plain If-Match on MOVE would apply to the temporary source.
-          if (tag != null && RegExp(r'^"[\x21\x23-\x7e]*"$').hasMatch(tag)) {
-            options.headers!['if'] = '<$target> ([$tag])';
+          options.headers!['destination'] = url;
+          options.headers!['overwrite'] = overwrite ? 'T' : 'F';
+          if (lockToken != null) {
+            options.headers!['if'] =
+                '<${destination(source)}> ($lockToken) <$url> ($lockToken)';
           }
         },
+      )).statusCode;
+    }
+
+    Future<String> lock(String name) async {
+      final response = await client.c.req<String>(
+        client,
+        'LOCK',
+        name,
+        data:
+            '<D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/>'
+            '</D:lockscope><D:locktype><D:write/></D:locktype></D:lockinfo>',
+        optionsHandler: (options) {
+          options.contentType = 'application/xml; charset=utf-8';
+          options.headers!['depth'] = 'infinity';
+          options.headers!['timeout'] = 'Second-300';
+        },
       );
-      if (move.statusCode == 409 &&
-          tag != null &&
-          RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(tag)) {
-        // Some servers reject MOVE over an existing file and expose bare
-        // ETags. Test their If-Match behavior on our disposable file only.
-        final stale = 'stale-${const Uuid().v4()}';
-        final probe =
-            await put(temp, Stream.value([0]), 1, ifMatch: stale, probe: true);
-        if (probe != 412) {
-          throw StateError('WebDAV server did not enforce If-Match');
-        }
-        final replacement =
-            await put(path, file.openRead(), length, ifMatch: tag);
-        if (replacement != 200 && replacement != 204) {
-          throw StateError('WebDAV conditional PUT failed (HTTP $replacement)');
-        }
-      } else if (move.statusCode == 201 || move.statusCode == 204) {
-        staged = false;
-      } else {
+      final token = response.headers.value('lock-token');
+      if (response.statusCode != 200 ||
+          token == null ||
+          !_lockToken.hasMatch(token)) {
         throw StateError(
-            'WebDAV database MOVE failed (HTTP ${move.statusCode})');
+          'WebDAV could not lock the database for safe replacement '
+          '(HTTP ${response.statusCode}); kept the remote database',
+        );
+      }
+      // The actual MOVE must require the token even when the lease has
+      // expired. That behavior is checked on a disposable collection.
+      return token;
+    }
+
+    Future<void> unlock(String name, String token) async {
+      try {
+        final response = await client.c.req<void>(
+          client,
+          'UNLOCK',
+          name,
+          optionsHandler: (options) => options.headers!['lock-token'] = token,
+        );
+        if (response.statusCode != 204) {
+          AnxLog.warning('WebDAV database lock could not be released');
+        }
+      } catch (_) {
+        AnxLog.warning('WebDAV database lock could not be released');
+      }
+    }
+
+    final collection = await client.c.wdMkcol(client, stage);
+    if (collection.statusCode != io.HttpStatus.created) {
+      throw StateError(
+        'WebDAV could not create a private database staging collection '
+        '(HTTP ${collection.statusCode})',
+      );
+    }
+
+    try {
+      final status = await put(
+        stagedFile,
+        file.openRead(),
+        length,
+        sendProgress: true,
+      );
+      if (status != io.HttpStatus.created) {
+        throw StateError('WebDAV snapshot upload failed (HTTP $status)');
+      }
+      if ((await client.readProps(stagedFile)).size != length) {
+        throw StateError('Incomplete WebDAV database snapshot');
+      }
+      final downloaded = await client.c.req<ResponseBody>(
+        client,
+        'GET',
+        stagedFile,
+        optionsHandler: (options) => options.responseType = ResponseType.stream,
+      );
+      final body = downloaded.data;
+      if (downloaded.statusCode != 200 || body == null) {
+        await body?.stream.drain<void>();
+        throw StateError('Could not read back the staged WebDAV database');
+      }
+      final remoteDigest = await sha256.bind(body.stream).first;
+      if (remoteDigest != await sha256.bind(file.openRead()).first) {
+        throw StateError('Staged WebDAV database did not match the snapshot');
       }
 
+      // Check destination preconditions using only this upload's files, before
+      // sending any MOVE to the live database. Some WebDAV implementations
+      // accept MOVE syntax but ignore destination conditions.
+      if (await put(occupied, Stream.value([0]), 1) != 201 ||
+          await put(probe, Stream.value([1, 2]), 2) != 201) {
+        throw StateError('WebDAV could not verify safe database publication');
+      }
+      if (await move(probe, occupied, overwrite: false) != 412 ||
+          (await client.readProps(occupied)).size != 1) {
+        throw StateError('WebDAV did not enforce the no-overwrite condition');
+      }
+
+      if (expected != null) {
+        final probeToken = await lock(stage);
+        try {
+          if (await move(probe, occupied, overwrite: true) != 423 ||
+              (await client.readProps(occupied)).size != 1) {
+            throw StateError('WebDAV did not enforce the destination lock');
+          }
+          if (await move(
+                probe,
+                occupied,
+                overwrite: true,
+                lockToken: probeToken,
+              ) !=
+              204) {
+            throw StateError('WebDAV cannot replace a locked database safely');
+          }
+        } finally {
+          await unlock(stage, probeToken);
+        }
+        if (await put(probe, Stream.value([3, 4, 5]), 3) != 201 ||
+            await move(
+                  probe,
+                  occupied,
+                  overwrite: true,
+                  lockToken: probeToken,
+                ) !=
+                412 ||
+            (await client.readProps(occupied)).size != 2) {
+          throw StateError('WebDAV accepted a released destination lock');
+        }
+
+        // Lock the parent, not the live file: some servers turn LOCK on a
+        // missing file into a zero-byte resource. Hold this lock only during
+        // the final revision check and MOVE, after sending the large file.
+        final token = await lock(parent);
+        try {
+          final locked = await readProps(remotePath);
+          if (locked == null ||
+              locked.eTag != tag ||
+              locked.size != expected.size ||
+              locked.mTime != expected.mTime) {
+            throw StateError('Remote database changed; retry after syncing');
+          }
+          final status = await move(
+            stagedFile,
+            path,
+            overwrite: true,
+            lockToken: token,
+          );
+          if (status != 204) {
+            throw StateError(
+              'WebDAV database replacement failed (HTTP $status)',
+            );
+          }
+          final result = await client.readProps(path);
+          if (result.size != length) {
+            throw StateError(
+              'WebDAV database replacement could not be verified',
+            );
+          }
+          return result.toRemoteFile();
+        } finally {
+          await unlock(parent, token);
+        }
+      }
+
+      final published = await move(stagedFile, path, overwrite: false);
+      if (published != 201 && published != 204) {
+        throw StateError('WebDAV database creation failed (HTTP $published)');
+      }
       final result = await client.readProps(path);
       if (result.size != length) {
-        throw StateError('Incomplete WebDAV database replacement');
+        throw StateError('WebDAV database creation could not be verified');
       }
       return result.toRemoteFile();
     } finally {
-      if (staged) {
+      for (final entry in [stagedFile, occupied, probe]) {
         try {
-          await client.remove(temp);
+          await client.remove(entry);
         } catch (_) {
-          AnxLog.warning('Failed to clean up a staged WebDAV snapshot');
+          // An accepted MOVE already removed a staged object.
         }
+      }
+      try {
+        if ((await readDir(stage)).isEmpty) await client.remove(stage);
+      } catch (_) {
+        AnxLog.warning('Failed to clean up a staged WebDAV snapshot');
       }
     }
   }
