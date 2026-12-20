@@ -82,6 +82,21 @@ export function pageCurlFrame(width, height, reverse, bottom, distance, lift) {
   return curlGeometry(width, height, 1, bottom, reverse ? travel - dragged : dragged, lift)
 }
 
+// Connect the two consistently wound contours with an out-and-back bridge.
+// Nonzero filling then paints their union, even where the bend and back
+// overlap in the projection. One texture and one light pass cover both.
+export function curledPaperOutline(bend, back) {
+  if (bend.length < 3) return back
+  if (back.length < 3) return bend
+  const wound = points => points.reduce((area, point, i) => {
+    const next = points[(i + 1) % points.length]
+    return area + point.x * next.y - next.x * point.y
+  }, 0) < 0 ? [...points].reverse() : points
+  const a = wound(bend)
+  const b = wound(back)
+  return [...a, a[0], ...b, b[0], a[0]]
+}
+
 // The planar part of the curled back is a reflection across the crease
 // (plus arc compensation and the same tangent perspective as curlGeometry).
 export function backWallpaperMatrix(width, height, angle, crease, radius) {
@@ -96,6 +111,36 @@ export function backWallpaperMatrix(width, height, angle, crease, radius) {
   return [xx, xy, xy, yy,
     crease.x * (1 - xx) - crease.y * xy + nx * arc,
     crease.y * (1 - yy) - crease.x * xy + ny * arc]
+}
+
+// At a curved edge the planar approximation can sample just beyond the
+// wallpaper's rectangle. Nudge the source inward (and scale only if it
+// cannot otherwise fit) so the thin clipped bend never exposes a flat strip.
+export function fitCurlWallpaper(matrix, outline, width, height) {
+  if (outline.length < 3) return matrix
+  const [a, b, c, d, e, f] = matrix
+  const det = a * d - b * c
+  if (!det) return matrix
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const { x, y } of outline) {
+    const px = (d * (x - e) - c * (y - f)) / det
+    const py = (-b * (x - e) + a * (y - f)) / det
+    minX = Math.min(minX, px)
+    maxX = Math.max(maxX, px)
+    minY = Math.min(minY, py)
+    maxY = Math.max(maxY, py)
+  }
+  const pad = 1
+  const fitAxis = (start, end, size) => {
+    const scale = Math.min(1, (size - 2 * pad) / (end - start || 1))
+    const offset = clamp(0, pad - scale * start, size - pad - scale * end)
+    return [scale, offset]
+  }
+  const [sx, dx] = fitAxis(minX, maxX, width)
+  const [sy, dy] = fitAxis(minY, maxY, height)
+  if (sx === 1 && sy === 1 && !dx && !dy) return matrix
+  return [a / sx, b / sx, c / sy, d / sy,
+    e - a * dx / sx - c * dy / sy, f - b * dx / sx - d * dy / sy]
 }
 
 export function shouldCommitCurl(distance, width, velocity) {
@@ -132,9 +177,10 @@ export class PageTurnController {
   #front = layer()
   #fold = layer()
   #back = layer()
-  #backTexture = layer()
-  #backImage = layer()
-  #backLighting = layer()
+  #paperSurface = layer()
+  #paperTexture = layer()
+  #paperImage = layer()
+  #paperLighting = layer()
   #shadow = layer()
   #snapshot
   #ready = false
@@ -156,12 +202,13 @@ export class PageTurnController {
     this.#onFail = onFail
     this.#front.style.overflow = 'hidden'
     this.#front.append(layer())
-    Object.assign(this.#backTexture.style, { overflow: 'hidden', transformOrigin: '0 0', display: 'none' })
-    this.#backImage.setAttribute('part', 'filter')
-    this.#backTexture.append(this.#backImage)
-    this.#backLighting.style.display = 'none'
-    this.#back.append(this.#backTexture, this.#backLighting)
-    this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back)
+    Object.assign(this.#paperTexture.style, { overflow: 'hidden', transformOrigin: '0 0', display: 'none' })
+    this.#paperImage.setAttribute('part', 'filter')
+    this.#paperTexture.append(this.#paperImage)
+    this.#paperSurface.dataset.curlPaper = ''
+    this.#paperSurface.style.display = 'none'
+    this.#paperSurface.append(this.#paperTexture, this.#paperLighting)
+    this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back, this.#paperSurface)
   }
   #preparePaper(width, pages, background, paper) {
     const sheet = this.#front.firstElementChild
@@ -189,6 +236,7 @@ export class PageTurnController {
     if (!this.#foldPaper || this.#appliedFoldPaper === this.#foldPaper) return
     this.#fold.style.backgroundColor = this.#foldPaper
     this.#back.style.backgroundColor = this.#foldPaper
+    this.#paperSurface.style.backgroundColor = this.#foldPaper
     this.#appliedFoldPaper = this.#foldPaper
   }
   setFoldWallpaper(background) {
@@ -200,10 +248,10 @@ export class PageTurnController {
   #applyFoldWallpaper() {
     if (this.#foldWallpaper === this.#appliedFoldWallpaper) return
     this.#appliedFoldWallpaper = this.#foldWallpaper
-    this.#backImage.style.cssText = this.#foldWallpaper
+    this.#paperImage.style.cssText = this.#foldWallpaper
     if (this.#foldWallpaper)
-      Object.assign(this.#backImage.style, { position: 'absolute', inset: '0' })
-    this.#backTexture.style.display = this.#foldWallpaper ? '' : 'none'
+      Object.assign(this.#paperImage.style, { position: 'absolute', inset: '0' })
+    this.#paperTexture.style.display = this.#foldWallpaper ? '' : 'none'
   }
   prepare({ doc, iframe, overlay, mode, viewportWidth, background, paper }) {
     // A new chapter (or a relayout into a different document) gets a fresh
@@ -311,10 +359,15 @@ export class PageTurnController {
     const texturedBack = !plan && Boolean(this.#appliedFoldWallpaper)
     this.#active = { mode, width, height, offset, direction, reverse: direction < 0, bottom, dark,
       distance: 0, lift: 0, frontPage, texturedBack }
-    this.#backLighting.style.display = texturedBack ? '' : 'none'
-    if (texturedBack) this.#back.style.backgroundImage = 'none'
-    for (const element of [this.#fold, this.#back, this.#shadow])
-      element.style.visibility = plan ? 'hidden' : ''
+    this.#paperSurface.style.display = texturedBack ? '' : 'none'
+    this.#shadow.style.visibility = plan ? 'hidden' : ''
+    this.#fold.style.visibility = this.#back.style.visibility = plan || texturedBack ? 'hidden' : ''
+    if (texturedBack) {
+      // A single matte wash on the whole reverse surface softens the colors
+      // without processing or obscuring the wallpaper's actual pattern.
+      this.#paperLighting.style.backgroundColor = dark
+        ? 'rgba(178,172,160,0.34)' : 'rgba(237,230,215,0.37)'
+    }
 
     if (plan) {
       // No animated style reaches the live scroll container. A strip/pair
@@ -365,8 +418,6 @@ export class PageTurnController {
     }
     const shape = pageCurlFrame(width, height, reverse, bottom, distance, lift)
     setPolygon(frontPage ?? this.#front, shape.front)
-    setPolygon(this.#fold, shape.bend)
-    setPolygon(this.#back, shape.back)
     setPolygon(this.#shadow, shape.exposed)
     const { angle, crease, radius, progress } = shape
     const shade = Math.min(1, (radius + 10 * progress) / 12)
@@ -374,17 +425,31 @@ export class PageTurnController {
       ['rgba(0,0,0,' + (0.34 * shade) + ')', 0],
       ['transparent', Math.max(1, radius * 2.6)],
     ])
+    if (active.texturedBack) {
+      // Move wallpaper only, never the book text. Both shapes share a single
+      // clipped image and a continuous highlight, with no colored strip at
+      // their junction. The static wash and the shading are on the same layer.
+      const outline = curledPaperOutline(shape.bend, shape.back)
+      setPolygon(this.#paperSurface, outline)
+      const matrix = fitCurlWallpaper(backWallpaperMatrix(width, height, angle, crease, radius),
+        outline, width, height)
+      this.#paperTexture.style.transform = 'matrix(' + matrix.map(x => x.toFixed(4)).join(',') + ')'
+      gradient(this.#paperLighting, angle, crease, width, height, [
+        ['rgba(0,0,0,0.09)', -radius * 5],
+        [dark ? 'rgba(0,0,0,0.24)' : 'rgba(0,0,0,0.17)', -radius * 0.88],
+        ['rgba(0,0,0,0.06)', -radius * 0.16],
+        [dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.23)', radius * 0.44],
+        ['rgba(0,0,0,0.17)', radius * 1.12],
+      ])
+      return
+    }
+    setPolygon(this.#fold, shape.bend)
+    setPolygon(this.#back, shape.back)
     gradient(this.#fold, angle, crease, width, height, [
       ['transparent', 0],
       ['rgba(0,0,0,0.32)', radius],
     ])
-    // Copy only the existing wallpaper CSS, never its overlaid book text.
-    // Move this single texture underneath the old lighting, clipped by #back.
-    if (active.texturedBack) {
-      const matrix = backWallpaperMatrix(width, height, angle, crease, radius)
-      this.#backTexture.style.transform = 'matrix(' + matrix.map(x => x.toFixed(4)).join(',') + ')'
-    }
-    gradient(active.texturedBack ? this.#backLighting : this.#back, angle, crease, width, height, [
+    gradient(this.#back, angle, crease, width, height, [
       [dark ? 'rgba(255,255,255,0.12)' : 'rgba(110,76,34,0.12)', -radius * 4],
       ['rgba(0,0,0,0.22)', -radius * 0.4],
       [dark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.65)', radius * 0.55],
