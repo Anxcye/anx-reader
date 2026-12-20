@@ -97,8 +97,7 @@ CREATE TABLE tb_groups (
 )
 ''';
 
-/// Coalesce first access from startup and the shelf. A restore can wait for
-/// the open in progress, close it, and then replace the file on disk.
+/// Shares the startup/DAO handle and serializes opens against shutdown.
 class DatabaseConnection {
   DatabaseConnection(this._open);
   final Future<Database> Function() _open;
@@ -108,18 +107,42 @@ class DatabaseConnection {
   Future<Database> get() {
     final closing = _closing;
     if (closing != null) return closing.then((_) => get());
-    return _current ??=
-        Future<Database>.sync(_open).onError<Object>((error, stack) {
-      _current = null;
-      Error.throwWithStackTrace(error, stack);
-    });
+    final current = _current;
+    if (current != null) return current;
+    final opened = Completer<Database>();
+    _current = opened.future;
+    Future<Database>.sync(_open).then<void>(
+      opened.complete,
+      onError: (Object error, StackTrace stack) {
+        _current = null;
+        opened.completeError(error, stack);
+      },
+    );
+    return opened.future;
   }
 
   Future<void> close() {
+    final closing = _closing;
+    if (closing != null) return closing;
     final current = _current;
-    if (current == null) return _closing ?? Future.value();
-    return _closing ??= current.then((db) => db.close()).whenComplete(() {
-      _current = null;
+    if (current == null) return Future.value();
+    return _closing = current.then<void>(
+      (db) async {
+        try {
+          await db.close();
+        } finally {
+          // A failed close can leave the original native handle alive.
+          // Keep tracking it rather than opening a second handle.
+          if (!db.isOpen) _current = null;
+        }
+        // A successful close releases ownership even if a backend reports
+        // stale isOpen state.
+        _current = null;
+      },
+      onError: (Object _, StackTrace __) {
+        // There was no successfully opened database to close.
+      },
+    ).whenComplete(() {
       _closing = null;
     });
   }
@@ -332,8 +355,8 @@ class DBHelper {
     return dbTime;
   }
 
-  Future<void> onUpgradeDatabase(
-      Database db, int oldVersion, int newVersion) async {
+  Future<void> onUpgradeDatabase(Database db, int oldVersion, int newVersion,
+      {String? stagedBackupRoot}) async {
     AnxLog.info('Database: upgrade database from $oldVersion to $newVersion');
     switch (oldVersion) {
       case 0:
@@ -360,6 +383,10 @@ class DBHelper {
       case 2:
         // New libraries have no legacy files or cover styles to migrate.
         if (oldVersion == 0) continue case4;
+        final staged = stagedBackupRoot == null
+            ? null
+            : await db
+                .query('tb_books', columns: ['id', 'file_path', 'cover_path']);
         // replave ' ' with '_' in db and cut file name to 25
         await db.execute(
             "UPDATE tb_books SET file_path = REPLACE(file_path, ' ', '_')");
@@ -374,32 +401,49 @@ class DBHelper {
         await db
             .execute("UPDATE tb_books SET cover_path = cover_path || '.png'");
 
-        final basePath = getBasePath('');
-        final fileDir = Directory('$basePath/file');
-        final coverDir = Directory('$basePath/cover');
-        fileDir.listSync().forEach((element) {
-          if (element is File) {
-            final path = element.path;
-            String pathAfterReplace = path.replaceAll(' ', '_');
-            int endIndex =
-                (pathAfterReplace.length < 72) ? pathAfterReplace.length : 72;
-            final newPath = '${pathAfterReplace.substring(0, endIndex)}.epub';
-            element.rename(newPath);
+        if (stagedBackupRoot != null && staged != null) {
+          final migrated = await db
+              .query('tb_books', columns: ['id', 'file_path', 'cover_path']);
+          final before = {for (final row in staged) row['id']: row};
+          for (final row in migrated) {
+            final oldRow = before[row['id']]!;
+            for (final field in ['file_path', 'cover_path']) {
+              final folder = field == 'file_path' ? 'file' : 'cover';
+              await _moveStagedAsset(
+                  stagedBackupRoot, folder, oldRow[field], row[field]);
+            }
           }
-        });
-        coverDir.listSync().forEach((element) {
-          if (element is File) {
-            final path = element.path;
-            String pathAfterReplace = path.replaceAll(' ', '_');
-            int endIndex =
-                (pathAfterReplace.length < 72) ? pathAfterReplace.length : 72;
-            final newPath = '${pathAfterReplace.substring(0, endIndex)}.png';
-            element.rename(newPath);
-          }
-        });
+        } else {
+          final basePath = getBasePath('');
+          final fileDir = Directory('$basePath/file');
+          final coverDir = Directory('$basePath/cover');
+          fileDir.listSync().forEach((element) {
+            if (element is File) {
+              final path = element.path;
+              String pathAfterReplace = path.replaceAll(' ', '_');
+              int endIndex =
+                  (pathAfterReplace.length < 72) ? pathAfterReplace.length : 72;
+              final newPath = '${pathAfterReplace.substring(0, endIndex)}.epub';
+              element.rename(newPath);
+            }
+          });
+          coverDir.listSync().forEach((element) {
+            if (element is File) {
+              final path = element.path;
+              String pathAfterReplace = path.replaceAll(' ', '_');
+              int endIndex =
+                  (pathAfterReplace.length < 72) ? pathAfterReplace.length : 72;
+              final newPath = '${pathAfterReplace.substring(0, endIndex)}.png';
+              element.rename(newPath);
+            }
+          });
+        }
         continue case3;
       case3:
       case 3:
+        // The imported database is isolated: don't change live preferences
+        // or run ordinary DAOs before it has become the active generation.
+        if (stagedBackupRoot != null) continue case4;
         // remove former book style
         Prefs().removeBookStyle();
         bookDao.selectBooks().then((books) {
@@ -449,8 +493,38 @@ class DBHelper {
         }
     }
 
-    if (oldVersion != 0 && Prefs().webdavStatus) {
+    if (stagedBackupRoot == null && oldVersion != 0 && Prefs().webdavStatus) {
       updatedDB = true;
     }
   }
+}
+
+Future<void> _moveStagedAsset(
+    String root, String folder, Object? from, Object? to) async {
+  if (from is! String || to is! String || from.trim().isEmpty || from == to) {
+    return;
+  }
+  String asset(String value) {
+    final relative = value.replaceAll('\\', '/');
+    final parts = relative.split('/');
+    if (parts.length < 2 ||
+        parts.first != folder ||
+        parts.any((part) =>
+            part.isEmpty ||
+            part == '.' ||
+            part == '..' ||
+            part.contains(':'))) {
+      throw const FormatException('Invalid relative asset in old database');
+    }
+    return joinAll([root, ...parts]);
+  }
+
+  final source = File(asset(from));
+  if (!await source.exists()) return;
+  final target = File(asset(to));
+  if (await target.exists()) {
+    throw const FormatException('Two old backup assets have the same new name');
+  }
+  await target.parent.create(recursive: true);
+  await source.rename(target.path);
 }

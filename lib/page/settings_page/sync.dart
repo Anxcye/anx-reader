@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:anx_reader/dao/database.dart';
 import 'package:anx_reader/enums/sync_protocol.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
@@ -13,6 +12,8 @@ import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/save_file_to_download.dart';
 import 'package:anx_reader/utils/get_path/get_temp_dir.dart';
 import 'package:anx_reader/utils/get_path/databases_path.dart';
+import 'package:anx_reader/utils/get_path/backup_restore_app.dart';
+import 'package:anx_reader/utils/get_path/storage_migration.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/sync_test_helper.dart';
@@ -233,68 +234,19 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
     }
     _showDataDialog(L10n.of(navigatorKey.currentContext!).importing);
 
-    String pathSeparator = Platform.pathSeparator;
-
-    Directory cacheDir = await getAnxTempDir();
-    String cachePath = cacheDir.path;
-    String extractPath = '$cachePath${pathSeparator}anx_reader_import';
-
     try {
-      await Directory(extractPath).create(recursive: true);
-
-      await compute(extractZipFile, {
-        'zipFilePath': zipFile.path,
-        'destinationPath': extractPath,
-      });
-
-      String docPath = await getAnxDocumentsPath();
-      _copyDirectorySync(Directory('$extractPath${pathSeparator}file'),
-          getFileDir(path: docPath));
-      _copyDirectorySync(Directory('$extractPath${pathSeparator}cover'),
-          getCoverDir(path: docPath));
-      _copyDirectorySync(Directory('$extractPath${pathSeparator}font'),
-          getFontDir(path: docPath));
-      _copyDirectorySync(Directory('$extractPath${pathSeparator}bgimg'),
-          getBgimgDir(path: docPath));
-
-      await DBHelper.close();
-      _copyDirectorySync(Directory('$extractPath${pathSeparator}databases'),
-          await getAnxDataBasesDir());
-      await DBHelper().initDB();
-
-      await _restorePrefsFromBackup(extractPath);
-
-      AnxLog.info('importData: import success');
-      AnxToast.show(
-          L10n.of(navigatorKey.currentContext!).importSuccessRestartApp);
+      if (hasPendingStorageMigration) {
+        throw StateError('Restart Anx Reader to finish moving its storage');
+      }
+      await (await backupRestoreForStorage()).queue(zipFile);
+      if (!mounted) return;
+      AnxToast.show(L10n.of(context).importQueuedRestartApp);
     } catch (e) {
-      AnxLog.info('importData: error while unzipping or copying files: $e');
-      AnxToast.show(
-          L10n.of(navigatorKey.currentContext!).importFailed(e.toString()));
+      AnxLog.info('Import could not be prepared: ${e.runtimeType}');
+      if (mounted) AnxToast.show(L10n.of(context).importFailed(e.toString()));
     } finally {
       SmartDialog.dismiss();
-      await Directory(extractPath).delete(recursive: true);
     }
-  }
-
-  void _copyDirectorySync(Directory source, Directory destination) {
-    if (!source.existsSync()) {
-      return;
-    }
-    if (destination.existsSync()) {
-      destination.deleteSync(recursive: true);
-    }
-    destination.createSync(recursive: true);
-    source.listSync(recursive: false).forEach((entity) {
-      final newPath = destination.path +
-          Platform.pathSeparator +
-          path.basename(entity.path);
-      if (entity is File) {
-        entity.copySync(newPath);
-      } else if (entity is Directory) {
-        _copyDirectorySync(entity, Directory(newPath));
-      }
-    });
   }
 }
 
@@ -348,44 +300,12 @@ Future<String> createZipFile(Map<String, dynamic> params) async {
   return zipPath;
 }
 
-Future<void> extractZipFile(Map<String, String> params) async {
-  final zipFilePath = params['zipFilePath']!;
-  final destinationPath = params['destinationPath']!;
-
-  final input = InputFileStream(zipFilePath);
-  try {
-    final archive = ZipDecoder().decodeBuffer(input);
-    extractArchiveToDiskSync(archive, destinationPath);
-    archive.clearSync();
-  } finally {
-    await input.close();
-  }
-}
-
 Future<File> _createPrefsBackupFile() async {
   final Directory tempDir = await getAnxTempDir();
   final File backupFile = File('${tempDir.path}/$_prefsBackupFileName');
   final Map<String, dynamic> prefsMap = await Prefs().buildPrefsBackupMap();
   await backupFile.writeAsString(jsonEncode(prefsMap));
   return backupFile;
-}
-
-Future<bool> _restorePrefsFromBackup(String extractPath) async {
-  final File backupFile = File('$extractPath/$_prefsBackupFileName');
-  if (!await backupFile.exists()) {
-    return false;
-  }
-  try {
-    final dynamic decoded = jsonDecode(await backupFile.readAsString());
-    if (decoded is Map<String, dynamic>) {
-      await Prefs().applyPrefsBackupMap(decoded);
-      return true;
-    }
-    AnxLog.info('importData: prefs backup has unexpected format');
-  } catch (e) {
-    AnxLog.info('importData: failed to restore prefs backup: $e');
-  }
-  return false;
 }
 
 void showWebdavDialog(BuildContext context) {

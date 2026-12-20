@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/utils/get_path/backup_restore.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -77,6 +78,9 @@ bool get hasPendingStorageMigration => Prefs().prefs.containsKey(_pendingKey);
 
 Future<void> queueStorageMigration(String source, String destination) async {
   if (hasPendingStorageMigration) return;
+  if (await hasQueuedBackupRestore(storageContainerForLibraryPath(source))) {
+    throw StateError('Restart Anx Reader to finish the queued backup import');
+  }
   final request = await StorageMigrationRequest.create(source, destination);
   if (!await Prefs().prefs.setString(_pendingKey, request.encode())) {
     throw StateError('Could not record the storage migration');
@@ -142,7 +146,9 @@ Future<void> completePendingStorageMigration() async {
   if (raw == null) return;
   try {
     final request = StorageMigrationRequest.decode(raw);
-    final active = Prefs().customStoragePath ?? await getDefaultStoragePath();
+    final container =
+        Prefs().customStoragePath ?? await getDefaultStoragePath();
+    final active = await activeBackupLibraryPath(container);
     if (!p.equals(active, request.libraryPath)) {
       if (!p.equals(
         await Directory(active).resolveSymbolicLinks(),

@@ -9,8 +9,11 @@ Future<String> getAnxDataBasesPath() async {
   switch (AnxPlatform.type) {
     case AnxPlatformEnum.android:
     case AnxPlatformEnum.ohos:
-      final path = await getDatabasesPath();
-      return path;
+      final documentsPath = await getAnxDocumentsPath();
+      if (documentsPath != await getAnxStorageContainerPath()) {
+        return '$documentsPath${Platform.pathSeparator}databases';
+      }
+      return getDatabasesPath();
     case AnxPlatformEnum.windows:
     case AnxPlatformEnum.linux:
     case AnxPlatformEnum.macos:

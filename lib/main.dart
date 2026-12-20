@@ -13,12 +13,14 @@ import 'package:anx_reader/page/migration_page.dart';
 import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/network/http_proxy_overrides.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
+import 'package:anx_reader/utils/get_path/backup_restore_app.dart';
 import 'package:anx_reader/utils/get_path/macos_migration.dart';
 import 'package:anx_reader/utils/get_path/storage_migration.dart';
 import 'package:anx_reader/utils/color_scheme.dart';
 import 'package:anx_reader/utils/error/common.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/log/common.dart';
+import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/utils/windows_close_handoff.dart';
 import 'package:anx_reader/utils/window_position_validator.dart';
 import 'package:anx_reader/providers/sync.dart';
@@ -62,6 +64,7 @@ Future<void> main() async {
 
   // If no migration needed, initialize paths normally
   if (!_needsMigration) {
+    await activateQueuedBackup();
     await initBasePath();
     AnxLog.init();
     AnxError.init();
@@ -110,6 +113,8 @@ class _MyAppState extends ConsumerState<MyApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     windowManager.addListener(this);
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _showBackupRestoreFailure());
   }
 
   @override
@@ -337,10 +342,12 @@ class _MigrationWrapperState extends State<_MigrationWrapper> {
 
   Future<void> _onMigrationComplete() async {
     // Initialize paths and DB after macOS migration
+    await activateQueuedBackup();
     await initBasePath(refresh: true);
     AnxLog.init();
     AnxError.init();
     await DBHelper().initDB();
+    if (mounted) _showBackupRestoreFailure();
 
     if (mounted) {
       setState(() {
@@ -356,4 +363,11 @@ class _MigrationWrapperState extends State<_MigrationWrapper> {
     }
     return MigrationPage(onMigrationComplete: _onMigrationComplete);
   }
+}
+
+void _showBackupRestoreFailure() {
+  final context = navigatorKey.currentContext;
+  if (!startupBackupRestoreFailed || context == null) return;
+  startupBackupRestoreFailed = false;
+  AnxToast.show(L10n.of(context).importRestoreDidNotFinish);
 }

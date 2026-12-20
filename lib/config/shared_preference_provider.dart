@@ -53,6 +53,8 @@ const String _prefsBackupEntryValueKey = 'value';
 const Set<String> _prefsImportSkipKeys = {
   'iapPurchaseStatus',
   'iapLastCheckTime',
+  'customStoragePath',
+  'pendingStorageMigration',
 };
 
 class Prefs extends ChangeNotifier {

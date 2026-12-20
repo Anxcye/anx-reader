@@ -264,6 +264,8 @@
   "importing": "Importing",
   "exportTo": "Export to {path}",
   "importCannotGetFilePath": "Cannot get file path",
+  "importRestoreDidNotFinish": "The backup restore did not finish. The previous library files were kept.",
+  "importQueuedRestartApp": "Backup verified. Restart Anx Reader to restore it. Your current library is kept.",
   "importSuccessRestartApp": "Import success, please restart the app",
   "importFailed": "Import failed: {error}",
   "filePickerFailed": "Could not open the file picker. On Linux install zenity or kdialog.\n{error}",

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/utils/get_path/backup_restore.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
 
@@ -58,12 +59,13 @@ Future<String> getAnxDocumentsPath({bool refresh = false}) async {
   if (!refresh && _cachedDocumentsPath != null) {
     return _cachedDocumentsPath!;
   }
-  final resolved = await _resolveAnxDocumentsPath();
+  final resolved =
+      await activeBackupLibraryPath(await getAnxStorageContainerPath());
   _cachedDocumentsPath = resolved;
   return resolved;
 }
 
-Future<String> _resolveAnxDocumentsPath() async {
+Future<String> getAnxStorageContainerPath() async {
   // Windows only: Check for custom storage path first
   if (AnxPlatform.isWindows) {
     final customPath = Prefs().customStoragePath;
@@ -107,7 +109,12 @@ Future<void> initBasePath({bool refresh = false}) async {
   final appDocDir = await getAnxDocumentDir(refresh: refresh);
   documentPath = appDocDir.path;
   debugPrint('documentPath: $documentPath');
-  for (final dir in [getFileDir(), getCoverDir(), getFontDir(), getBgimgDir()]) {
+  for (final dir in [
+    getFileDir(),
+    getCoverDir(),
+    getFontDir(),
+    getBgimgDir()
+  ]) {
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
     }

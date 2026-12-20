@@ -264,6 +264,8 @@
   "importing": "导入中",
   "exportTo": "导出到 {path}",
   "importCannotGetFilePath": "无法获取文件路径",
+  "importRestoreDidNotFinish": "备份恢复未完成，原书库文件已保留。",
+  "importQueuedRestartApp": "备份已验证。重启 Anx Reader 后恢复，当前书库会保留。",
   "importSuccessRestartApp": "导入成功，请重启应用",
   "importFailed": "导入失败: {error}",
   "filePickerFailed": "无法打开文件选择器。Linux 请安装 zenity 或 kdialog。\n{error}",
