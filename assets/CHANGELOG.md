@@ -1,4 +1,8 @@
 ## 1.15.0
+- Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs (#1020) Thanks @stdinin
+- Feat(reader): Extend page curl across chapters and lay the previous page back down on reverse turns
+- Fix(reader): Animate horizontal Slide with two page-width layers and update the reading position only after the turn completes
+- Feat(reader): Add a Cover turn that slides the current page out to reveal the next one, or slides the previous page in on top
 - Feat(reader): Add custom annotation color presets and filter notes by color (#1040) Thanks @ihateninjas258
 - Fix(reader): Reduce cross-page selection jitter and ignore callbacks from old selections (#1040) Thanks @ihateninjas258
 - Fix(windows): Keep reading without repeated battery errors when battery status is unavailable (#1041)
@@ -56,6 +60,10 @@
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
+- Feat(reader): 为从左到右的横排 EPUB 新增仿真翻页 (#1020) 感谢 @stdinin
+- Feat(reader): 仿真翻页支持跨章节，向后翻时将上一页盖回当前页
+- Fix(reader): 横排滑动翻页改为两张页宽图层同步移动，翻页完成后才更新阅读进度
+- Feat(reader): 新增覆盖翻页，向前移走当前页露出下一页，向后从左侧盖回上一页
 - Feat(reader): 支持自定义批注颜色预设和按颜色筛选笔记 (#1040) 感谢 @ihateninjas258
 - Fix(reader): 缓解跨页选字抖动，并忽略旧选区的延迟回调 (#1040) 感谢 @ihateninjas258
 - Fix(windows): 无法读取电量时，阅读器不再反复触发电量查询错误 (#1041)
