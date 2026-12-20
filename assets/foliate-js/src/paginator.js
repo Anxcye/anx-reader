@@ -1,4 +1,5 @@
 import { PageCurlController, shouldCommitCurl } from './page-curl.js'
+import { chapterPreviewPage, loadSectionInOrder } from './chapter-curl.js'
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -191,6 +192,7 @@ const setStylesImportant = (el, styles) => {
 }
 
 class View {
+  #destroyed = false
   #observer = new ResizeObserver(() => this.expand())
   #element = document.createElement('div')
   #iframe = document.createElement('iframe')
@@ -202,7 +204,7 @@ class View {
   #column = true
   #size
   #layout = {}
-  constructor({ container, onExpand }) {
+  constructor({ container, onExpand, preview = false }) {
     this.container = container
     this.onExpand = onExpand
     this.#iframe.setAttribute('part', 'filter')
@@ -228,7 +230,7 @@ class View {
     })
     // `allow-scripts` is needed for events because of WebKit bug
     // https://bugs.webkit.org/show_bug.cgi?id=218086
-    this.#iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
+    this.#iframe.setAttribute('sandbox', preview ? 'allow-same-origin' : 'allow-same-origin allow-scripts')
     this.#iframe.setAttribute('scrolling', 'no')
   }
   get element() {
@@ -240,35 +242,52 @@ class View {
   get iframe() {
     return this.#iframe
   }
-  async load(src, afterLoad, beforeRender) {
+  get layout() {
+    return this.#layout
+  }
+  async load(src, afterLoad, beforeRender, signal) {
     if (typeof src !== 'string') throw new Error(`${src} is not string`)
-    return new Promise(resolve => {
-      this.#iframe.addEventListener('load', () => {
-        const doc = this.document
-        afterLoad?.(doc)
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        this.#iframe.removeEventListener('load', loaded)
+        signal?.removeEventListener('abort', aborted)
+      }
+      const aborted = () => {
+        cleanup()
+        reject(new Error('Section load cancelled'))
+      }
+      const loaded = () => {
+        cleanup()
+        try {
+          const doc = this.document
+          if (!doc?.body || this.#destroyed) throw new Error('Section document unavailable')
+          afterLoad?.(doc)
 
-        // it needs to be visible for Firefox to get computed style
-        this.#iframe.style.display = 'block'
-        const { vertical, rtl, writingMode } = getDirection(doc)
-        this.#iframe.style.display = 'none'
+          // Firefox needs a visible frame for computed style.
+          this.#iframe.style.display = 'block'
+          const { vertical, rtl, writingMode } = getDirection(doc)
+          this.#iframe.style.display = 'none'
 
-        this.#vertical = vertical
-        this.#rtl = rtl
-        this.#writingMode = writingMode
+          this.#vertical = vertical
+          this.#rtl = rtl
+          this.#writingMode = writingMode
+          this.#contentRange.selectNodeContents(doc.body)
+          const layout = beforeRender?.({ vertical, rtl })
+          this.#iframe.style.display = 'block'
+          this.render(layout)
+          this.#observer.observe(doc.body)
 
-        this.#contentRange.selectNodeContents(doc.body)
-        const layout = beforeRender?.({ vertical, rtl })
-        this.#iframe.style.display = 'block'
-        this.render(layout)
-        this.#observer.observe(doc.body)
-
-        // the resize observer above doesn't work in Firefox
-        // (see https://bugzilla.mozilla.org/show_bug.cgi?id=1832939)
-        // until the bug is fixed we can at least account for font load
-        doc.fonts.ready.then(() => this.expand())
-
-        resolve()
-      }, { once: true })
+          doc.fonts.ready.then(() => {
+            if (!this.#destroyed && this.document === doc) this.expand()
+          })
+          resolve()
+        } catch (error) {
+          reject(error)
+        }
+      }
+      if (signal?.aborted) return aborted()
+      signal?.addEventListener('abort', aborted, { once: true })
+      this.#iframe.addEventListener('load', loaded, { once: true })
       this.#iframe.src = src
     })
   }
@@ -436,7 +455,8 @@ class View {
     return this.#writingMode
   }
   destroy() {
-    if (this.document) this.#observer.unobserve(this.document.body)
+    this.#destroyed = true
+    this.#observer.disconnect()
   }
 }
 
@@ -483,6 +503,12 @@ export class Paginator extends HTMLElement {
   #curlChapterReady = false
   #curlDocumentObserver
   #silentCurlOffset
+  #chapterPreviewLayer
+  #chapterPreviews = new Map()
+  #chapterPreviewTimer
+  #sectionLoads = new Map()
+  #chapterCommit
+  #installingViews = 0
   constructor() {
     super()
     this.#root.innerHTML = `<style>
@@ -550,7 +576,7 @@ export class Paginator extends HTMLElement {
         #container::-webkit-scrollbar {
             display: none;  /* Safari and Chrome */
         }
-        #curl-layer {
+        #chapter-preview, #curl-layer {
             position: absolute;
             inset: 0;
             z-index: 2;
@@ -558,6 +584,7 @@ export class Paginator extends HTMLElement {
             visibility: hidden;
             pointer-events: none;
         }
+        #chapter-preview { z-index: 1; }
         :host([flow="scrolled"]) #container {
             grid-column: 1 / -1;
             grid-row: 2;
@@ -594,6 +621,7 @@ export class Paginator extends HTMLElement {
         <div id="top">
             <div id="background" part="filter"></div>
             <div id="container"></div>
+            <div id="chapter-preview" aria-hidden="true"></div>
             <div id="curl-layer" aria-hidden="true"></div>
         </div>
         `
@@ -602,6 +630,7 @@ export class Paginator extends HTMLElement {
     this.#background = this.#root.getElementById('background')
     this.#container = this.#root.getElementById('container')
     this.#curlLayer = this.#root.getElementById('curl-layer')
+    this.#chapterPreviewLayer = this.#root.getElementById('chapter-preview')
     // this.#header = this.#root.getElementById('header')
     // this.#footer = this.#root.getElementById('footer')
 
@@ -648,6 +677,7 @@ export class Paginator extends HTMLElement {
     switch (name) {
       case 'page-turn-mode':
         if (oldValue === value) break
+        this.#invalidateChapterPreviews()
         this.#pageTurnMode = value ?? 'slide'
         this.#refreshCurl()
         break
@@ -688,21 +718,25 @@ export class Paginator extends HTMLElement {
     applyBackground(this.#background, url, blur, opacity, fit)
   }
   #createView() {
+    this.#invalidateChapterPreviews()
     this.#curlChapterReady = false
     this.#refreshCurl()
     if (this.#view) {
       this.#view.destroy()
       this.#container.removeChild(this.#view.element)
     }
-    this.#view = new View({
+    let active = false
+    const view = new View({
       container: this,
       onExpand: () => {
+        if (!active || view !== this.#view) return
         this.#refreshCurl()
         return this.scrollToAnchor(this.#anchor)
       },
     })
-    this.#container.append(this.#view.element)
-    return this.#view
+    this.#view = view
+    this.#container.append(view.element)
+    return { view, activate: () => { active = true } }
   }
   #beforeRender({ vertical, rtl }) {
     this.#vertical = vertical
@@ -798,6 +832,7 @@ export class Paginator extends HTMLElement {
   }
   render() {
     if (!this.#view) return
+    this.#invalidateChapterPreviews()
     this.#refreshCurl()
     this.#view.render(this.#beforeRender({
       vertical: this.#vertical,
@@ -815,6 +850,7 @@ export class Paginator extends HTMLElement {
     this.#curlController?.invalidate()
     this.#curlDocumentObserver?.disconnect()
     if (!this.#canCurl()) return
+    this.#scheduleChapterPreviews()
 
     const view = this.#view
     const doc = view.document
@@ -846,8 +882,15 @@ export class Paginator extends HTMLElement {
       || this.#locked || this.#isSnapping || this.#ignoreNativeScroll) return
     const { page, pages, size } = this
     const next = page + direction
-    // Page 0 and the last page are chapter boundary gutters.
-    if (page < 1 || page >= pages - 1 || next < 1 || next >= pages - 1) return
+    // The two gutters aren't content pages. At a chapter edge, paint the
+    // adjacent chapter's prepared edge page underneath the curling page.
+    if (page < 1 || page >= pages - 1) return
+    const crossing = next < 1 || next >= pages - 1
+    const preview = crossing ? this.#chapterPreviews.get(direction) : null
+    if (crossing && (!preview?.ready || !this.#isCurrentChapterPreview(preview))) {
+      this.#scheduleChapterPreviews()
+      return
+    }
 
     const original = this.#container.scrollLeft
     if (Math.abs(original - page * size) > 2) return
@@ -865,15 +908,19 @@ export class Paginator extends HTMLElement {
 
     cancelAnimationFrame(this.#pendingScrollFrame)
     this.#pendingScrollFrame = null
-    const turn = { direction, bottom, width: size, original, target }
+    const turn = { direction, bottom, width: size, original, target, preview }
     this.#curlTurn = turn
     this.#curlController.paintNow(distance, lift)
-    this.#setCurlOffset(target)
+    if (preview) {
+      preview.surface.style.visibility = 'visible'
+      this.#chapterPreviewLayer.style.visibility = 'visible'
+    } else this.#setCurlOffset(target)
     return turn
   }
   #cancelCurl() {
     if (!this.#curlTurn) return
-    this.#setCurlOffset(this.#curlTurn.original)
+    if (this.#curlTurn.preview) this.#hideChapterPreview(this.#curlTurn.preview)
+    else this.#setCurlOffset(this.#curlTurn.original)
     this.#curlController.end()
     this.#curlTurn = null
   }
@@ -887,9 +934,236 @@ export class Paginator extends HTMLElement {
     ])
     if (turn !== this.#curlTurn) return
     this.#curlTurn = null
+    if (turn.preview) {
+      this.#curlController.end()
+      if (finished && commit) return this.#commitChapterCurl(turn.preview)
+      this.#hideChapterPreview(turn.preview)
+      return
+    }
     this.#setCurlOffset(finished && commit ? turn.target : turn.original)
     this.#curlController.end()
     if (finished && commit) this.#afterScroll('page')
+  }
+  refreshChapterPreviews() {
+    this.#invalidateChapterPreviews()
+    this.#cancelCurl()
+    this.#scheduleChapterPreviews()
+  }
+  #scheduleChapterPreviews() {
+    if (!this.#canCurl() || this.#chapterPreviewTimer
+        || typeof globalThis.AbortController !== 'function') return
+    this.#chapterPreviewTimer = setTimeout(() => {
+      this.#chapterPreviewTimer = null
+      if (!this.#canCurl() || this.#locked || this.#curlTurn || this.#isSnapping) return
+      const { page, pages } = this
+      // Only load adjacent chapters near their boundary. A short chapter can
+      // be near both boundaries; at most two transient views are kept.
+      for (const direction of [-1, 1]) {
+        const close = direction < 0 ? page <= 2 : page >= pages - 3
+        const previous = this.#chapterPreviews.get(direction)
+        if (previous && (!close || !this.#isCurrentChapterPreview(previous))) {
+          this.#retireChapterPreview(previous)
+        }
+        if (close && !this.#chapterPreviews.has(direction)
+            && this.#adjacentIndex(direction) != null) {
+          void this.#prepareChapterPreview(direction)
+        }
+      }
+    }, 70)
+  }
+  #isCurrentChapterPreview(preview) {
+    return !preview.disposed && this.#canCurl() && preview.origin === this.#view
+      && preview.originIndex === this.#index && preview.layout === this.#view?.layout
+      && this.#chapterPreviews.get(preview.direction) === preview
+  }
+  #hideChapterPreview(preview) {
+    preview.surface.style.visibility = 'hidden'
+    this.#chapterPreviewLayer.style.visibility = 'hidden'
+  }
+  #releaseChapterPreviewSource(preview) {
+    if (preview.ownsSource) {
+      preview.ownsSource = false
+      preview.section.unload?.()
+    }
+  }
+  #retireChapterPreview(preview) {
+    if (preview.disposed) return
+    preview.disposed = true
+    if (this.#chapterPreviews.get(preview.direction) === preview) {
+      this.#chapterPreviews.delete(preview.direction)
+    }
+    if (preview.surface.style.visibility === 'visible') this.#hideChapterPreview(preview)
+    preview.controller.abort()
+    preview.view?.destroy()
+    preview.surface.remove()
+    this.#releaseChapterPreviewSource(preview)
+  }
+  #invalidateChapterPreviews(force = false) {
+    clearTimeout(this.#chapterPreviewTimer)
+    this.#chapterPreviewTimer = null
+    const transition = this.#chapterCommit
+    if (transition && !transition.committed) transition.controller.abort()
+    for (const preview of this.#chapterPreviews.values()) {
+      // Commit can synchronously trigger a style update before the new
+      // chapter positions itself; keep its curtain until that update ends.
+      if (force || !transition?.committed || transition.preview !== preview) {
+        this.#retireChapterPreview(preview)
+      }
+    }
+  }
+  #applyStylesToDocument(doc) {
+    const $$styles = this.#styleMap.get(doc)
+    if (!$$styles) return
+    const [$before, $after] = $$styles
+    if (Array.isArray(this.#styles)) {
+      const [before, after] = this.#styles
+      $before.textContent = before
+      $after.textContent = after
+    } else $after.textContent = this.#styles ?? ''
+  }
+  #installStyleElements(doc) {
+    if (!doc.head) return
+    const before = doc.createElement('style')
+    const after = doc.createElement('style')
+    doc.head.prepend(before)
+    doc.head.append(after)
+    this.#styleMap.set(doc, [before, after])
+    this.#applyStylesToDocument(doc)
+  }
+  async #prepareChapterPreview(direction) {
+    const index = this.#adjacentIndex(direction)
+    const origin = this.#view
+    const layout = origin?.layout
+    if (!layout || index == null || !Number.isFinite(layout.width) || layout.width <= 0) return
+    const section = this.sections[index]
+    const controller = new AbortController()
+    const surface = document.createElement('div')
+    Object.assign(surface.style, {
+      position: 'absolute', inset: '0', overflow: 'hidden', visibility: 'hidden',
+      backgroundColor: getComputedStyle(this.#top).backgroundColor,
+    })
+    surface.dataset.chapterIndex = index
+    surface.dataset.chapterDirection = direction
+    const preview = { index, origin, originIndex: this.#index, layout, direction,
+      section, controller, surface, ready: false, ownsSource: false }
+    this.#chapterPreviews.set(direction, preview)
+    const timeout = setTimeout(() => this.#retireChapterPreview(preview), 4000)
+    try {
+      const src = await loadSectionInOrder(this.#sectionLoads, section)
+      if (typeof src !== 'string') throw new Error('No source for adjacent section')
+      preview.src = src
+      preview.ownsSource = true
+      if (!this.#isCurrentChapterPreview(preview)) {
+        this.#retireChapterPreview(preview)
+        this.#releaseChapterPreviewSource(preview)
+        return
+      }
+      const backplate = this.#background.cloneNode(false)
+      backplate.removeAttribute('id')
+      Object.assign(backplate.style, { position: 'absolute', inset: '0' })
+      surface.append(backplate)
+      const view = preview.view = new View({ container: this, onExpand: () => {}, preview: true })
+      view.element.style.contentVisibility = 'visible'
+      surface.append(view.element)
+      this.#chapterPreviewLayer.append(surface)
+      await view.load(src, doc => {
+        this.#installStyleElements(doc)
+        // Apply presentation-only transforms to the sandboxed document, not
+        // the reader's live load/selection/annotation path.
+        this.dispatchEvent(new CustomEvent('prepare-chapter-curl', { detail: { doc } }))
+      }, ({ vertical, rtl }) => {
+        if (vertical || rtl) throw new Error('Adjacent section requires a different reading direction')
+        return layout
+      }, controller.signal)
+      const doc = view.document
+      // Lazy images must be ready even for a preview of the last page.
+      for (const img of doc.images) img.loading = 'eager'
+      await Promise.all([doc.fonts?.ready, ...Array.from(doc.images, img => img.decode?.().catch(() => {}))])
+      if (!this.#isCurrentChapterPreview(preview)) return
+      view.expand()
+      const page = chapterPreviewPage(layout.width, view.iframe.getBoundingClientRect().width, direction)
+      if (page == null) throw new Error('Adjacent section has no content pages')
+      view.element.style.transform = `translate3d(${-page * layout.width}px, 0, 0)`
+      preview.ready = true
+      surface.dataset.ready = 'true'
+    } catch {
+      this.#retireChapterPreview(preview)
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+  async #commitChapterCurl(preview) {
+    if (!this.#isCurrentChapterPreview(preview)) {
+      this.#hideChapterPreview(preview)
+      return
+    }
+    const oldView = this.#view
+    const oldIndex = this.#index
+    const controller = new AbortController()
+    const transition = this.#chapterCommit = { controller, preview, committed: false }
+    this.#locked = true
+    let candidate
+    let activateResize = false
+    const timeout = setTimeout(() => controller.abort(), 4500)
+    try {
+      candidate = new View({
+        container: this,
+        onExpand: () => {
+          if (!activateResize || this.#view !== candidate) return
+          this.#refreshCurl()
+          return this.scrollToAnchor(this.#anchor)
+        },
+      })
+      // An actual interactive View is loaded only after commit. Keep the
+      // original View alive and the preview painted until that load succeeds.
+      Object.assign(candidate.element.style, {
+        position: 'absolute', left: '0', top: '0', visibility: 'hidden', contentVisibility: 'visible',
+      })
+      this.#container.append(candidate.element)
+      await candidate.load(preview.src, doc => this.#installStyleElements(doc), ({ vertical, rtl }) => {
+        if (vertical || rtl) throw new Error('Adjacent section requires a different reading direction')
+        return preview.layout
+      }, controller.signal)
+      if (controller.signal.aborted || !this.#isCurrentChapterPreview(preview)) return
+
+      transition.committed = true
+      preview.ownsSource = false // The now-live section owns the same Blob reference.
+      this.#view = candidate
+      this.#index = preview.index
+      this.#curlChapterReady = false
+      oldView.destroy()
+      oldView.element.remove()
+      this.sections[oldIndex]?.unload?.()
+      Object.assign(candidate.element.style, {
+        position: 'relative', left: '', top: '', visibility: '', contentVisibility: 'auto',
+      })
+      this.dispatchEvent(new CustomEvent('load', { detail: { doc: candidate.document, index: this.#index } }))
+      candidate.render(this.#beforeRender({ vertical: false, rtl: false }))
+      this.dispatchEvent(new CustomEvent('create-overlayer', {
+        detail: {
+          doc: candidate.document, index: this.#index,
+          attach: overlayer => candidate.overlayer = overlayer,
+        },
+      }))
+      // Commit a single normal relocation after the new document is live.
+      this.#justAnchored = true
+      await this.#scrollToPage(preview.direction < 0 ? this.pages - 2 : 1, 'page')
+      activateResize = true
+      this.#curlChapterReady = true
+      this.#refreshCurl()
+    } catch (error) {
+      if (!controller.signal.aborted) console.warn('chapter curl could not commit:', error)
+    } finally {
+      clearTimeout(timeout)
+      if (!transition.committed) {
+        candidate?.destroy()
+        candidate?.element.remove()
+      }
+      this.#retireChapterPreview(preview)
+      this.#chapterCommit = null
+      this.#locked = false
+      this.#scheduleChapterPreviews()
+    }
   }
   get scrolled() {
     return this.getAttribute('flow') === 'scrolled'
@@ -973,7 +1247,11 @@ export class Paginator extends HTMLElement {
     
     // Boundary limits
     targetPage = Math.max(0, Math.min(pages - 1, targetPage))
-    
+    if (this.#pageTurnMode === 'curl') {
+      if (targetPage <= 0 && this.#adjacentIndex(-1) == null) targetPage = 1
+      if (targetPage >= pages - 1 && this.#adjacentIndex(1) == null) targetPage = pages - 2
+    }
+
     // Calculate animation duration based on distance
     const targetOffset = targetPage * size
     const distance = Math.abs(targetOffset - currentOffset)
@@ -982,17 +1260,26 @@ export class Paginator extends HTMLElement {
     const pageArg = this.#rtl && !state?.manualDrag ? -targetPage : targetPage
     this.#isSnapping = true
     
-    return this.#scrollToPage(pageArg, 'snap', { animate: true, duration })
+    const curlGutter = this.#pageTurnMode === 'curl'
+      && (targetPage <= 0 || targetPage >= pages - 1)
+    return this.#scrollToPage(pageArg, curlGutter ? 'curl-gutter' : 'snap',
+      { animate: true, duration })
       .then(() => {
         // Handle chapter boundaries (keep existing feature)
         const dir = targetPage <= 0 ? -1 : targetPage >= pages - 1 ? 1 : null
-        if (dir) return this.#goTo({
-          index: this.#adjacentIndex(dir),
+        const index = dir ? this.#adjacentIndex(dir) : null
+        if (index != null) return this.#goTo({
+          index,
           anchor: dir < 0 ? () => 1 : () => 0,
+        }).then(ok => {
+          if (!ok && this.#pageTurnMode === 'curl') {
+            return this.#scrollToPage(originPage, 'anchor')
+          }
         })
       })
       .finally(() => {
         this.#isSnapping = false
+        this.#scheduleChapterPreviews()
         // Restore overflow after snap is complete
         element.style[overflowProp] = prevOverflow
       })
@@ -1363,6 +1650,10 @@ export class Paginator extends HTMLElement {
       this.start - size, this.end - size, this.#getRectMapper())
   }
   #afterScroll(reason) {
+    // A temporary gutter on the slide fallback isn't a reading position.
+    // Only report progress after the adjacent section is actually loaded.
+    if (reason === 'curl-gutter' || (reason === 'scroll' && this.#installingViews)) return
+
     // During active touch scrolling, defer all relocation work
     // to avoid expensive DOM traversal (getVisibleRange) per frame
     if (reason === 'scroll' && (this.#touchState || this.#touchScrolled)) {
@@ -1400,6 +1691,7 @@ export class Paginator extends HTMLElement {
 
     this.#pendingRelocate = null
     this.dispatchEvent(new CustomEvent('relocate', { detail }))
+    this.#scheduleChapterPreviews()
   }
   #handleScrollBoundaries() {
     // if (!this.scrolled || this.#locked) return
@@ -1446,42 +1738,64 @@ export class Paginator extends HTMLElement {
     // }
   }
   async #display(promise) {
-    const { index, src, anchor, onLoad, select } = await promise
-    this.#index = index
+    const destination = await promise
+    if (!destination) return false
+    const { index, src, anchor, onLoad, select } = destination
     if (src) {
-      const view = this.#createView()
-      const afterLoad = doc => {
-        if (doc.head) {
-          const $styleBefore = doc.createElement('style')
-          doc.head.prepend($styleBefore)
-          const $style = doc.createElement('style')
-          doc.head.append($style)
-          this.#styleMap.set(doc, [$styleBefore, $style])
-        }
-        onLoad?.({ doc, index })
-      }
-      const beforeRender = this.#beforeRender.bind(this)
-      await view.load(src, afterLoad, beforeRender)
-      this.dispatchEvent(new CustomEvent('create-overlayer', {
-        detail: {
-          doc: view.document, index,
-          attach: overlayer => view.overlayer = overlayer,
-        },
-      }))
-      this.#view = view
+      this.#installingViews++
+      // Removing an old frame can queue native scroll while its replacement
+      // has no layout yet. Only the explicit destination anchor may relocate.
+      cancelAnimationFrame(this.#pendingScrollFrame)
+      this.#pendingScrollFrame = null
     }
-    await this.scrollToAnchor((typeof anchor === 'function'
-      ? anchor(this.#view.document) : anchor) ?? 0, select)
-    if (src) {
-      this.#curlChapterReady = true
-      this.#refreshCurl()
+    try {
+      this.#index = index
+      let activateView
+      if (src) {
+        const { view, activate } = this.#createView()
+        activateView = activate
+        const afterLoad = doc => {
+          this.#installStyleElements(doc)
+          onLoad?.({ doc, index })
+        }
+        const beforeRender = this.#beforeRender.bind(this)
+        await view.load(src, afterLoad, beforeRender)
+        this.dispatchEvent(new CustomEvent('create-overlayer', {
+          detail: {
+            doc: view.document, index,
+            attach: overlayer => view.overlayer = overlayer,
+          },
+        }))
+        this.#view = view
+      }
+      if (src && this.#pageTurnMode === 'curl') {
+        // The slide fallback can replace a chapter before CSS columns are
+        // paint-ready. A brief bounded settle avoids reporting a full-document
+        // range before reporting the real edge page.
+        const painted = new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        await Promise.race([Promise.all([this.#view.document?.fonts?.ready, painted]), wait(140)])
+        this.#view.expand()
+      }
+      await this.scrollToAnchor((typeof anchor === 'function'
+        ? anchor(this.#view.document) : anchor) ?? 0, select)
+      // Early resize/font notifications must not apply the previous chapter's
+      // anchor to the replacement frame or publish an intermediate position.
+      activateView?.()
+      if (src) {
+        this.#curlChapterReady = true
+        this.#refreshCurl()
+      }
+      return true
+    } finally {
+      if (src) this.#installingViews--
     }
   }
   #canGoToIndex(index) {
     return index >= 0 && index <= this.sections.length - 1
   }
   async #goTo({ index, anchor, select }) {
-    if (index === this.#index) await this.#display({ index, anchor, select })
+    if (index === this.#index) return this.#display({ index, anchor, select })
     else {
       const oldIndex = this.#index
       const onLoad = detail => {
@@ -1489,12 +1803,12 @@ export class Paginator extends HTMLElement {
         this.setStyles(this.#styles)
         this.dispatchEvent(new CustomEvent('load', { detail }))
       }
-      await this.#display(Promise.resolve(this.sections[index].load())
-        .then(src => ({ index, src, anchor, onLoad, select }))
+      return this.#display(loadSectionInOrder(this.#sectionLoads, this.sections[index])
+        .then(src => typeof src === 'string' ? ({ index, src, anchor, onLoad, select }) : null)
         .catch(e => {
           console.warn(e)
           console.warn(new Error(`Failed to load section ${index}`))
-          return {}
+          return null
         }))
     }
   }
@@ -1512,7 +1826,8 @@ export class Paginator extends HTMLElement {
     }
     if (this.atStart) return
     const page = this.page - 1
-    return this.#scrollToPage(page, 'page', { animate: true }).then(() => page <= 0)
+    const reason = this.#pageTurnMode === 'curl' && page <= 0 ? 'curl-gutter' : 'page'
+    return this.#scrollToPage(page, reason, { animate: true }).then(() => page <= 0)
   }
   #scrollNext(distance) {
     if (!this.#view) return true
@@ -1524,7 +1839,8 @@ export class Paginator extends HTMLElement {
     if (this.atEnd) return
     const page = this.page + 1
     const pages = this.pages
-    return this.#scrollToPage(page, 'page', { animate: true }).then(() => page >= pages - 1)
+    const reason = this.#pageTurnMode === 'curl' && page >= pages - 1 ? 'curl-gutter' : 'page'
+    return this.#scrollToPage(page, reason, { animate: true }).then(() => page >= pages - 1)
   }
   get atStart() {
     return this.#adjacentIndex(-1) == null && this.page <= 1
@@ -1555,14 +1871,17 @@ export class Paginator extends HTMLElement {
     this.#locked = true
     try {
       const prev = dir === -1
+      const original = this.#container[this.scrollProp]
       const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-      if (shouldGo) await this.#goTo({
-        index: this.#adjacentIndex(dir),
-        anchor: prev ? () => 1 : () => 0,
-      })
+      const index = shouldGo ? this.#adjacentIndex(dir) : null
+      if (index != null) {
+        const ok = await this.#goTo({ index, anchor: prev ? () => 1 : () => 0 })
+        if (!ok && this.#pageTurnMode === 'curl') await this.#scrollTo(original, 'anchor')
+      }
       if (shouldGo || !this.hasAttribute('animated')) await wait(100)
     } finally {
       this.#locked = false
+      this.#scheduleChapterPreviews()
     }
   }
   prev(distance) {
@@ -1594,16 +1913,12 @@ export class Paginator extends HTMLElement {
     return []
   }
   setStyles(styles) {
+    if (this.#styles !== styles) this.#invalidateChapterPreviews()
     this.#styles = styles
     this.#refreshCurl()
-    const $$styles = this.#styleMap.get(this.#view?.document)
-    if (!$$styles) return
-    const [$beforeStyle, $style] = $$styles
-    if (Array.isArray(styles)) {
-      const [beforeStyle, style] = styles
-      $beforeStyle.textContent = beforeStyle
-      $style.textContent = style
-    } else $style.textContent = styles
+    const doc = this.#view?.document
+    if (!this.#styleMap.has(doc)) return
+    this.#applyStylesToDocument(doc)
 
     this.#applyBackground()
 
@@ -1618,6 +1933,7 @@ export class Paginator extends HTMLElement {
   }
   destroy() {
     this.#observer.unobserve(this)
+    this.#invalidateChapterPreviews(true)
     this.#curlChapterReady = false
     this.#refreshCurl()
     this.#view?.destroy()

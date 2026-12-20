@@ -1396,6 +1396,8 @@ class Reader {
     if (importing) return
 
     this.view.addEventListener('load', this.#onLoad.bind(this))
+    this.view.renderer.addEventListener('prepare-chapter-curl', ({ detail: { doc } }) =>
+      readingFeaturesDocHandler(doc))
     this.view.addEventListener('relocate', this.#onRelocate.bind(this))
     this.view.addEventListener('click-view', this.#onClickView.bind(this))
     this.view.addEventListener('doctouchstart', this.#onTouchStart.bind(this))
@@ -2287,6 +2289,7 @@ window.closeFootNote = () => {
 window.readingFeatures = (rules) => {
   readingRules = { ...readingRules, ...rules }
   reader.readingFeatures()
+  reader.view.renderer.refreshChapterPreviews?.()
 }
 
 window.pullUp = () => {
