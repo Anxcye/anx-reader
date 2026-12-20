@@ -111,25 +111,37 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     }
   }
 
-  Future<BookNote> _persistNote(
+  Future<BookNote?> _persistNote(
       {String? color, String? type, String? content}) async {
+    // A manual color pick opens a modal, and both the note lookup and save
+    // yield. Capture the book and selection before either await.
+    final reader = epubPlayerKey.currentState;
+    if (reader == null || !mounted) return null;
+    final selection = widget;
+    final bookId = reader.widget.book.id;
+    final chapter = reader.chapterTitle;
+    bool isCurrentSelection() =>
+        mounted &&
+        identical(reader, epubPlayerKey.currentState) &&
+        widget.annoCfi == selection.annoCfi &&
+        widget.annoContent == selection.annoContent &&
+        widget.id == selection.id;
     final existingNote = await _fetchLatestNote() ?? _currentNote;
+    if (!isCurrentSelection()) return null;
     final now = DateTime.now();
 
-    final resolvedContent = (content ?? widget.annoContent).trim().isNotEmpty
-        ? (content ?? widget.annoContent)
-        : (existingNote?.content ?? widget.annoContent);
+    final resolvedContent = (content ?? selection.annoContent).trim().isNotEmpty
+        ? (content ?? selection.annoContent)
+        : (existingNote?.content ?? selection.annoContent);
     final resolvedType = type ?? existingNote?.type ?? annoType;
     final resolvedColor = color ?? existingNote?.color ?? annoColor;
 
-    final BookNote bookNote = BookNote(
-      id: existingNote?.id ?? widget.id,
-      bookId:
-          existingNote?.bookId ?? epubPlayerKey.currentState!.widget.book.id,
+    final bookNote = BookNote(
+      id: existingNote?.id ?? selection.id,
+      bookId: existingNote?.bookId ?? bookId,
       content: resolvedContent,
-      cfi: existingNote?.cfi ?? widget.annoCfi,
-      chapter:
-          existingNote?.chapter ?? epubPlayerKey.currentState!.chapterTitle,
+      cfi: existingNote?.cfi ?? selection.annoCfi,
+      chapter: existingNote?.chapter ?? chapter,
       type: resolvedType,
       color: resolvedColor,
       readerNote: existingNote?.readerNote,
@@ -139,22 +151,16 @@ class ExcerptMenuState extends State<ExcerptMenu> {
 
     final id = await bookNoteDao.save(bookNote);
     bookNote.setId(id);
-    widget.onNoteCreated(id);
 
-    if (mounted) {
-      setState(() {
-        _currentNote = bookNote;
-        noteId = id;
-        annoType = resolvedType;
-        annoColor = resolvedColor;
-      });
-    } else {
+    if (!isCurrentSelection()) return null;
+    widget.onNoteCreated(id);
+    if (!mounted || !identical(reader, epubPlayerKey.currentState)) return null;
+    setState(() {
       _currentNote = bookNote;
       noteId = id;
       annoType = resolvedType;
       annoColor = resolvedColor;
-    }
-
+    });
     return bookNote;
   }
 
@@ -182,6 +188,8 @@ class ExcerptMenuState extends State<ExcerptMenu> {
   }
 
   Future<void> onColorSelected(String color, {bool close = true}) async {
+    final reader = epubPlayerKey.currentState;
+    if (reader == null || !mounted) return;
     Prefs().annotationColor = color;
     if (mounted) {
       setState(() {
@@ -191,13 +199,20 @@ class ExcerptMenuState extends State<ExcerptMenu> {
       annoColor = color;
     }
     final bookNote = await _persistNote(color: color);
-    epubPlayerKey.currentState?.addAnnotation(bookNote);
+    if (bookNote == null ||
+        !mounted ||
+        !identical(reader, epubPlayerKey.currentState)) {
+      return;
+    }
+    reader.addAnnotation(bookNote);
     if (close) {
       widget.onClose();
     }
   }
 
   Future<void> onTypeSelected(String type) async {
+    final reader = epubPlayerKey.currentState;
+    if (reader == null || !mounted) return;
     Prefs().annotationType = type;
     if (mounted) {
       setState(() {
@@ -207,7 +222,12 @@ class ExcerptMenuState extends State<ExcerptMenu> {
       annoType = type;
     }
     final bookNote = await _persistNote(type: type);
-    epubPlayerKey.currentState!.addAnnotation(bookNote);
+    if (bookNote == null ||
+        !mounted ||
+        !identical(reader, epubPlayerKey.currentState)) {
+      return;
+    }
+    reader.addAnnotation(bookNote);
   }
 
   Widget iconButton({required Icon icon, required Function() onPressed}) {
@@ -226,9 +246,8 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     final reader = epubPlayerKey.currentState;
     reader?.setSelectionClearLocked(true);
     widget.onSetMenuHidden?.call(true);
-    AnnotationColorPickerResult? result;
     try {
-      result = await showAnnotationColorPickerDialog(
+      final result = await showAnnotationColorPickerDialog(
         context: context,
         initialColor: annotationHexToColor(annoColor),
         onPresetsChanged: () {
@@ -237,23 +256,21 @@ class ExcerptMenuState extends State<ExcerptMenu> {
           }
         },
       );
+      if (!mounted ||
+          result == null ||
+          reader == null ||
+          !identical(reader, epubPlayerKey.currentState)) {
+        return;
+      }
+      if (result.saveAsPreset) {
+        Prefs().addAnnotationColor(result.hexColor);
+        setState(() {});
+      }
+      await onColorSelected(result.hexColor);
     } finally {
       if (reader?.mounted ?? false) reader?.setSelectionClearLocked(false);
       if (mounted) widget.onSetMenuHidden?.call(false);
     }
-    if (!mounted ||
-        result == null ||
-        reader == null ||
-        !identical(reader, epubPlayerKey.currentState)) {
-      return;
-    }
-    if (result.saveAsPreset) {
-      Prefs().addAnnotationColor(result.hexColor);
-      if (mounted) {
-        setState(() {});
-      }
-    }
-    await onColorSelected(result.hexColor);
   }
 
   Future<void> _confirmRemovePresetColor(String color) async {
