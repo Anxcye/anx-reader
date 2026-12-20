@@ -682,6 +682,7 @@ export class Paginator extends HTMLElement {
         if (oldValue === value) break
         this.#invalidateChapterPreviews()
         this.#pageTurnMode = value ?? 'native'
+        if (this.#pageTurnMode !== 'curl') this.#turnController?.setFoldWallpaper(null)
         this.#refreshPageTurn()
         break
       case 'flow':
@@ -710,7 +711,7 @@ export class Paginator extends HTMLElement {
       case 'bgimg-fit':
         if (this.#background) {
           this.#applyBackground()
-          if (oldValue !== value && (name === 'bgimg-url' || name === 'bgimg-opacity')) this.#syncFoldPaper()
+          if (oldValue !== value) this.#syncFoldPaper()
         }
         break
     }
@@ -738,8 +739,10 @@ export class Paginator extends HTMLElement {
     const image = this.#background.style.backgroundImage
     if (!url || url === 'none' || !(opacity > 0) || !image || image === 'none') {
       this.#turnController.setFoldPaper(paper)
+      this.#turnController.setFoldWallpaper(null)
       return
     }
+    this.#turnController.setFoldWallpaper(this.#background)
     if (this.#wallpaperSample?.url !== url) {
       const sample = this.#wallpaperSample = { url, color: null }
       sampleWallpaper(url, this.ownerDocument).then(color => {
@@ -901,7 +904,6 @@ export class Paginator extends HTMLElement {
           mode: this.#pageTurnMode, viewportWidth: this.#container.clientWidth,
           background: this.#background, paper: this.#paperColor() })
         this.#syncFoldPaper()
-
       } catch {
         this.#turnController.invalidate()
       }

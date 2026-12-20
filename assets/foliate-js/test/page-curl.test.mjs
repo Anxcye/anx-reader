@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { curlGeometry, pageCurlFrame, shouldCommitCurl } from '../src/page-curl.js'
+import { backWallpaperMatrix, curlGeometry, pageCurlFrame, shouldCommitCurl } from '../src/page-curl.js'
 
 for (const direction of [-1, 1]) {
   for (const bottom of [false, true]) {
@@ -42,3 +42,31 @@ for (const bottom of [false, true]) {
     )
   })
 }
+
+
+const transformPoint = ([a, b, c, d, e, f], x, y) =>
+  [a * x + c * y + e, b * x + d * y + f]
+
+test('the curled wallpaper mirrors only the page texture across a straight crease', () => {
+  const matrix = backWallpaperMatrix(400, 600, 0, { x: 300, y: 220 }, 0)
+  assert.deepEqual(transformPoint(matrix, 370, 100), [230, 100])
+  assert.deepEqual(transformPoint(matrix, 300, 275), [300, 275])
+})
+
+test('the wallpaper tracks a diagonal crease with the same reverse projection as the paper', () => {
+  const width = 400
+  const height = 600
+  const angle = 0.37
+  const nx = Math.cos(angle)
+  const ny = Math.sin(angle)
+  const crease = { x: 281, y: 430 }
+  const radius = 20
+  const s = 100
+  const u = 22
+  const arc = Math.PI * radius
+  const tangent = u * 1200 / (1200 - 2 * radius)
+  const matrix = backWallpaperMatrix(width, height, angle, crease, radius)
+  const [x, y] = transformPoint(matrix, crease.x + s * nx - u * ny, crease.y + s * ny + u * nx)
+  assert.ok(Math.abs(x - (crease.x + (arc - s) * nx - tangent * ny)) < 1e-9)
+  assert.ok(Math.abs(y - (crease.y + (arc - s) * ny + tangent * nx)) < 1e-9)
+})
