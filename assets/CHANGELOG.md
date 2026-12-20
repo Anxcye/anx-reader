@@ -1,4 +1,7 @@
 ## 1.15.0
+- Fix(reader): Move page-sized previews for Slide and Cover without animating the live reading viewport
+- Fix(reader): Preserve text selection when turning pages within an EPUB chapter
+- Fix(reader): Keep the wallpaper pattern continuous over the curl and give the reverse side a softer matte finish
 - Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs (#1020) Thanks @stdinin
 - Feat(reader): Extend page curl across chapters and lay the previous page back down on reverse turns
 - Fix(reader): Animate horizontal Slide with two page-width layers and update the reading position only after the turn completes
@@ -60,6 +63,9 @@
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
+- Fix(reader): 滑动与覆盖翻页只移动页宽预览，不再拖动正文视口
+- Fix(reader): 修复 EPUB 同章跨页选字有时无法翻页的问题，保留原选区
+- Fix(reader): 仿真翻页的壁纸图案在折边连续，纸背增加哑光质感
 - Feat(reader): 为从左到右的横排 EPUB 新增仿真翻页 (#1020) 感谢 @stdinin
 - Feat(reader): 仿真翻页支持跨章节，向后翻时将上一页盖回当前页
 - Fix(reader): 横排滑动翻页改为两张页宽图层同步移动，翻页完成后才更新阅读进度
