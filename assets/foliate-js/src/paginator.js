@@ -1,4 +1,5 @@
 import { PageTurnController, shouldCommitCurl } from './page-curl.js'
+import { flatTurnPlan } from './flat-turn.js'
 import { chapterPreviewPage, loadSectionInOrder } from './chapter-curl.js'
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -863,7 +864,12 @@ export class Paginator extends HTMLElement {
     this.#turnTimer = setTimeout(() => {
       this.#turnController ??= new PageTurnController(this.#curlLayer, () => this.#refreshPageTurn())
       try {
-        this.#turnController.prepare({ doc, iframe: view.iframe, overlay: view.overlayer?.element })
+        const paper = getComputedStyle(this.#top).backgroundColor
+        this.#turnController.prepare({ doc, iframe: view.iframe, overlay: view.overlayer?.element,
+          mode: this.#pageTurnMode, viewportWidth: this.#container.clientWidth,
+          background: this.#background,
+          paper: paper === 'rgba(0, 0, 0, 0)' ? (this.#mediaQuery.matches ? '#202020' : '#fff') : paper })
+
       } catch {
         this.#turnController.invalidate()
       }
@@ -900,21 +906,16 @@ export class Paginator extends HTMLElement {
     if (Math.abs(original - page * size) > 2) return
     const target = next * size
     const viewport = this.#container.getBoundingClientRect()
-    // Flat transitions crop the target out of the shared snapshot. Curl
-    // folds the current page on next, and lays the previous sheet on prev.
     const mode = this.#pageTurnMode
     const reverse = direction < 0
-    const flat = mode !== 'curl'
-    const offset = this.#view.iframe.getBoundingClientRect().left - viewport.left
-      + (flat ? -direction * size : reverse ? size : 0)
-    const paper = getComputedStyle(this.#top).backgroundColor
-    const dark = this.#mediaQuery.matches
+    const plan = mode === 'curl' ? null : flatTurnPlan(mode, direction, crossing)
+    // Curl and Cover in reverse begin with the previous sheet. The flat
+    // slide uses the same contiguous snapshot for two pages within a chapter.
+    const first = plan?.first ?? (reverse ? -1 : 0)
+    const offset = this.#view.iframe.getBoundingClientRect().left - viewport.left - first * size
     if (!this.#turnController.begin({
       mode, width: size, height: viewport.height, offset, direction, bottom,
-      background: this.#background,
-      paper: paper === 'rgba(0, 0, 0, 0)' ? (dark ? '#202020' : '#fff') : paper,
-      dark, frontPage: flat || reverse ? preview?.surface : undefined,
-      livePage: flat ? this.#container : undefined,
+      dark: this.#mediaQuery.matches, frontPage: plan || reverse ? preview?.surface : undefined, plan,
     })) return
 
     cancelAnimationFrame(this.#pendingScrollFrame)
@@ -925,7 +926,12 @@ export class Paginator extends HTMLElement {
     if (preview) {
       preview.surface.style.visibility = 'visible'
       this.#chapterPreviewLayer.style.visibility = 'visible'
-    } else if (!flat && !reverse) this.#setTurnOffset(target)
+    } else if (plan?.switchUnderlay || (!plan && !reverse)) {
+      // Same-chapter forward Cover exposes a stationary next page just like
+      // Curl. This one silent change is hidden by the outgoing snapshot and
+      // does not commit a reading position.
+      this.#setTurnOffset(target)
+    }
     return turn
   }
   #cancelPageTurn() {
@@ -1053,6 +1059,7 @@ export class Paginator extends HTMLElement {
       position: 'absolute', inset: '0', overflow: 'hidden', visibility: 'hidden',
       backgroundColor: getComputedStyle(this.#top).backgroundColor,
     })
+    if (this.#pageTurnMode !== 'curl') surface.style.willChange = 'transform'
     surface.dataset.chapterIndex = index
     surface.dataset.chapterDirection = direction
     const preview = { index, origin, originIndex: this.#index, layout, direction,
@@ -1424,11 +1431,6 @@ export class Paginator extends HTMLElement {
       && e.cancelable && this.#canLayerTurn()) {
       const selection = this.#view.document.getSelection()
       if (selection && !selection.isCollapsed) return
-      const viewport = this.#container.getBoundingClientRect()
-      const frameTop = e.currentTarget === this.#view.document
-        ? this.#view.iframe.getBoundingClientRect().top : 0
-      const y = frameTop + state.startTouch.clientY - viewport.top
-      const bottom = y >= viewport.height / 2
       const direction = deltaX < 0 ? 1 : -1
       if (direction < 0 ? this.atStart : this.atEnd) {
         state.blockedPageTurn = true
@@ -1436,6 +1438,14 @@ export class Paginator extends HTMLElement {
         return
       }
       state.blockedPageTurn = false
+      let bottom = true
+      if (this.#pageTurnMode === 'curl') {
+        const viewport = this.#container.getBoundingClientRect()
+        const frameTop = e.currentTarget === this.#view.document
+          ? this.#view.iframe.getBoundingClientRect().top : 0
+        const y = frameTop + state.startTouch.clientY - viewport.top
+        bottom = y >= viewport.height / 2
+      }
       try {
         state.pageTurn = this.#beginPageTurn(direction, bottom,
           absDeltaX, deltaY * (bottom ? -1 : 1))

@@ -135,12 +135,34 @@ export class PageTurnController {
     this.#front.append(layer())
     this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back)
   }
-  prepare({ doc, iframe, overlay }) {
+  #preparePaper(width, pages, background, paper) {
+    const sheet = this.#front.firstElementChild
+    sheet.style.backgroundColor = paper
+    sheet.textContent = ''
+    if (!(width > 0)) return
+    for (let page = 0; page < pages; page++) {
+      const plate = layer()
+      Object.assign(plate.style, { right: 'auto', left: page * width + 'px',
+        width: width + 'px', overflow: 'hidden' })
+      const backing = background.cloneNode(false)
+      backing.removeAttribute('id')
+      Object.assign(backing.style, { position: 'absolute', inset: '0' })
+      plate.append(backing)
+      sheet.append(plate)
+    }
+    this.#fold.style.backgroundColor = paper
+    this.#back.style.backgroundColor = paper
+  }
+  prepare({ doc, iframe, overlay, mode, viewportWidth, background, paper }) {
     // A new chapter (or a relayout into a different document) gets a fresh
     // retry budget; retries only accumulate within the same document.
     if (this.#context && this.#context.doc !== doc) this.#attempts = 0
     this.invalidate()
     this.#context = { doc, iframe, overlay }
+    const flat = mode !== 'curl'
+    const pages = mode === 'slide' ? 2 : 1
+    this.#preparePaper(viewportWidth, pages, background, paper)
+    this.#front.style.willChange = flat ? 'transform' : ''
     if (!doc?.head || !doc.body || !('srcdoc' in iframe)
         || !globalThis.CSS?.supports('inset', '0')
         || !globalThis.CSS.supports('clip-path', 'polygon(0 0, 100% 0, 0 100%)')) return
@@ -224,57 +246,37 @@ export class PageTurnController {
     frame.style.transform = transform
     if (overlay) overlay.style.transform = transform
   }
-  begin({ mode = 'curl', width, height, offset, direction, bottom, background, paper, dark,
-    frontPage, livePage }) {
+  begin({ mode, width, height, offset, direction, bottom, dark, frontPage, plan }) {
     if (this.#active || ![width, height].every(Number.isFinite) || width < 32 || height < 32
         || !globalThis.CSS?.supports('clip-path', 'polygon(0 0, 100% 0, 0 100%)')) return false
-    if (!frontPage && (!this.#ready || !this.#snapshot || !Number.isFinite(offset)
+    const externalSheet = frontPage && (!plan || plan.kind === 'in')
+    const pageWidth = width * (plan?.pages ?? 1)
+    if (!externalSheet && (!this.#ready || !this.#snapshot || !Number.isFinite(offset)
         || Math.abs(this.#snapshot.height - height) > 2
-        || offset > 1 || width - offset > this.#snapshot.width + 2)) return false
+        || offset > 1 || pageWidth - offset > this.#snapshot.width + 2)) return false
+    if (plan && !globalThis.CSS?.supports('transform', 'translate3d(0,0,0)')) return false
 
-    const flat = mode !== 'curl'
-    if (flat && (!livePage || !globalThis.CSS?.supports('transform', 'translate3d(0,0,0)'))) return false
-    const paintedPage = frontPage ?? this.#front
     this.#active = { mode, width, height, offset, direction, reverse: direction < 0, bottom, dark,
       distance: 0, lift: 0, frontPage }
-    for (const element of [this.#fold, this.#back, this.#shadow]) element.style.visibility = flat ? 'hidden' : ''
-    if (flat) {
-      // Move the clipped live viewport, not its wide pagination scroll
-      // position. Its opaque paper layer sits immediately behind it.
-      const paperLayer = layer()
-      const backing = background.cloneNode(false)
-      backing.removeAttribute('id')
-      Object.assign(backing.style, { position: 'absolute', inset: '0' })
-      paperLayer.style.overflow = 'hidden'
-      paperLayer.style.pointerEvents = 'none'
-      paperLayer.style.backgroundColor = paper
-      const raised = mode === 'cover' && direction > 0
-      paperLayer.style.zIndex = raised ? '3' : '0'
-      paperLayer.append(backing)
-      this.#active.flat = {
-        livePage, paperLayer, paintedPage,
-        liveTransform: livePage.style.transform,
-        liveZIndex: livePage.style.zIndex,
-        targetTransform: paintedPage.style.transform,
-      }
-      livePage.before(paperLayer)
-      livePage.style.zIndex = raised ? '4' : '0'
-      paintedPage.style.clipPath = 'none'
-      paintedPage.style.webkitClipPath = 'none'
+    for (const element of [this.#fold, this.#back, this.#shadow])
+      element.style.visibility = plan ? 'hidden' : ''
+
+    if (plan) {
+      // No animated style reaches the live scroll container. A strip/pair
+      // moves the outgoing sheet; an incoming Cover moves only the target.
+      const current = plan.kind === 'in' ? null : this.#front
+      const target = plan.kind === 'pair' ? frontPage : plan.kind === 'in'
+        ? frontPage ?? this.#front : null
+      this.#active.flat = { current, target,
+        externalTransform: frontPage?.style.transform }
+      if (plan.kind === 'strip') this.#front.style.left = plan.left * width + 'px'
+      this.#front.style.right = 'auto'
+      this.#front.style.width = pageWidth + 'px'
+      this.#front.style.clipPath = 'none'
+      this.#front.style.webkitClipPath = 'none'
     }
-    this.#front.style.visibility = frontPage ? 'hidden' : ''
-    if (!frontPage) {
-      const surface = this.#front.firstElementChild
-      const backplate = background.cloneNode(false)
-      backplate.removeAttribute('id')
-      backplate.style.width ||= '100%'
-      backplate.style.height ||= '100%'
-      surface.append(backplate)
-      surface.style.backgroundColor = paper
-      this.#positionSnapshot(offset)
-    }
-    this.#fold.style.backgroundColor = paper
-    this.#back.style.backgroundColor = paper
+    this.#front.style.visibility = externalSheet ? 'hidden' : ''
+    if (!externalSheet) this.#positionSnapshot(offset)
     return true
   }
   update(distance, lift) {
@@ -288,13 +290,22 @@ export class PageTurnController {
     }
   }
   #paint() {
-    const { mode, width, height, direction, reverse, bottom, distance, lift, dark, frontPage, flat } = this.#active
-    this.#layer.style.visibility = 'visible'
+    const active = this.#active
+    const { mode, width, height, direction, reverse, bottom, distance, lift, dark, frontPage, flat } = active
+    if (!active.visible) {
+      this.#layer.style.visibility = 'visible'
+      active.visible = true
+    }
     if (flat) {
       const { current, target } = flatPageOffsets(mode, direction, width, distance)
-      const translate = x => `translate3d(${x}px, 0, 0)`
-      flat.livePage.style.transform = flat.paperLayer.style.transform = translate(current)
-      flat.paintedPage.style.transform = translate(target)
+      if (flat.current && flat.lastCurrent !== current) {
+        flat.current.style.transform = `translate3d(${current}px, 0, 0)`
+        flat.lastCurrent = current
+      }
+      if (flat.target && flat.lastTarget !== target) {
+        flat.target.style.transform = `translate3d(${target}px, 0, 0)`
+        flat.lastTarget = target
+      }
       return
     }
     const shape = pageCurlFrame(width, height, reverse, bottom, distance, lift)
@@ -375,18 +386,17 @@ export class PageTurnController {
     cancelAnimationFrame(this.#frame)
     this.#frame = 0
     this.#layer.style.visibility = 'hidden'
-    this.#front.firstElementChild.textContent = ''
-    const flat = this.#active?.flat
-    if (flat) {
-      flat.livePage.style.transform = flat.liveTransform
-      flat.livePage.style.zIndex = flat.liveZIndex
-      flat.paintedPage.style.transform = flat.targetTransform
-      flat.paperLayer.remove()
+    const active = this.#active
+    if (active?.flat) {
+      this.#front.style.transform = ''
+      this.#front.style.left = '0'
+      this.#front.style.right = '0'
+      this.#front.style.width = ''
+      if (active.frontPage) active.frontPage.style.transform = active.flat.externalTransform
     }
-    const frontPage = this.#active?.frontPage
-    if (frontPage) {
-      frontPage.style.clipPath = ''
-      frontPage.style.webkitClipPath = ''
+    if (active?.frontPage) {
+      active.frontPage.style.clipPath = ''
+      active.frontPage.style.webkitClipPath = ''
     }
     this.#active = null
     this.#resolve?.(false)
@@ -412,6 +422,7 @@ export class PageTurnController {
     this.#overlayObserver = null
     this.#snapshot?.frame.remove()
     this.#snapshot?.overlay?.remove()
+    this.#front.firstElementChild.textContent = ''
     this.#snapshot = null
     this.#ready = false
   }

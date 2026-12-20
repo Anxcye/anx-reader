@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { flatPageOffsets } from '../src/flat-turn.js'
+import { flatPageOffsets, flatTurnPlan } from '../src/flat-turn.js'
 
 const width = 400
 
@@ -29,4 +29,30 @@ test('cover previous retraces the same moving sheet and leaves the original bene
     assert.equal(prev.current, next.target)
   }
   assert.deepEqual(flatPageOffsets('cover', -1, width, 600), { current: 0, target: 0 })
+})
+
+
+test('same-section slide crops two contiguous pages from one snapshot', () => {
+  assert.deepEqual(flatTurnPlan('slide', 1, false),
+    { kind: 'strip', first: 0, left: 0, pages: 2, switchUnderlay: false })
+  assert.deepEqual(flatTurnPlan('slide', -1, false),
+    { kind: 'strip', first: -1, left: -1, pages: 2, switchUnderlay: false })
+})
+
+test('cross-section slide composes two one-page surfaces without moving the live scroller', () => {
+  for (const direction of [1, -1]) {
+    assert.deepEqual(flatTurnPlan('slide', direction, true),
+      { kind: 'pair', first: 0, left: 0, pages: 1, switchUnderlay: false })
+  }
+})
+
+test('only same-section forward cover switches the fixed underlay, once', () => {
+  assert.deepEqual(flatTurnPlan('cover', 1, false),
+    { kind: 'out', first: 0, left: 0, pages: 1, switchUnderlay: true })
+  assert.deepEqual(flatTurnPlan('cover', 1, true),
+    { kind: 'out', first: 0, left: 0, pages: 1, switchUnderlay: false })
+  for (const crossing of [true, false]) {
+    assert.deepEqual(flatTurnPlan('cover', -1, crossing),
+      { kind: 'in', first: -1, left: 0, pages: 1, switchUnderlay: false })
+  }
 })

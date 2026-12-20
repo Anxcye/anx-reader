@@ -1,3 +1,18 @@
+// Visible content for a flat turn, in pages relative to the current one.
+export function flatTurnPlan(mode, direction, crossing) {
+  if (mode === 'slide') {
+    // Adjacent columns in the same document are contiguous and move by the
+    // same amount. Reuse the same snapshot for both, cropped to two pages.
+    return crossing
+      ? { kind: 'pair', first: 0, left: 0, pages: 1, switchUnderlay: false }
+      : { kind: 'strip', first: direction < 0 ? -1 : 0,
+        left: direction < 0 ? -1 : 0, pages: 2, switchUnderlay: false }
+  }
+  return direction > 0
+    ? { kind: 'out', first: 0, left: 0, pages: 1, switchUnderlay: !crossing }
+    : { kind: 'in', first: -1, left: 0, pages: 1, switchUnderlay: false }
+}
+
 /** A horizontal turn only translates notional page-width viewports. */
 export function flatPageOffsets(mode, direction, width, distance) {
   const progress = Math.max(0, Math.min(width, distance))
