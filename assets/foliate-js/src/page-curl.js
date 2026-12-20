@@ -366,7 +366,7 @@ export class PageTurnController {
       // A single matte wash on the whole reverse surface softens the colors
       // without processing or obscuring the wallpaper's actual pattern.
       this.#paperLighting.style.backgroundColor = dark
-        ? 'rgba(178,172,160,0.34)' : 'rgba(237,230,215,0.37)'
+        ? 'rgba(178,172,160,0.47)' : 'rgba(237,230,215,0.49)'
     }
 
     if (plan) {
@@ -438,7 +438,7 @@ export class PageTurnController {
         ['rgba(0,0,0,0.09)', -radius * 5],
         [dark ? 'rgba(0,0,0,0.24)' : 'rgba(0,0,0,0.17)', -radius * 0.88],
         ['rgba(0,0,0,0.06)', -radius * 0.16],
-        [dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.23)', radius * 0.44],
+        [dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.16)', radius * 0.44],
         ['rgba(0,0,0,0.17)', radius * 1.12],
       ])
       return
