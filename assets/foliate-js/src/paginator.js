@@ -882,8 +882,8 @@ export class Paginator extends HTMLElement {
       || this.#locked || this.#isSnapping || this.#ignoreNativeScroll) return
     const { page, pages, size } = this
     const next = page + direction
-    // The two gutters aren't content pages. At a chapter edge, paint the
-    // adjacent chapter's prepared edge page underneath the curling page.
+    // The gutters aren't content pages. Use the prepared adjacent page at a
+    // chapter boundary; it goes under a forward turn or on top in reverse.
     if (page < 1 || page >= pages - 1) return
     const crossing = next < 1 || next >= pages - 1
     const preview = crossing ? this.#chapterPreviews.get(direction) : null
@@ -896,14 +896,17 @@ export class Paginator extends HTMLElement {
     if (Math.abs(original - page * size) > 2) return
     const target = next * size
     const viewport = this.#container.getBoundingClientRect()
-    const offset = this.#view.iframe.getBoundingClientRect().left - viewport.left
+    // For reverse, keep the live page stationary and crop the previous
+    // page out of the snapshot, or fold the staged chapter page in place.
+    const reverse = direction < 0
+    const offset = this.#view.iframe.getBoundingClientRect().left - viewport.left + (reverse ? size : 0)
     const paper = getComputedStyle(this.#top).backgroundColor
     const dark = this.#mediaQuery.matches
     if (!this.#curlController.begin({
       width: size, height: viewport.height, offset, direction, bottom,
       background: this.#background,
       paper: paper === 'rgba(0, 0, 0, 0)' ? (dark ? '#202020' : '#fff') : paper,
-      dark,
+      dark, frontPage: reverse ? preview?.surface : undefined,
     })) return
 
     cancelAnimationFrame(this.#pendingScrollFrame)
@@ -914,7 +917,7 @@ export class Paginator extends HTMLElement {
     if (preview) {
       preview.surface.style.visibility = 'visible'
       this.#chapterPreviewLayer.style.visibility = 'visible'
-    } else this.#setCurlOffset(target)
+    } else if (!reverse) this.#setCurlOffset(target)
     return turn
   }
   #cancelCurl() {

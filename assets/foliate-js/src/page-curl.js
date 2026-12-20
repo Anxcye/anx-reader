@@ -70,6 +70,16 @@ export function curlGeometry(width, height, direction, bottom, distance, lift) {
   }
 }
 
+const curlTravel = width => 2 * width + 2
+
+// A backward turn uses the same forward fold, but the previous page is
+// the sheet and the current page stays underneath while it flattens out.
+export function pageCurlFrame(width, height, reverse, bottom, distance, lift) {
+  const travel = curlTravel(width)
+  const dragged = clamp(distance, 0, travel)
+  return curlGeometry(width, height, 1, bottom, reverse ? travel - dragged : dragged, lift)
+}
+
 export function shouldCommitCurl(distance, width, velocity) {
   return velocity > -0.35 && (distance >= width * 0.33
     || (distance >= Math.min(24, width * 0.08) && velocity > 0.45))
@@ -212,21 +222,28 @@ export class PageCurlController {
     frame.style.transform = transform
     if (overlay) overlay.style.transform = transform
   }
-  begin({ width, height, offset, direction, bottom, background, paper, dark }) {
-    if (!this.#ready || !this.#snapshot || this.#active || ![width, height, offset].every(Number.isFinite)
-        || width < 32 || height < 32 || Math.abs(this.#snapshot.height - height) > 2
-        || offset > 1 || width - offset > this.#snapshot.width + 2) return false
-    this.#active = { width, height, offset, direction, bottom, dark, distance: 0, lift: 0 }
-    const surface = this.#front.firstElementChild
-    const backplate = background.cloneNode(false)
-    backplate.removeAttribute('id')
-    backplate.style.width ||= '100%'
-    backplate.style.height ||= '100%'
-    surface.append(backplate)
-    surface.style.backgroundColor = paper
+  begin({ width, height, offset, direction, bottom, background, paper, dark, frontPage }) {
+    if (this.#active || ![width, height].every(Number.isFinite) || width < 32 || height < 32
+        || !globalThis.CSS?.supports('clip-path', 'polygon(0 0, 100% 0, 0 100%)')) return false
+    if (!frontPage && (!this.#ready || !this.#snapshot || !Number.isFinite(offset)
+        || Math.abs(this.#snapshot.height - height) > 2
+        || offset > 1 || width - offset > this.#snapshot.width + 2)) return false
+
+    this.#active = { width, height, offset, reverse: direction < 0, bottom, dark,
+      distance: 0, lift: 0, frontPage }
+    this.#front.style.visibility = frontPage ? 'hidden' : ''
+    if (!frontPage) {
+      const surface = this.#front.firstElementChild
+      const backplate = background.cloneNode(false)
+      backplate.removeAttribute('id')
+      backplate.style.width ||= '100%'
+      backplate.style.height ||= '100%'
+      surface.append(backplate)
+      surface.style.backgroundColor = paper
+      this.#positionSnapshot(offset)
+    }
     this.#fold.style.backgroundColor = paper
     this.#back.style.backgroundColor = paper
-    this.#positionSnapshot(offset)
     return true
   }
   update(distance, lift) {
@@ -240,10 +257,10 @@ export class PageCurlController {
     }
   }
   #paint() {
-    const { width, height, direction, bottom, distance, lift, dark } = this.#active
-    const shape = curlGeometry(width, height, direction, bottom, distance, lift)
+    const { width, height, reverse, bottom, distance, lift, dark, frontPage } = this.#active
+    const shape = pageCurlFrame(width, height, reverse, bottom, distance, lift)
     this.#layer.style.visibility = 'visible'
-    setPolygon(this.#front, shape.front)
+    setPolygon(frontPage ?? this.#front, shape.front)
     setPolygon(this.#fold, shape.bend)
     setPolygon(this.#back, shape.back)
     setPolygon(this.#shadow, shape.exposed)
@@ -273,8 +290,9 @@ export class PageCurlController {
   }
   settle(commit) {
     if (!this.#active) return Promise.resolve(false)
-    const { distance, lift, width } = this.#active
-    const target = commit ? 2 * width + 2 : 0
+    const { distance, lift, width, reverse } = this.#active
+    const target = commit ? curlTravel(width) : 0
+    const automatic = commit && distance === 0
     const duration = commit ? 330 : 220
     cancelAnimationFrame(this.#frame)
     return new Promise(resolve => {
@@ -301,10 +319,12 @@ export class PageCurlController {
         if (done) return
         start ??= now
         const t = Math.min(1, (now - start) / duration)
-        const eased = 1 - (1 - t) ** 2
+        // An automatic backward turn follows the forward easing in reverse,
+        // even in time, rather than only reusing the same static shapes.
+        const eased = reverse && automatic ? t ** 2 : 1 - (1 - t) ** 2
         const nextDistance = mix(distance, target, eased)
         const nextLift = mix(lift, 0, eased)
-          + (commit && distance === 0 ? Math.sin(Math.PI * t) * Math.min(width * 0.26, 130) : 0)
+          + (automatic ? Math.sin(Math.PI * t) * Math.min(width * 0.26, 130) : 0)
         Object.assign(this.#active, { distance: nextDistance, lift: nextLift })
         this.#paint()
         if (t < 1) this.#frame = requestAnimationFrame(step)
@@ -318,6 +338,11 @@ export class PageCurlController {
     this.#frame = 0
     this.#layer.style.visibility = 'hidden'
     this.#front.firstElementChild.textContent = ''
+    const frontPage = this.#active?.frontPage
+    if (frontPage) {
+      frontPage.style.clipPath = ''
+      frontPage.style.webkitClipPath = ''
+    }
     this.#active = null
     this.#resolve?.(false)
     this.#resolve = null

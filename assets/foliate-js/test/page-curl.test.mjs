@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { curlGeometry, shouldCommitCurl } from '../src/page-curl.js'
+import { curlGeometry, pageCurlFrame, shouldCommitCurl } from '../src/page-curl.js'
 
 for (const direction of [-1, 1]) {
   for (const bottom of [false, true]) {
@@ -22,3 +22,23 @@ test('settling considers distance and flick direction', () => {
   assert.equal(shouldCommitCurl(160, 400, 0), true)
   assert.equal(shouldCommitCurl(160, 400, -0.8), false)
 })
+
+
+for (const bottom of [false, true]) {
+  test(`reverse turn retraces the same fold, exposure and shadow (bottom: ${bottom})`, () => {
+    const width = 400
+    const height = 600
+    const travel = 2 * width + 2
+    for (const [distance, lift] of [[0, 0], [98, 24], [300, 62], [630, 88], [travel, 0]]) {
+      assert.deepEqual(
+        pageCurlFrame(width, height, true, bottom, travel - distance, lift),
+        pageCurlFrame(width, height, false, bottom, distance, lift),
+      )
+    }
+    assert.equal(pageCurlFrame(width, height, true, bottom, 0, 0).front.length, 0)
+    assert.deepEqual(
+      pageCurlFrame(width, height, true, bottom, travel, 0).front,
+      pageCurlFrame(width, height, false, bottom, 0, 0).front,
+    )
+  })
+}
