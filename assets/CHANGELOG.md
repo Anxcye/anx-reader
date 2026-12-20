@@ -1,4 +1,5 @@
 ## 1.15.0
+- Feat(reader): [#1020 test Alpha only] Add optional page curl for horizontal left-to-right EPUB pages within a chapter (#1020) Thanks @stdinin
 - Feat(reader): Add custom annotation color presets and filter notes by color (#1040) Thanks @ihateninjas258
 - Fix(reader): Reduce cross-page selection jitter and ignore callbacks from old selections (#1040) Thanks @ihateninjas258
 - Fix(windows): Keep reading without repeated battery errors when battery status is unavailable (#1041)
@@ -56,6 +57,7 @@
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
+- Feat(reader): 【仅 #1020 测试 Alpha】同章横向从左到右的 EPUB 可选仿真卷页 (#1020) 感谢 @stdinin
 - Feat(reader): 支持自定义批注颜色预设和按颜色筛选笔记 (#1040) 感谢 @ihateninjas258
 - Fix(reader): 缓解跨页选字抖动，并忽略旧选区的延迟回调 (#1040) 感谢 @ihateninjas258
 - Fix(windows): 无法读取电量时，阅读器不再反复触发电量查询错误 (#1041)
