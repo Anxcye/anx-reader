@@ -6,7 +6,6 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/dao/book.dart';
 import 'package:anx_reader/dao/book_note.dart';
 import 'package:anx_reader/enums/page_turn_mode.dart';
-import 'package:anx_reader/enums/reading_info.dart';
 import 'package:anx_reader/enums/translation_mode.dart';
 import 'package:anx_reader/enums/writing_mode.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
@@ -20,6 +19,7 @@ import 'package:anx_reader/models/reading_rules.dart';
 import 'package:anx_reader/models/search_result_model.dart';
 import 'package:anx_reader/models/toc_item.dart';
 import 'package:anx_reader/page/book_player/image_viewer.dart';
+import 'package:anx_reader/page/book_player/reading_info_bar.dart';
 import 'package:anx_reader/page/home_page.dart';
 import 'package:anx_reader/page/reading_page.dart';
 import 'package:anx_reader/providers/book_list.dart';
@@ -46,17 +46,13 @@ import 'package:anx_reader/widgets/context_menu/context_menu.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/diagram.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/types_and_icons.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
-import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import 'minute_clock.dart';
 
 class EpubPlayer extends ConsumerStatefulWidget {
   final Book book;
@@ -1107,136 +1103,15 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   }
 
   Widget readingInfoWidget() {
-    if (chapterCurrentPage == 0 && percentage == 0.0) {
-      return const SizedBox();
-    }
+    if (chapterCurrentPage == 0 && percentage == 0.0) return const SizedBox();
 
-    final readingInfoColor = Color(int.parse('0x$textColor')).withAlpha(150);
-    final iconColor = Color(int.parse('0x$textColor'));
-
-    Widget getWidget(ReadingInfoEnum readingInfoEnum, TextStyle textStyle) {
-      final batteryTextStyle = TextStyle(
-        color: iconColor,
-        fontSize: (textStyle.fontSize ?? 10) - 1,
-      );
-      final batteryIconSize = (textStyle.fontSize ?? 10) * 2.7;
-
-      final chapterTitleWidget = Text(
-        (chapterCurrentPage == 1 ? widget.book.title : chapterTitle),
-        style: textStyle,
-      );
-
-      final chapterProgressWidget = Text(
-        '$chapterCurrentPage/$chapterTotalPages',
-        style: textStyle,
-      );
-
-      final bookProgressWidget =
-          Text('${(percentage * 100).toStringAsFixed(2)}%', style: textStyle);
-
-      final timeWidget = MinuteClock(textStyle: textStyle);
-
-      final batteryWidget = FutureBuilder(
-          future: Battery().batteryLevel,
-          builder: (context, snapshot) {
-            if (snapshot.hasData) {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                        0, (textStyle.fontSize ?? 10) * 0.08, 2, 0),
-                    child: Text('${snapshot.data}', style: batteryTextStyle),
-                  ),
-                  Icon(
-                    HeroIcons.battery_0,
-                    size: batteryIconSize,
-                    color: iconColor,
-                  ),
-                ],
-              );
-            } else {
-              return const SizedBox();
-            }
-          });
-
-      Widget batteryAndTimeWidget() => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              batteryWidget,
-              const SizedBox(width: 5),
-              timeWidget,
-            ],
-          );
-
-      switch (readingInfoEnum) {
-        case ReadingInfoEnum.chapterTitle:
-          return chapterTitleWidget;
-        case ReadingInfoEnum.chapterProgress:
-          return chapterProgressWidget;
-        case ReadingInfoEnum.bookProgress:
-          return bookProgressWidget;
-        case ReadingInfoEnum.battery:
-          return batteryWidget;
-        case ReadingInfoEnum.time:
-          return timeWidget;
-        case ReadingInfoEnum.batteryAndTime:
-          return batteryAndTimeWidget();
-        case ReadingInfoEnum.none:
-          return const SizedBox(width: 30);
-      }
-    }
-
-    final readingInfo = Prefs().readingInfo;
-
-    final headerTextStyle = TextStyle(
-      color: readingInfoColor,
-      fontSize: readingInfo.header.fontSize,
-    );
-    final footerTextStyle = TextStyle(
-      color: readingInfoColor,
-      fontSize: readingInfo.footer.fontSize,
-    );
-
-    List<Widget> headerWidgets = [
-      getWidget(readingInfo.header.left, headerTextStyle),
-      getWidget(readingInfo.header.center, headerTextStyle),
-      getWidget(readingInfo.header.right, headerTextStyle),
-    ];
-
-    List<Widget> footerWidgets = [
-      getWidget(readingInfo.footer.left, footerTextStyle),
-      getWidget(readingInfo.footer.center, footerTextStyle),
-      getWidget(readingInfo.footer.right, footerTextStyle),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(
-            top: readingInfo.header.verticalMargin,
-            left: readingInfo.header.leftMargin,
-            right: readingInfo.header.rightMargin,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: headerWidgets,
-          ),
-        ),
-        const Spacer(),
-        Padding(
-          padding: EdgeInsets.only(
-            bottom: readingInfo.footer.verticalMargin,
-            left: readingInfo.footer.leftMargin,
-            right: readingInfo.footer.rightMargin,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: footerWidgets,
-          ),
-        ),
-      ],
+    return ReadingInfoBar(
+      settings: Prefs().readingInfo,
+      color: Color(int.parse('0x$textColor')),
+      chapterTitle: chapterCurrentPage == 1 ? widget.book.title : chapterTitle,
+      chapterPage: chapterCurrentPage,
+      chapterPages: chapterTotalPages,
+      bookProgress: percentage,
     );
   }
 
