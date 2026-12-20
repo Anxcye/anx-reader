@@ -210,6 +210,9 @@ export class PageTurnController {
     this.#paperSurface.append(this.#paperTexture, this.#paperLighting)
     this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back, this.#paperSurface)
   }
+  get ready() {
+    return this.#ready
+  }
   #preparePaper(width, pages, background, paper) {
     const sheet = this.#front.firstElementChild
     sheet.style.backgroundColor = paper

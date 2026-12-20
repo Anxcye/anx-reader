@@ -493,6 +493,8 @@ export class Paginator extends HTMLElement {
   #scrollEndTimer = null
   #touchState
   #touchScrolled
+  #queuedSwipe
+  #swipeFrame
   #loadingNext = false
   #loadingPrev = false
   #pendingRelocate = null
@@ -680,8 +682,11 @@ export class Paginator extends HTMLElement {
     switch (name) {
       case 'page-turn-mode':
         if (oldValue === value) break
+        this.#clearSwipeQueue()
+        if (this.#touchState?.layerGesture) this.#touchState = null
         this.#invalidateChapterPreviews()
         this.#pageTurnMode = value ?? 'native'
+        this.#updateScrollOverflow()
         if (this.#pageTurnMode !== 'curl') this.#turnController?.setFoldWallpaper(null)
         this.#refreshPageTurn()
         break
@@ -817,16 +822,7 @@ export class Paginator extends HTMLElement {
     const bottomMargin = parseFloat(style.getPropertyValue('--_bottom-margin'))
 
     const flow = this.getAttribute('flow')
-    if (flow === 'scrolled') {
-      this.#container.style.overflowX = 'auto'
-      this.#container.style.overflowY = 'auto'
-    } else if (vertical) {
-      this.#container.style.overflowX = 'hidden'
-      this.#container.style.overflowY = 'auto'
-    } else {
-      this.#container.style.overflowX = 'auto'
-      this.#container.style.overflowY = 'hidden'
-    }
+    this.#updateScrollOverflow()
     if (flow === 'scrolled') {
       // FIXME: vertical-rl only, not -lr
       this.setAttribute('dir', vertical ? 'rtl' : 'ltr')
@@ -869,6 +865,8 @@ export class Paginator extends HTMLElement {
   }
   render() {
     if (!this.#view) return
+    this.#clearSwipeQueue()
+    if (this.#touchState?.layerGesture) this.#touchState = null
     this.#invalidateChapterPreviews()
     this.#refreshPageTurn()
     this.#view.render(this.#beforeRender({
@@ -884,6 +882,57 @@ export class Paginator extends HTMLElement {
   }
   #canLayerTurn() {
     return this.#turnChapterReady && this.#usesPageLayers()
+  }
+  #updateScrollOverflow() {
+    // The wide track is still needed for pagination and programmatic
+    // placement, but it is not a native pan surface for our horizontal
+    // animations. Hidden overflow remains programmatically scrollable.
+    const { scrolled } = this
+    this.#container.style.overflowX = !scrolled && (this.#vertical || this.#usesPageLayers())
+      ? 'hidden' : 'auto'
+    this.#container.style.overflowY = scrolled || this.#vertical ? 'auto' : 'hidden'
+  }
+  #turnBusy() {
+    return this.#pageTurn || this.#locked || this.#isSnapping || this.#ignoreNativeScroll
+  }
+  #clearSwipeQueue() {
+    this.#queuedSwipe = null
+    if (this.#swipeFrame != null) cancelAnimationFrame(this.#swipeFrame)
+    this.#swipeFrame = null
+  }
+  #queueSwipe(direction) {
+    // Keep at most the latest completed gesture. Do not build up page turns
+    // after a chapter load, on app resume, or after the user changes mode.
+    this.#queuedSwipe = { direction, expires: performance.now() + 900 }
+    this.#drainSwipeQueue()
+  }
+  #drainSwipeQueue() {
+    if (!this.#queuedSwipe || this.#swipeFrame != null
+      || this.#turnBusy() || this.#touchState) return
+    this.#swipeFrame = requestAnimationFrame(() => {
+      this.#swipeFrame = null
+      const queued = this.#queuedSwipe
+      if (!queued || this.#turnBusy() || this.#touchState) return
+      const now = performance.now()
+      if (!this.#canLayerTurn() || queued.expires < now
+        || this.#view?.document?.getSelection()?.toString()
+        || (queued.direction < 0 ? this.atStart : this.atEnd)) {
+        this.#queuedSwipe = null
+        return
+      }
+      // A chapter commit replaces the iframe and invalidates its snapshot.
+      // Give the next page layer a short window to warm rather than falling
+      // straight back to an animated movement of the live wide track.
+      queued.layerWaitUntil ??= now + 240
+      if (!this.#turnController?.ready && now < queued.layerWaitUntil) {
+        this.#drainSwipeQueue()
+        return
+      }
+      this.#queuedSwipe = null
+      void this.#turnPage(queued.direction)
+        .catch(error => console.warn('deferred page turn failed:', error))
+        .finally(() => this.#drainSwipeQueue())
+    })
   }
   #refreshPageTurn() {
     clearTimeout(this.#turnTimer)
@@ -976,24 +1025,28 @@ export class Paginator extends HTMLElement {
     this.#pageTurn = null
   }
   async #finishPageTurn(turn, commit) {
-    if (turn !== this.#pageTurn) return
-    // The settle animation runs on rAF; if it stalls or fails, still release
-    // the turn state so later page turns are not blocked forever.
-    const finished = await Promise.race([
-      this.#turnController.settle(commit).catch(() => false),
-      wait(commit ? 1800 : 1300).then(() => false),
-    ])
-    if (turn !== this.#pageTurn) return
-    this.#pageTurn = null
-    if (turn.preview) {
+    try {
+      if (turn !== this.#pageTurn) return
+      // The settle animation runs on rAF; if it stalls or fails, still release
+      // the turn state so later page turns are not blocked forever.
+      const finished = await Promise.race([
+        this.#turnController.settle(commit).catch(() => false),
+        wait(commit ? 1800 : 1300).then(() => false),
+      ])
+      if (turn !== this.#pageTurn) return
+      this.#pageTurn = null
+      if (turn.preview) {
+        this.#turnController.end()
+        if (finished && commit) return await this.#commitChapterTurn(turn.preview)
+        this.#hideChapterPreview(turn.preview)
+        return
+      }
+      this.#setTurnOffset(finished && commit ? turn.target : turn.original)
       this.#turnController.end()
-      if (finished && commit) return this.#commitChapterTurn(turn.preview)
-      this.#hideChapterPreview(turn.preview)
-      return
+      if (finished && commit) this.#afterScroll('page')
+    } finally {
+      this.#drainSwipeQueue()
     }
-    this.#setTurnOffset(finished && commit ? turn.target : turn.original)
-    this.#turnController.end()
-    if (finished && commit) this.#afterScroll('page')
   }
   refreshChapterPreviews() {
     this.#invalidateChapterPreviews()
@@ -1225,6 +1278,7 @@ export class Paginator extends HTMLElement {
       this.#chapterCommit = null
       this.#locked = false
       this.#scheduleChapterPreviews()
+      this.#drainSwipeQueue()
     }
   }
   get scrolled() {
@@ -1347,14 +1401,22 @@ export class Paginator extends HTMLElement {
       })
   }
   #onTouchStart(e) {
-    if (this.#pageTurn) {
-      if (this.#touchState?.pageTurn && e.touches.length > 1) this.#cancelPageTurn()
+    const layerGesture = this.#usesPageLayers()
+    if (layerGesture && e.touches.length > 1) {
+      this.#clearSwipeQueue()
+      if (this.#touchState) {
+        this.#touchState.pinched = true
+        if (this.#touchState.pageTurn === this.#pageTurn) this.#cancelPageTurn()
+      }
       return
     }
+    if (this.#pageTurn && !layerGesture) return
     const touch = e.changedTouches[0]
+    if (!touch || !e.touches[0]) return
     const scrollProp = this.scrollProp
     this.#touchState = {
-      x: touch?.screenX, y: touch?.screenY,
+      layerGesture, touchId: touch.identifier,
+      x: touch.screenX, y: touch.screenY,
       t: e.timeStamp,
       vx: 0, vy: 0,
       pinched: false,
@@ -1380,12 +1442,20 @@ export class Paginator extends HTMLElement {
     }))
   }
   #onTouchMove(e) {
-    if (window.getSelection()?.toString() ||
-        e.target.ownerDocument?.getSelection()?.toString()) return
-
-    const touch = e.changedTouches[0]
     const state = this.#touchState
     if (!state) return
+    if (window.getSelection()?.toString() ||
+        e.target.ownerDocument?.getSelection()?.toString()) {
+      if (state.layerGesture) {
+        state.selecting = true
+        this.#clearSwipeQueue()
+      }
+      return
+    }
+    const touch = state.layerGesture
+      ? Array.from(e.changedTouches).find(item => item.identifier === state.touchId)
+      : e.changedTouches[0]
+    if (!touch) return
 
     const deltaX = touch.screenX - state.startTouch.x
     const deltaY = touch.screenY - state.startTouch.y
@@ -1461,17 +1531,16 @@ export class Paginator extends HTMLElement {
         -deltaX * state.pageTurn.direction, deltaY * (state.pageTurn.bottom ? -1 : 1))
       return
     }
-    if (horizontalDrag && horizontalAxis && !this.#touchScrolled
-      && e.cancelable && this.#canLayerTurn()) {
+    if (state.layerGesture && horizontalDrag && horizontalAxis) {
+      if (state.selecting) return
+      // Own the drag even if a previous turn is settling, a preview is
+      // being prepared, or the controller cannot start this frame.
+      if (e.cancelable) e.preventDefault()
+      if (!this.#canLayerTurn() || this.#turnBusy()) return
       const selection = this.#view.document.getSelection()
       if (selection && !selection.isCollapsed) return
       const direction = deltaX < 0 ? 1 : -1
-      if (direction < 0 ? this.atStart : this.atEnd) {
-        state.blockedPageTurn = true
-        e.preventDefault()
-        return
-      }
-      state.blockedPageTurn = false
+      if (direction < 0 ? this.atStart : this.atEnd) return
       let bottom = true
       if (this.#pageTurnMode === 'curl') {
         const viewport = this.#container.getBoundingClientRect()
@@ -1489,10 +1558,7 @@ export class Paginator extends HTMLElement {
         else this.#turnController?.end()
         state.pageTurn = null
       }
-      if (state.pageTurn) {
-        e.preventDefault()
-        return
-      }
+      return
     }
 
     if (verticalDrag && horizontalAxis) {
@@ -1523,41 +1589,54 @@ export class Paginator extends HTMLElement {
       }
     }
   }
-  #onTouchCancel() {
+  #onTouchCancel(e) {
     const state = this.#touchState
-    if (!state?.pageTurn && !state?.manualDrag && !state?.blockedPageTurn) return
-    if (state.pageTurn) this.#cancelPageTurn()
+    if (!state?.layerGesture && !state?.manualDrag) return
+    if (state.layerGesture && !Array.from(e.changedTouches)
+      .some(touch => touch.identifier === state.touchId)) return
+    if (state.pageTurn && state.pageTurn === this.#pageTurn) this.#cancelPageTurn()
     this.#touchState = null
     this.#touchScrolled = false
+    if (state.layerGesture) this.#clearSwipeQueue()
     if (state.manualDrag) this.#scrollTo(state.startScroll, 'anchor')
   }
   #onTouchEnd(e) {
     const state = this.#touchState
     if (!state) return
+    const touch = state.layerGesture
+      ? Array.from(e.changedTouches).find(item => item.identifier === state.touchId)
+      : e.changedTouches[0]
+    if (!touch) return
     this.dispatchEvent(new CustomEvent('doctouchend', {
-      detail: {
-        touch: e.changedTouches[0],
-        touchState: state,
-      },
+      detail: { touch, touchState: state },
       bubbles: true,
       composed: true
     }))
 
     this.#touchScrolled = false
-    if (state.pageTurn) {
+    if (state.layerGesture) {
       this.#touchState = null
       const turn = state.pageTurn
-      if (this.#pageTurn !== turn) return
-      const touch = e.changedTouches[0]
-      const distance = (state.startTouch.x - touch.screenX) * turn.direction
-      const lift = (touch.screenY - state.startTouch.y) * (turn.bottom ? -1 : 1)
-      const velocity = e.timeStamp - state.t < 90 ? state.vx * turn.direction : 0
-      this.#turnController.paintNow(distance, lift)
-      void this.#finishPageTurn(turn, shouldCommitCurl(distance, turn.width, velocity))
-      return
-    }
-    if (this.#canLayerTurn() && (state.direction === 'none' || state.blockedPageTurn)) {
-      this.#touchState = null
+      if (state.pinched || state.selecting || e.touches.length
+        || this.#view?.document?.getSelection()?.toString()) {
+        if (turn && turn === this.#pageTurn) this.#cancelPageTurn()
+        this.#clearSwipeQueue()
+        return
+      }
+      if (turn && this.#pageTurn === turn) {
+        const distance = (state.startTouch.x - touch.screenX) * turn.direction
+        const lift = (touch.screenY - state.startTouch.y) * (turn.bottom ? -1 : 1)
+        const velocity = e.timeStamp - state.t < 90 ? state.vx * turn.direction : 0
+        this.#turnController.paintNow(distance, lift)
+        void this.#finishPageTurn(turn, shouldCommitCurl(distance, turn.width, velocity))
+      } else if (!turn && state.direction === 'horizontal') {
+        const deltaX = state.startTouch.x - touch.screenX
+        const direction = deltaX < 0 ? -1 : 1
+        const velocity = e.timeStamp - state.t < 90 ? state.vx * direction : 0
+        if (shouldCommitCurl(Math.abs(deltaX), this.size, velocity))
+          this.#queueSwipe(direction)
+      }
+      this.#drainSwipeQueue()
       return
     }
     if (this.scrolled) {
@@ -1640,6 +1719,7 @@ export class Paginator extends HTMLElement {
     const finish = () => {
       this.#afterScroll(reason)
       this.#ignoreNativeScroll = false
+      this.#drainSwipeQueue()
     }
 
     // If already at target position
@@ -1671,6 +1751,7 @@ export class Paginator extends HTMLElement {
         finish()
       }).catch(() => {
         this.#ignoreNativeScroll = false
+        this.#drainSwipeQueue()
       })
     } else {
       element[scrollProp] = offset
@@ -1886,6 +1967,7 @@ export class Paginator extends HTMLElement {
     }
   }
   async goTo(target) {
+    this.#clearSwipeQueue()
     if (this.#locked || this.#pageTurn) return
     const resolved = await target
     if (this.#canGoToIndex(resolved.index)) return this.#goTo(resolved)
@@ -1956,9 +2038,11 @@ export class Paginator extends HTMLElement {
     } finally {
       this.#locked = false
       this.#scheduleChapterPreviews()
+      this.#drainSwipeQueue()
     }
   }
   async advanceSelectionPage(doc) {
+    this.#clearSwipeQueue()
     const view = this.#view
     const page = this.page
     const next = page + 1
@@ -2030,6 +2114,7 @@ export class Paginator extends HTMLElement {
     return this.#view?.writingMode
   }
   destroy() {
+    this.#clearSwipeQueue()
     this.#wallpaperSample = null
     this.#observer.unobserve(this)
     this.#invalidateChapterPreviews(true)

@@ -1,4 +1,5 @@
 ## 1.15.0
+- Fix(reader): Keep rapid horizontal EPUB swipes on the animated page-turn path instead of letting the reading track coast
 - Fix(reader): Move page-sized previews for Slide and Cover without animating the live reading viewport
 - Fix(reader): Preserve text selection when turning pages within an EPUB chapter
 - Fix(reader): Keep the wallpaper pattern continuous over the curl and give the reverse side a softer matte finish
@@ -63,6 +64,7 @@
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
+- Fix(reader): 修复横排 EPUB 快速连续翻页时跳过动画、变成自由滚动的问题
 - Fix(reader): 滑动与覆盖翻页只移动页宽预览，不再拖动正文视口
 - Fix(reader): 修复 EPUB 同章跨页选字有时无法翻页的问题，保留原选区
 - Fix(reader): 仿真翻页的壁纸图案在折边连续，纸背增加哑光质感
