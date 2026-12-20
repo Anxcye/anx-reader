@@ -46,6 +46,7 @@ abstract class BookNotesState with _$BookNotesState {
     required NotesSortMode exportSortMode,
     required bool showBookmarks,
     required Set<String> enabledTypeColors,
+    @Default(<String>[]) List<String> availableColors,
     required Set<int> selectedNoteIds,
   }) = _BookNotesState;
 
@@ -61,10 +62,44 @@ abstract class BookNotesState with _$BookNotesState {
 }
 
 extension NoteFilterDefaults on BookNotesState {
-  static Set<String> initialTypeColorSelection() {
+  static List<String> availableColors({
+    Iterable<String> presetColors = notesColors,
+    Iterable<BookNote> notes = const [],
+  }) {
+    final result = <String>[];
+    final seen = <String>{};
+
+    void addColor(String raw) {
+      final normalized = normalizeAnnotationColor(raw);
+      if (seen.add(normalized)) {
+        result.add(normalized);
+      }
+    }
+
+    for (final color in presetColors) {
+      addColor(color);
+    }
+    for (final note in notes) {
+      if (note.type == 'bookmark' || note.color.trim().isEmpty) {
+        continue;
+      }
+      addColor(note.color);
+    }
+
+    if (result.isEmpty) {
+      return List<String>.from(notesColors);
+    }
+    return result;
+  }
+
+  static Set<String> initialTypeColorSelection({
+    Iterable<String> presetColors = notesColors,
+    Iterable<BookNote> notes = const [],
+  }) {
     final Set<String> values = {};
+    final colors = availableColors(presetColors: presetColors, notes: notes);
     for (final type in notesType) {
-      for (final color in notesColors) {
+      for (final color in colors) {
         values.add('${type.type}#$color');
       }
     }

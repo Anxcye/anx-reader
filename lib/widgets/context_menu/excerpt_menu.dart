@@ -10,6 +10,7 @@ import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_service.dart';
+import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/widgets/common/axis_flex.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ class ExcerptMenu extends StatefulWidget {
   final void Function({bool? show, String? query}) toggleSearchMenu;
   final Future<void> Function(int noteId) openReaderNoteMenu;
   final void Function(int noteId) onNoteCreated;
+  final void Function(bool hidden)? onSetMenuHidden;
   final Axis axis;
   final bool reverse;
 
@@ -45,6 +47,7 @@ class ExcerptMenu extends StatefulWidget {
     required this.toggleSearchMenu,
     required this.openReaderNoteMenu,
     required this.onNoteCreated,
+    this.onSetMenuHidden,
     required this.axis,
     required this.reverse,
   });
@@ -188,7 +191,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
       annoColor = color;
     }
     final bookNote = await _persistNote(color: color);
-    epubPlayerKey.currentState!.addAnnotation(bookNote);
+    epubPlayerKey.currentState?.addAnnotation(bookNote);
     if (close) {
       widget.onClose();
     }
@@ -219,22 +222,122 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     );
   }
 
+  Future<void> _openColorPalette() async {
+    final reader = epubPlayerKey.currentState;
+    reader?.setSelectionClearLocked(true);
+    widget.onSetMenuHidden?.call(true);
+    AnnotationColorPickerResult? result;
+    try {
+      result = await showAnnotationColorPickerDialog(
+        context: context,
+        initialColor: annotationHexToColor(annoColor),
+        onPresetsChanged: () {
+          if (mounted) {
+            setState(() {});
+          }
+        },
+      );
+    } finally {
+      if (reader?.mounted ?? false) reader?.setSelectionClearLocked(false);
+      if (mounted) widget.onSetMenuHidden?.call(false);
+    }
+    if (!mounted ||
+        result == null ||
+        reader == null ||
+        !identical(reader, epubPlayerKey.currentState)) {
+      return;
+    }
+    if (result.saveAsPreset) {
+      Prefs().addAnnotationColor(result.hexColor);
+      if (mounted) {
+        setState(() {});
+      }
+    }
+    await onColorSelected(result.hexColor);
+  }
+
+  Future<void> _confirmRemovePresetColor(String color) async {
+    final l10n = L10n.of(context);
+    if (Prefs().annotationColors.length <= 1) {
+      AnxToast.show(l10n.annotationColorKeepAtLeastOne);
+      return;
+    }
+
+    final reader = epubPlayerKey.currentState;
+    reader?.setSelectionClearLocked(true);
+    widget.onSetMenuHidden?.call(true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: Text(l10n.annotationColorRemovePresetTitle),
+            content: Row(
+              children: [
+                Icon(
+                  Icons.circle,
+                  color: annotationHexToColor(color, alpha: 0xCC),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(l10n.annotationColorRemovePresetConfirm),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.commonCancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.commonDelete),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (confirmed == true && mounted) {
+        Prefs().removeAnnotationColor(color);
+        if (mounted) {
+          setState(() {});
+        }
+      }
+    } finally {
+      if (mounted) widget.onSetMenuHidden?.call(false);
+      if (reader?.mounted ?? false) reader?.setSelectionClearLocked(false);
+    }
+  }
+
   Widget colorButton(String color) {
-    return iconButton(
-      icon: Icon(
-        Icons.circle,
-        color: Color(int.parse('0x88$color')),
+    return GestureDetector(
+      onLongPress: () => _confirmRemovePresetColor(color),
+      child: iconButton(
+        icon: Icon(
+          Icons.circle,
+          color: annotationHexToColor(color, alpha: 0x88),
+        ),
+        onPressed: () {
+          onColorSelected(color);
+        },
       ),
-      onPressed: () {
-        onColorSelected(color);
-      },
+    );
+  }
+
+  Widget paletteButton() {
+    return iconButton(
+      icon: const Icon(Icons.palette_outlined),
+      onPressed: _openColorPalette,
     );
   }
 
   Widget typeButton(String type, IconData icon) {
     return iconButton(
-      icon: Icon(icon,
-          color: annoType == type ? Color(int.parse('0xff$annoColor')) : null),
+      icon: Icon(
+        icon,
+        color: annoType == type ? annotationHexToColor(annoColor) : null,
+      ),
       onPressed: () {
         onTypeSelected(type);
       },
@@ -243,6 +346,14 @@ class ExcerptMenuState extends State<ExcerptMenu> {
 
   @override
   Widget build(BuildContext context) {
+    final presets = Prefs().annotationColors;
+    final quickColors = presets.take(notesColors.length).toList();
+    final selectedColor = normalizeAnnotationColor(annoColor);
+    if (presets.contains(selectedColor) &&
+        !quickColors.contains(selectedColor)) {
+      // Keep the selection toolbar bounded. All presets remain in the picker.
+      quickColors[quickColors.length - 1] = selectedColor;
+    }
     Widget annotationMenu = Container(
       padding: const EdgeInsets.all(6),
       decoration: widget.decoration,
@@ -255,7 +366,8 @@ class ExcerptMenuState extends State<ExcerptMenu> {
             icon: deleteIcon(),
           ),
           for (final type in notesType) typeButton(type.type, type.icon),
-          for (String color in notesColors) colorButton(color),
+          for (final color in quickColors) colorButton(color),
+          paletteButton(),
         ],
       ),
     );

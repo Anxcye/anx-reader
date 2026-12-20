@@ -299,6 +299,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
   bool _showSearchMenu = false;
   String _searchQuery = '';
   bool _waitingForFirstMeasurement = true;
+  bool _temporarilyHidden = false;
   late BoxConstraints _menuConstraints;
   late double _bottomInset;
   int? _noteId;
@@ -494,107 +495,121 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
     _scheduleRecalculate();
   }
 
+  void _setTemporarilyHidden(bool hidden) {
+    if (_temporarilyHidden == hidden || !mounted) {
+      return;
+    }
+    setState(() {
+      _temporarilyHidden = hidden;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Positioned(
       left: _position.dx,
       top: _position.dy,
-      child: PointerInterceptor(
-        child: Stack(
-          children: [
-            GestureDetector(
-              onTap: widget.onClose,
-              child: IgnorePointer(
-                ignoring: _waitingForFirstMeasurement,
-                child: Opacity(
-                  opacity: _waitingForFirstMeasurement ? 0 : 1,
-                  child: Container(
-                    key: _menuKey,
-                    color: Colors.transparent,
-                    constraints: _menuConstraints,
-                    child: AxisFlex(
-                      axis: flipAxis(widget.axis),
-                      reverse: _reverse,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AxisFlex(
-                          axis: flipAxis(widget.axis),
-                          reverse: _reverse,
-                          children: [
+      child: Offstage(
+        offstage: _temporarilyHidden,
+        child: PointerInterceptor(
+          child: Stack(
+            children: [
+              GestureDetector(
+                onTap: widget.onClose,
+                child: IgnorePointer(
+                  ignoring: _waitingForFirstMeasurement,
+                  child: Opacity(
+                    opacity: _waitingForFirstMeasurement ? 0 : 1,
+                    child: Container(
+                      key: _menuKey,
+                      color: Colors.transparent,
+                      constraints: _menuConstraints,
+                      child: AxisFlex(
+                        axis: flipAxis(widget.axis),
+                        reverse: _reverse,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AxisFlex(
+                            axis: flipAxis(widget.axis),
+                            reverse: _reverse,
+                            children: [
+                              AxisFlex(
+                                axis: widget.axis,
+                                children: [
+                                  ExcerptMenu(
+                                    annoCfi: widget.annoCfi,
+                                    annoContent: widget.annoContent,
+                                    id: widget.annoId,
+                                    onClose: widget.onClose,
+                                    footnote: widget.footnote,
+                                    decoration: widget.decoration,
+                                    toggleTranslationMenu:
+                                        _toggleTranslationMenu,
+                                    toggleReaderNoteMenu: _toggleReaderNoteMenu,
+                                    toggleSearchMenu: _toggleSearchMenu,
+                                    openReaderNoteMenu: _openReaderNoteMenu,
+                                    onNoteCreated: _handleNoteCreated,
+                                    onSetMenuHidden: _setTemporarilyHidden,
+                                    axis: widget.axis,
+                                    reverse: _reverse,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          if (_showReaderNoteMenu) ...[
+                            const SizedBox.square(dimension: 10),
                             AxisFlex(
                               axis: widget.axis,
                               children: [
-                                ExcerptMenu(
-                                  annoCfi: widget.annoCfi,
-                                  annoContent: widget.annoContent,
-                                  id: widget.annoId,
-                                  onClose: widget.onClose,
-                                  footnote: widget.footnote,
+                                ReaderNoteMenu(
+                                  key: _readerNoteMenuKey,
+                                  noteId: _noteId,
                                   decoration: widget.decoration,
-                                  toggleTranslationMenu: _toggleTranslationMenu,
-                                  toggleReaderNoteMenu: _toggleReaderNoteMenu,
-                                  toggleSearchMenu: _toggleSearchMenu,
-                                  openReaderNoteMenu: _openReaderNoteMenu,
-                                  onNoteCreated: _handleNoteCreated,
                                   axis: widget.axis,
-                                  reverse: _reverse,
+                                  onVisibilityChange:
+                                      _handleReaderNoteVisibilityChange,
+                                  onSizeChanged: _handleReaderNoteSizeChanged,
+                                  onSaved: widget.onClose,
                                 ),
                               ],
                             ),
                           ],
-                        ),
-                        if (_showReaderNoteMenu) ...[
-                          const SizedBox.square(dimension: 10),
-                          AxisFlex(
-                            axis: widget.axis,
-                            children: [
-                              ReaderNoteMenu(
-                                key: _readerNoteMenuKey,
-                                noteId: _noteId,
-                                decoration: widget.decoration,
-                                axis: widget.axis,
-                                onVisibilityChange:
-                                    _handleReaderNoteVisibilityChange,
-                                onSizeChanged: _handleReaderNoteSizeChanged,
-                                onSaved: widget.onClose,
-                              ),
-                            ],
-                          ),
+                          if (_showTranslationMenu) ...[
+                            const SizedBox.square(dimension: 10),
+                            AxisFlex(
+                              axis: widget.axis,
+                              children: [
+                                TranslationMenu(
+                                  content: widget.annoContent,
+                                  decoration: widget.decoration,
+                                  axis: widget.axis,
+                                  contextText: widget.contextText,
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (_showSearchMenu) ...[
+                            const SizedBox.square(dimension: 10),
+                            AxisFlex(
+                              axis: widget.axis,
+                              children: [
+                                SearchMenu(
+                                  query: _searchQuery,
+                                  decoration: widget.decoration,
+                                  axis: widget.axis,
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
-                        if (_showTranslationMenu) ...[
-                          const SizedBox.square(dimension: 10),
-                          AxisFlex(
-                            axis: widget.axis,
-                            children: [
-                              TranslationMenu(
-                                content: widget.annoContent,
-                                decoration: widget.decoration,
-                                axis: widget.axis,
-                                contextText: widget.contextText,
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (_showSearchMenu) ...[
-                          const SizedBox.square(dimension: 10),
-                          AxisFlex(
-                            axis: widget.axis,
-                            children: [
-                              SearchMenu(
-                                query: _searchQuery,
-                                decoration: widget.decoration,
-                                axis: widget.axis,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
