@@ -1,3 +1,5 @@
+import { flatPageOffsets } from './flat-turn.js'
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const mix = (from, to, t) => from + (to - from) * t
 
@@ -107,9 +109,9 @@ const gradient = (element, angle, position, width, height, stops) => {
     + stops.map(([color, offset]) => color + ' ' + (origin + offset).toFixed(2) + 'px').join(',') + ')'
 }
 
-// Keep the expensive document clone attached to a single iframe for the whole
-// chapter. Only viewport offsets, polygons and lighting change during a turn.
-export class PageCurlController {
+// Share one paginated document snapshot between layer transitions. Only the
+// page crop, viewport translations, and (for curl) paper geometry are animated.
+export class PageTurnController {
   #layer
   #front = layer()
   #fold = layer()
@@ -222,15 +224,44 @@ export class PageCurlController {
     frame.style.transform = transform
     if (overlay) overlay.style.transform = transform
   }
-  begin({ width, height, offset, direction, bottom, background, paper, dark, frontPage }) {
+  begin({ mode = 'curl', width, height, offset, direction, bottom, background, paper, dark,
+    frontPage, livePage }) {
     if (this.#active || ![width, height].every(Number.isFinite) || width < 32 || height < 32
         || !globalThis.CSS?.supports('clip-path', 'polygon(0 0, 100% 0, 0 100%)')) return false
     if (!frontPage && (!this.#ready || !this.#snapshot || !Number.isFinite(offset)
         || Math.abs(this.#snapshot.height - height) > 2
         || offset > 1 || width - offset > this.#snapshot.width + 2)) return false
 
-    this.#active = { width, height, offset, reverse: direction < 0, bottom, dark,
+    const flat = mode !== 'curl'
+    if (flat && (!livePage || !globalThis.CSS?.supports('transform', 'translate3d(0,0,0)'))) return false
+    const paintedPage = frontPage ?? this.#front
+    this.#active = { mode, width, height, offset, direction, reverse: direction < 0, bottom, dark,
       distance: 0, lift: 0, frontPage }
+    for (const element of [this.#fold, this.#back, this.#shadow]) element.style.visibility = flat ? 'hidden' : ''
+    if (flat) {
+      // Move the clipped live viewport, not its wide pagination scroll
+      // position. Its opaque paper layer sits immediately behind it.
+      const paperLayer = layer()
+      const backing = background.cloneNode(false)
+      backing.removeAttribute('id')
+      Object.assign(backing.style, { position: 'absolute', inset: '0' })
+      paperLayer.style.overflow = 'hidden'
+      paperLayer.style.pointerEvents = 'none'
+      paperLayer.style.backgroundColor = paper
+      const raised = mode === 'cover' && direction > 0
+      paperLayer.style.zIndex = raised ? '3' : '0'
+      paperLayer.append(backing)
+      this.#active.flat = {
+        livePage, paperLayer, paintedPage,
+        liveTransform: livePage.style.transform,
+        liveZIndex: livePage.style.zIndex,
+        targetTransform: paintedPage.style.transform,
+      }
+      livePage.before(paperLayer)
+      livePage.style.zIndex = raised ? '4' : '0'
+      paintedPage.style.clipPath = 'none'
+      paintedPage.style.webkitClipPath = 'none'
+    }
     this.#front.style.visibility = frontPage ? 'hidden' : ''
     if (!frontPage) {
       const surface = this.#front.firstElementChild
@@ -257,9 +288,16 @@ export class PageCurlController {
     }
   }
   #paint() {
-    const { width, height, reverse, bottom, distance, lift, dark, frontPage } = this.#active
-    const shape = pageCurlFrame(width, height, reverse, bottom, distance, lift)
+    const { mode, width, height, direction, reverse, bottom, distance, lift, dark, frontPage, flat } = this.#active
     this.#layer.style.visibility = 'visible'
+    if (flat) {
+      const { current, target } = flatPageOffsets(mode, direction, width, distance)
+      const translate = x => `translate3d(${x}px, 0, 0)`
+      flat.livePage.style.transform = flat.paperLayer.style.transform = translate(current)
+      flat.paintedPage.style.transform = translate(target)
+      return
+    }
+    const shape = pageCurlFrame(width, height, reverse, bottom, distance, lift)
     setPolygon(frontPage ?? this.#front, shape.front)
     setPolygon(this.#fold, shape.bend)
     setPolygon(this.#back, shape.back)
@@ -290,10 +328,10 @@ export class PageCurlController {
   }
   settle(commit) {
     if (!this.#active) return Promise.resolve(false)
-    const { distance, lift, width, reverse } = this.#active
-    const target = commit ? curlTravel(width) : 0
-    const automatic = commit && distance === 0
-    const duration = commit ? 330 : 220
+    const { distance, lift, width, reverse, flat } = this.#active
+    const target = commit ? (flat ? width : curlTravel(width)) : 0
+    const automaticCurl = !flat && commit && distance === 0
+    const duration = commit ? (flat ? 260 : 330) : 220
     cancelAnimationFrame(this.#frame)
     return new Promise(resolve => {
       this.#resolve = resolve
@@ -321,10 +359,10 @@ export class PageCurlController {
         const t = Math.min(1, (now - start) / duration)
         // An automatic backward turn follows the forward easing in reverse,
         // even in time, rather than only reusing the same static shapes.
-        const eased = reverse && automatic ? t ** 2 : 1 - (1 - t) ** 2
+        const eased = reverse && automaticCurl ? t ** 2 : 1 - (1 - t) ** 2
         const nextDistance = mix(distance, target, eased)
         const nextLift = mix(lift, 0, eased)
-          + (automatic ? Math.sin(Math.PI * t) * Math.min(width * 0.26, 130) : 0)
+          + (automaticCurl ? Math.sin(Math.PI * t) * Math.min(width * 0.26, 130) : 0)
         Object.assign(this.#active, { distance: nextDistance, lift: nextLift })
         this.#paint()
         if (t < 1) this.#frame = requestAnimationFrame(step)
@@ -338,6 +376,13 @@ export class PageCurlController {
     this.#frame = 0
     this.#layer.style.visibility = 'hidden'
     this.#front.firstElementChild.textContent = ''
+    const flat = this.#active?.flat
+    if (flat) {
+      flat.livePage.style.transform = flat.liveTransform
+      flat.livePage.style.zIndex = flat.liveZIndex
+      flat.paintedPage.style.transform = flat.targetTransform
+      flat.paperLayer.remove()
+    }
     const frontPage = this.#active?.frontPage
     if (frontPage) {
       frontPage.style.clipPath = ''

@@ -36,7 +36,7 @@ void main() {
       supportedLocales: L10n.supportedLocales,
       localizationsDelegates: L10n.localizationsDelegates,
       home: Builder(builder: (context) {
-        return Text(PageTurn.values.last.getLabel(context));
+        return Text(PageTurn.curl.getLabel(context));
       }),
     ));
     await tester.pumpAndSettle();

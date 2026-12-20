@@ -1937,13 +1937,14 @@ const setStyle = (oldStyle) => {
   const turn = {
     scroll: false,
     animated: true,
-    mode: 'slide',
+    mode: 'native',
   }
 
   switch (style.pageTurnStyle) {
     case 'slide':
-      turn.scroll = false
-      turn.animated = true
+    case 'cover':
+    case 'curl':
+      if (!reader.view.isFixedLayout) turn.mode = style.pageTurnStyle
       break
     case 'scroll':
       turn.scroll = true
@@ -1952,9 +1953,6 @@ const setStyle = (oldStyle) => {
     case "noAnimation":
       turn.scroll = false
       turn.animated = false
-      break
-    case 'curl':
-      turn.mode = reader.view.isFixedLayout ? 'slide' : 'curl'
       break
   }
 

@@ -111,6 +111,7 @@
   "slide": "Slide",
   "scroll": "Scroll",
   "pageCurl": "Page Curl",
+  "pageCover": "Cover",
   "bookDeleted": "Book deleted",
   "importNBooksSelected": "{count, plural, one{1 book selected} other{{count} books selected}}",
   "importSupportTypes": "Support types: {types}",

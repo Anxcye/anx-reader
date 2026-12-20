@@ -25,7 +25,8 @@ enum PageTurn {
   noAnimation,
   slide,
   scroll,
-  curl;
+  curl,
+  cover;
 
   String getLabel(BuildContext context) {
     switch (this) {
@@ -37,7 +38,36 @@ enum PageTurn {
         return L10n.of(context).scroll;
       case PageTurn.curl:
         return L10n.of(context).pageCurl;
+      case PageTurn.cover:
+        return L10n.of(context).pageCover;
     }
+  }
+}
+
+class PageTurnStyleMenu extends StatelessWidget {
+  const PageTurnStyleMenu({super.key, required this.onSelected});
+
+  final ValueChanged<PageTurn> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownMenu<PageTurn>(
+      label: Text(L10n.of(context).readingPagePageTurningMethod),
+      initialSelection: Prefs().pageTurnStyle,
+      expandedInsets: const EdgeInsets.only(right: 5),
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(50)),
+      ),
+      onSelected: (PageTurn? value) {
+        if (value != null) {
+          Prefs().pageTurnStyle = value;
+          onSelected(value);
+        }
+      },
+      dropdownMenuEntries: PageTurn.values
+          .map((e) => DropdownMenuEntry(value: e, label: e.getLabel(context)))
+          .toList(),
+    );
   }
 }
 
@@ -160,27 +190,9 @@ class StyleWidgetState extends State<StyleWidget> {
 
     return Row(children: [
       Expanded(
-        child: DropdownMenu<PageTurn>(
-          label: Text(L10n.of(context).readingPagePageTurningMethod),
-          initialSelection: Prefs().pageTurnStyle,
-          expandedInsets: const EdgeInsets.only(right: 5),
-          inputDecorationTheme: InputDecorationTheme(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(50),
-            ),
-          ),
-          onSelected: (PageTurn? value) {
-            if (value != null) {
-              Prefs().pageTurnStyle = value;
-              epubPlayerKey.currentState!.changePageTurnStyle(value);
-            }
-          },
-          dropdownMenuEntries: PageTurn.values
-              .map((e) => DropdownMenuEntry(
-                    value: e,
-                    label: e.getLabel(context),
-                  ))
-              .toList(),
+        child: PageTurnStyleMenu(
+          onSelected: (value) =>
+              epubPlayerKey.currentState!.changePageTurnStyle(value),
         ),
       ),
       Expanded(
