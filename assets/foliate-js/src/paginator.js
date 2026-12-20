@@ -1924,6 +1924,30 @@ export class Paginator extends HTMLElement {
       this.#scheduleChapterPreviews()
     }
   }
+  async advanceSelectionPage(doc) {
+    const view = this.#view
+    const page = this.page
+    const next = page + 1
+    if (!doc || view?.document !== doc || !this.#turnChapterReady || this.scrolled || !this.size
+        || this.#locked || this.#isSnapping || this.#pageTurn || this.#ignoreNativeScroll
+        || page < 1 || next >= this.pages - 1) return false
+    const selection = doc.getSelection()
+    if (!selection?.rangeCount || selection.isCollapsed) return false
+
+    // Native selection handles and their Range belong to the current iframe.
+    // Edge-driven selection should advance that iframe once, without the
+    // decorative curl or a transition to a different section document.
+    this.#locked = true
+    cancelAnimationFrame(this.#pendingScrollFrame)
+    this.#pendingScrollFrame = null
+    this.#justAnchored = true
+    try {
+      await this.#scrollToPage(next, 'page', { animate: false })
+      return view === this.#view && this.page === next
+    } finally {
+      this.#locked = false
+    }
+  }
   prev(distance) {
     return this.#turnPage(-1, distance)
   }

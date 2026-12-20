@@ -773,6 +773,7 @@ const setSelectionHandler = (view, doc, index) => {
       }
 
       if (reachedCurrentPageBottom) {
+        if (state.isTurningPage && !state.turnSettleTimer) return;
         if (state.pendingFromPageKey === pageKey) {
           if (state.pendingTimer) return;
           state.pendingFromPageKey = null;
@@ -792,12 +793,18 @@ const setSelectionHandler = (view, doc, index) => {
         state.pendingTimer = setTimeout(async () => {
           if (!stillSelecting()) return;
           state.pendingTimer = null;
-          state.triggeredPages.add(pageKey);
+          if (getAutoPageLocationKey(view.lastLocation, index) !== pageKey
+              || !getSelectionRange(doc.getSelection())) {
+            if (state.pendingFromPageKey === pageKey) state.pendingFromPageKey = null;
+            return;
+          }
           state.isTurningPage = true;
           clearAutoPageTurnSettle(state);
+          const wasLocked = Boolean(state.scrollLockHandler);
           detachSelectionScrollLock(state);
+          let advanced;
           try {
-            await view.next();
+            advanced = await view.renderer?.advanceSelectionPage?.(doc);
           } catch {
             if (stillSelecting()) stopAutoPageSession(view, doc);
             return;
@@ -806,6 +813,14 @@ const setSelectionHandler = (view, doc, index) => {
           if (state.pendingFromPageKey === pageKey) {
             state.pendingFromPageKey = null;
           }
+          if (!advanced) {
+            // A busy renderer, section edge, or stale request did not turn a
+            // page. Don't consume the page or run the post-turn settle logic.
+            state.isTurningPage = false;
+            if (wasLocked) attachSelectionScrollLock(container);
+            return;
+          }
+          state.triggeredPages.add(pageKey);
           state.awaitingPageAdvanceFromKey = pageKey;
           state.postNextRecheckAttempts = 0;
           clearAutoPagePostNextRecheck(state);

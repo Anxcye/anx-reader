@@ -28,15 +28,18 @@ function harness() {
     return remove(type, fn);
   };
   const view = {
-    renderer: { getAttribute: () => flow },
+    renderer: {
+      getAttribute: () => flow,
+      advanceSelectionPage: () => {
+        calls++;
+        return new Promise((resolve) => { completeTurn = resolve; });
+      },
+    },
     isFixedLayout: false,
     shadowRoot: {
       querySelector: () => ({shadowRoot: {querySelector: () => box}}),
     },
-    next: () => {
-      calls++;
-      return new Promise((resolve) => { completeTurn = resolve; });
-    },
+    next: () => assert.fail('selection must not use a general page turn'),
   };
   const context = {
     Event,
@@ -93,7 +96,7 @@ function harness() {
     get state() { return view.__anxAutoPageState; },
     get locks() { return locks; },
     get turns() { return calls; },
-    finishTurn: () => completeTurn(),
+    finishTurn: (value = true) => completeTurn(value),
     setFlow: (next) => { flow = next; },
   };
 }
@@ -179,4 +182,41 @@ test('continuous scroll cancels a pending paginated turn and negative offsets ar
   assert.equal(h.state.pendingTimer, null);
   assert.equal(h.locks, 0);
   assert.equal(h.turns, 0);
+});
+
+
+test('a refused selection advance keeps the page eligible without a false settle', async () => {
+  const h = harness();
+  const chapter = h.makeDocument();
+  chapter.setPage(1);
+  chapter.start(true);
+  const refused = h.fire(1000);
+  assert.equal(h.turns, 1);
+  h.finishTurn(false);
+  await refused;
+  assert.equal(h.state.triggeredPages.size, 0);
+  assert.equal(h.state.pendingFromPageKey, null);
+  assert.equal(h.state.awaitingPageAdvanceFromKey, null);
+  assert.equal(h.state.isTurningPage, false);
+  assert.equal(h.state.turnSettleTimer, null);
+  assert.equal(h.locks, 1);
+
+  chapter.doc.dispatchEvent(new Event('selectionchange'));
+  const retry = h.fire(1000);
+  assert.equal(h.turns, 2);
+  h.finishTurn(true);
+  await retry;
+  assert.equal(h.state.triggeredPages.size, 1);
+});
+
+test('a pending selection does not turn a page after the reading position moved', async () => {
+  const h = harness();
+  const chapter = h.makeDocument();
+  chapter.setPage(1);
+  chapter.start(true);
+  chapter.setPage(2);
+  await h.fire(1000);
+  assert.equal(h.turns, 0);
+  assert.equal(h.state.triggeredPages.size, 0);
+  assert.equal(h.state.pendingFromPageKey, null);
 });
