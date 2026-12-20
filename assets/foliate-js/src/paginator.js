@@ -1,5 +1,6 @@
 import { PageTurnController, shouldCommitCurl } from './page-curl.js'
 import { flatTurnPlan } from './flat-turn.js'
+import { sampleWallpaper, wallpaperFoldColor } from './turn-paper.js'
 import { chapterPreviewPage, loadSectionInOrder } from './chapter-curl.js'
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -504,6 +505,7 @@ export class Paginator extends HTMLElement {
   #turnChapterReady = false
   #turnDocumentObserver
   #silentTurnOffset
+  #wallpaperSample
   #chapterPreviewLayer
   #chapterPreviews = new Map()
   #chapterPreviewTimer
@@ -685,9 +687,12 @@ export class Paginator extends HTMLElement {
       case 'flow':
         this.render()
         break
+      case 'background-color':
+        this.#top.style.setProperty('--_' + name, value)
+        if (oldValue !== value) this.#syncFoldPaper()
+        break
       case 'top-margin':
       case 'max-block-size':
-      case 'background-color':
         this.#top.style.setProperty('--_' + name, value)
         break
       case 'bottom-margin':
@@ -703,7 +708,10 @@ export class Paginator extends HTMLElement {
       case 'bgimg-blur':
       case 'bgimg-opacity':
       case 'bgimg-fit':
-        if (this.#background) this.#applyBackground()
+        if (this.#background) {
+          this.#applyBackground()
+          if (oldValue !== value && (name === 'bgimg-url' || name === 'bgimg-opacity')) this.#syncFoldPaper()
+        }
         break
     }
   }
@@ -717,6 +725,31 @@ export class Paginator extends HTMLElement {
     const opacity = parseFloat(this.getAttribute('bgimg-opacity') ?? '1')
     const fit = this.getAttribute('bgimg-fit') ?? 'cover'
     applyBackground(this.#background, url, blur, opacity, fit)
+  }
+  #paperColor() {
+    const color = getComputedStyle(this.#top).backgroundColor
+    return color === 'rgba(0, 0, 0, 0)' ? (this.#mediaQuery.matches ? '#202020' : '#fff') : color
+  }
+  #syncFoldPaper() {
+    if (this.#pageTurnMode !== 'curl' || !this.#turnController) return
+    const paper = this.#paperColor()
+    const url = this.getAttribute('bgimg-url')
+    const opacity = parseFloat(this.getAttribute('bgimg-opacity') ?? '1')
+    const image = this.#background.style.backgroundImage
+    if (!url || url === 'none' || !(opacity > 0) || !image || image === 'none') {
+      this.#turnController.setFoldPaper(paper)
+      return
+    }
+    if (this.#wallpaperSample?.url !== url) {
+      const sample = this.#wallpaperSample = { url, color: null }
+      sampleWallpaper(url, this.ownerDocument).then(color => {
+        if (this.#wallpaperSample !== sample) return
+        sample.color = color
+        if (this.isConnected) this.#syncFoldPaper()
+      })
+    }
+    this.#turnController.setFoldPaper(wallpaperFoldColor(
+      paper, this.#mediaQuery.matches, this.#wallpaperSample.color, opacity))
   }
   #createView() {
     this.#invalidateChapterPreviews()
@@ -864,11 +897,10 @@ export class Paginator extends HTMLElement {
     this.#turnTimer = setTimeout(() => {
       this.#turnController ??= new PageTurnController(this.#curlLayer, () => this.#refreshPageTurn())
       try {
-        const paper = getComputedStyle(this.#top).backgroundColor
         this.#turnController.prepare({ doc, iframe: view.iframe, overlay: view.overlayer?.element,
           mode: this.#pageTurnMode, viewportWidth: this.#container.clientWidth,
-          background: this.#background,
-          paper: paper === 'rgba(0, 0, 0, 0)' ? (this.#mediaQuery.matches ? '#202020' : '#fff') : paper })
+          background: this.#background, paper: this.#paperColor() })
+        this.#syncFoldPaper()
 
       } catch {
         this.#turnController.invalidate()
@@ -1996,6 +2028,7 @@ export class Paginator extends HTMLElement {
     return this.#view?.writingMode
   }
   destroy() {
+    this.#wallpaperSample = null
     this.#observer.unobserve(this)
     this.#invalidateChapterPreviews(true)
     this.#turnChapterReady = false

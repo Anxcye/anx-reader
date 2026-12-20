@@ -128,6 +128,8 @@ export class PageTurnController {
   #context
   #retryTimer
   #attempts = 0
+  #foldPaper
+  #appliedFoldPaper
   constructor(element, onFail = null) {
     this.#layer = element
     this.#onFail = onFail
@@ -150,8 +152,18 @@ export class PageTurnController {
       plate.append(backing)
       sheet.append(plate)
     }
-    this.#fold.style.backgroundColor = paper
-    this.#back.style.backgroundColor = paper
+    this.setFoldPaper(paper)
+  }
+  setFoldPaper(paper) {
+    if (paper === this.#foldPaper) return
+    this.#foldPaper = paper
+    if (!this.#active) this.#applyFoldPaper()
+  }
+  #applyFoldPaper() {
+    if (!this.#foldPaper || this.#appliedFoldPaper === this.#foldPaper) return
+    this.#fold.style.backgroundColor = this.#foldPaper
+    this.#back.style.backgroundColor = this.#foldPaper
+    this.#appliedFoldPaper = this.#foldPaper
   }
   prepare({ doc, iframe, overlay, mode, viewportWidth, background, paper }) {
     // A new chapter (or a relayout into a different document) gets a fresh
@@ -399,6 +411,7 @@ export class PageTurnController {
       active.frontPage.style.webkitClipPath = ''
     }
     this.#active = null
+    this.#applyFoldPaper()
     this.#resolve?.(false)
     this.#resolve = null
   }
