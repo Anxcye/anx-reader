@@ -293,6 +293,22 @@ class WebdavClient extends SyncClientBase {
       )).statusCode;
     }
 
+    Future<void> unlock(String name, String token) async {
+      try {
+        final response = await client.c.req<void>(
+          client,
+          'UNLOCK',
+          name,
+          optionsHandler: (options) => options.headers!['lock-token'] = token,
+        );
+        if (response.statusCode != 204) {
+          AnxLog.warning('WebDAV database lock could not be released');
+        }
+      } catch (_) {
+        AnxLog.warning('WebDAV database lock could not be released');
+      }
+    }
+
     Future<String> lock(String name) async {
       final response = await client.c.req<String>(
         client,
@@ -308,33 +324,36 @@ class WebdavClient extends SyncClientBase {
         },
       );
       final token = response.headers.value('lock-token');
-      if (response.statusCode != 200 ||
-          token == null ||
-          !_lockToken.hasMatch(token)) {
+      if (token == null || !_lockToken.hasMatch(token)) {
         throw StateError(
           'WebDAV could not lock the database for safe replacement '
           '(HTTP ${response.statusCode}); kept the remote database',
         );
       }
+      final body = response.data ?? '';
+      final timeout = response.headers.value('timeout') ??
+          RegExp(r'<(?:[\w.-]+:)?timeout>\s*(Second-[0-9]+)\s*</',
+                  caseSensitive: false)
+              .firstMatch(body)
+              ?.group(1);
+      final bounded = timeout == null
+          ? null
+          : int.tryParse(RegExp(r'^Second-([0-9]+)$', caseSensitive: false)
+                                      .firstMatch(timeout)
+                  ?.group(1) ??
+              '');
+      if (response.statusCode != 200 ||
+          bounded == null ||
+          bounded < 1 ||
+          bounded > 300) {
+        await unlock(name, token);
+        throw StateError(
+          'WebDAV did not grant a short database lock; kept the remote database',
+        );
+      }
       // The actual MOVE must require the token even when the lease has
       // expired. That behavior is checked on a disposable collection.
       return token;
-    }
-
-    Future<void> unlock(String name, String token) async {
-      try {
-        final response = await client.c.req<void>(
-          client,
-          'UNLOCK',
-          name,
-          optionsHandler: (options) => options.headers!['lock-token'] = token,
-        );
-        if (response.statusCode != 204) {
-          AnxLog.warning('WebDAV database lock could not be released');
-        }
-      } catch (_) {
-        AnxLog.warning('WebDAV database lock could not be released');
-      }
     }
 
     final collection = await client.c.wdMkcol(client, stage);

@@ -126,6 +126,8 @@ void main() {
             final token = '<opaquelocktoken:${++lockId}>';
             locks[key] = token;
             response.headers.set('lock-token', token);
+            response.headers.set('timeout',
+                failure == 'unbounded-lock' ? 'Infinite' : 'Second-120');
             response.statusCode = 200;
             if (key == parent && failure == 'newer-under-lock') {
               tag = '"v2"';
@@ -238,6 +240,7 @@ void main() {
     'tampered',
     'no-lock',
     'no-parent-lock',
+    'unbounded-lock',
     'overwrite-ignored',
     'lock-ignored',
     'stale-lock-ignored',
