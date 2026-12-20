@@ -1,4 +1,8 @@
 ## 1.15.0
+- Feat(reader): Add custom annotation color presets and filter notes by color (#1040) Thanks @ihateninjas258
+- Fix(reader): Reduce cross-page selection jitter and ignore callbacks from old selections (#1040) Thanks @ihateninjas258
+- Fix(windows): Keep reading without repeated battery errors when battery status is unavailable (#1041)
+- Ci(android): Resolve the Android App Bundle from the project root during Play testing releases
 - Perf(reader): Speed up table-of-contents generation in large books (#1042) Thanks @zolicat
 - Fix(backup): Verify ZIP backups before restoring on restart, and keep the original library (#1043) Thanks @zolicat
 - Fix(webdav): Verify database snapshots before publishing and preserve the remote copy when safe replacement is not supported (#1044) Thanks @zolicat
@@ -52,6 +56,10 @@
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
+- Feat(reader): 支持自定义批注颜色预设和按颜色筛选笔记 (#1040) 感谢 @ihateninjas258
+- Fix(reader): 缓解跨页选字抖动，并忽略旧选区的延迟回调 (#1040) 感谢 @ihateninjas258
+- Fix(windows): 无法读取电量时，阅读器不再反复触发电量查询错误 (#1041)
+- Ci(android): Play 测试发布从项目根目录查找 Android App Bundle
 - Perf(reader): 加快大型书籍的目录生成 (#1042) 感谢 @zolicat
 - Fix(backup): 验证 ZIP 备份后在重启时恢复，并保留原书库 (#1043) 感谢 @zolicat
 - Fix(webdav): 校验数据库快照后再发布，服务端不支持安全替换时保留原备份 (#1044) 感谢 @zolicat

@@ -103,9 +103,10 @@ jobs:
           MAIN_VERSION=${VERSION%%-*}
           
           # Format using the Node.js script (Node is pre-installed in GitHub Actions)
-          FORMATTED_NOTES=$(node scripts/format_telegram_message.js assets/CHANGELOG.md "$MAIN_VERSION" 2>&1) || {
-            echo "::warning::Format script failed, using original notes"
-            FORMATTED_NOTES='${{ inputs.release_notes }}'
+          # Keep formatter diagnostics in the job log, not in the public message.
+          FORMATTED_NOTES=$(node scripts/format_telegram_message.js assets/CHANGELOG.md "$MAIN_VERSION") || {
+            echo "::error::Telegram changelog formatting failed; announcement not sent" >&2
+            exit 1
           }
           
           # Save to output

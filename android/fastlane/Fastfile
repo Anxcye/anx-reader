@@ -46,7 +46,8 @@ platform :android do
              end
 
     testing_tracks = %w[internal alpha beta]
-    aab_path = "../build/app/outputs/bundle/release/app-release.aab"
+    # Direct Supply calls run inside android/fastlane; the Flutter build is at the repo root.
+    aab_path = File.expand_path("build/app/outputs/bundle/release/app-release.aab", root_path)
 
     if tracks.length == 1
       track = tracks.first
