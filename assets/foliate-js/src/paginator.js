@@ -1114,7 +1114,17 @@ export class Paginator extends HTMLElement {
         onExpand: () => {
           if (!activateResize || this.#view !== candidate) return
           this.#refreshCurl()
-          return this.scrollToAnchor(this.#anchor)
+          const anchor = this.#anchor
+          const visible = this.#getVisibleRange()
+          // An initial ResizeObserver notification may leave pagination
+          // unchanged. Do not publish another relocation or reinterpret
+          // a blank fragment's collapsed body range as page one.
+          if (visible?.startContainer === anchor?.startContainer
+              && visible?.startOffset === anchor?.startOffset
+              && visible?.endContainer === anchor?.endContainer
+              && visible?.endOffset === anchor?.endOffset
+              && visible && anchor?.startContainer) return
+          return this.scrollToAnchor(anchor)
         },
       })
       // An actual interactive View is loaded only after commit. Keep the
