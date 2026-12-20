@@ -1,4 +1,5 @@
 ## 1.15.0
+- Perf(reader): Speed up table-of-contents generation in large books (#1042) Thanks @zolicat
 - Fix(windows): Verify custom storage migrations on restart and keep the original library as a backup (#1035)
 - Feat(l10n): Add Persian translation and a language-picker entry (#1014)
 - Feat(l10n): Add Vietnamese translation and a language-picker entry (#1016)
@@ -49,6 +50,7 @@
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
 
+- Perf(reader): 加快大型书籍的目录生成 (#1042) 感谢 @zolicat
 - Fix(windows): 在重启时验证自定义存储迁移，并保留旧书库作为备份 (#1035)
 - Feat(l10n): 新增波斯语翻译和语言设置入口 (#1014)
 - Feat(l10n): 新增越南语翻译和语言设置入口 (#1016)
