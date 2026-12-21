@@ -170,6 +170,46 @@ const gradient = (element, angle, position, width, height, stops) => {
     + stops.map(([color, offset]) => color + ' ' + (origin + offset).toFixed(2) + 'px').join(',') + ')'
 }
 
+// An EPUB section may be XHTML, whose namespaces and inline CSS are parsed
+// differently from text/html. Reparse the prepared sheet as the same type as
+// the live document, not in srcdoc's unconditional standards-mode HTML parser.
+const xhtmlType = 'application/xhtml+xml'
+const snapshotMarkup = (doc, root) => {
+  const serializer = new XMLSerializer()
+  if (doc.contentType === xhtmlType) return serializer.serializeToString(root)
+  const doctype = doc.doctype ? serializer.serializeToString(doc.doctype)
+    : doc.compatMode === 'BackCompat' ? '' : '<!doctype html>'
+  return doctype + root.outerHTML
+}
+
+// A column count alone cannot detect different line wraps on a page. Compare
+// a bounded sample while warming the snapshot, never on a drag frame.
+function hasEquivalentLayout(live, copy) {
+  if (live.contentType !== copy.contentType || live.compatMode !== copy.compatMode
+      || Math.abs(live.documentElement.scrollWidth - copy.documentElement.scrollWidth) > 2) return false
+  const origin = doc => doc.documentElement.getBoundingClientRect()
+  const a = origin(live), b = origin(copy)
+  const near = (x, y) => Math.abs(x - y) <= 1
+  const equalBox = (x, y) => near(x.left - a.left, y.left - b.left)
+    && near(x.top - a.top, y.top - b.top) && near(x.width, y.width) && near(x.height, y.height)
+  const check = (selector, limit, sample) => {
+    const x = live.body.querySelectorAll(selector), y = copy.body.querySelectorAll(selector)
+    if (x.length !== y.length) return false
+    const count = Math.min(x.length, limit)
+    for (let i = 0; i < count; i++) {
+      const index = count < 2 ? 0 : Math.round(i * (x.length - 1) / (count - 1))
+      if (!sample(x[index], y[index])) return false
+    }
+    return true
+  }
+  return check('p, li, blockquote, pre, h1, h2, h3, h4, h5, h6', 16, (x, y) => {
+    const xs = live.defaultView.getComputedStyle(x), ys = copy.defaultView.getComputedStyle(y)
+    return xs.fontSize === ys.fontSize && xs.lineHeight === ys.lineHeight
+      && equalBox(x.getBoundingClientRect(), y.getBoundingClientRect())
+  }) && check('img, svg, video', 12,
+    (x, y) => equalBox(x.getBoundingClientRect(), y.getBoundingClientRect()))
+}
+
 // Share one paginated document snapshot between layer transitions. Only the
 // page crop, viewport translations, and (for curl) paper geometry are animated.
 export class PageTurnController {
@@ -266,7 +306,8 @@ export class PageTurnController {
     const pages = mode === 'slide' ? 2 : 1
     this.#preparePaper(viewportWidth, pages, background, paper)
     this.#front.style.willChange = flat ? 'transform' : ''
-    if (!doc?.head || !doc.body || !('srcdoc' in iframe)
+    if (!doc?.head || !doc.body || typeof URL.createObjectURL !== 'function'
+        || !['text/html', xhtmlType].includes(doc.contentType)
         || !globalThis.CSS?.supports('inset', '0')
         || !globalThis.CSS.supports('clip-path', 'polygon(0 0, 100% 0, 0 100%)')) return
 
@@ -275,8 +316,8 @@ export class PageTurnController {
     const html = doc.documentElement.cloneNode(true)
     html.querySelectorAll('script, iframe, frame, object, embed, meta[http-equiv="refresh" i], base')
       .forEach(node => node.remove())
-    const base = doc.createElement('base')
-    base.href = doc.baseURI
+    const base = doc.createElementNS('http://www.w3.org/1999/xhtml', 'base')
+    base.setAttribute('href', doc.baseURI)
     html.querySelector('head').prepend(base)
     html.querySelectorAll('img[loading="lazy"]').forEach(img => img.loading = 'eager')
 
@@ -290,7 +331,9 @@ export class PageTurnController {
       position: 'absolute', top: '0', left: '0', border: '0',
       width: width + 'px', height: height + 'px',
     })
-    const snapshot = { frame, width, height, overlay: null }
+    const markup = snapshotMarkup(doc, html)
+    const url = URL.createObjectURL(new Blob([markup], { type: doc.contentType }))
+    const snapshot = { frame, width, height, url, overlay: null }
     this.#snapshot = snapshot
     const syncOverlay = () => {
       snapshot.overlay?.remove()
@@ -330,8 +373,7 @@ export class PageTurnController {
           })),
         ])
         if (this.#snapshot !== snapshot) return
-        if (Math.abs(copy.documentElement.scrollWidth - doc.documentElement.scrollWidth) > 2)
-          throw new Error('Snapshot pagination differs')
+        if (!hasEquivalentLayout(doc, copy)) throw new Error('Snapshot layout differs')
         this.#ready = true
         this.#attempts = 0
       } catch {
@@ -340,7 +382,7 @@ export class PageTurnController {
         clearTimeout(timeout)
       }
     }, { once: true })
-    frame.srcdoc = '<!doctype html>' + html.outerHTML
+    frame.src = url
     this.#front.insertBefore(frame, snapshot.overlay ?? null)
   }
   #positionSnapshot(offset) {
@@ -553,6 +595,7 @@ export class PageTurnController {
     this.#overlayObserver = null
     this.#snapshot?.frame.remove()
     this.#snapshot?.overlay?.remove()
+    if (this.#snapshot?.url) URL.revokeObjectURL(this.#snapshot.url)
     this.#front.firstElementChild.textContent = ''
     this.#snapshot = null
     this.#ready = false

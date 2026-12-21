@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Page-turn snapshot layout regression</title>
+<body>
+  <pre id="result">RUNNING</pre>
+  <div id="paper"></div>
+  <div id="animation"></div>
+  <script type="module">
+    import { PageTurnController } from '../src/page-curl.js'
+    const result = document.getElementById('result')
+    const layer = document.getElementById('animation')
+    const paper = document.getElementById('paper')
+    const assert = (test, message) => { if (!test) throw new Error(message) }
+    const until = async (condition, stage) => {
+      for (let i = 0; i < 100; i++) {
+        if (condition()) return
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      throw new Error('Timed out: ' + stage)
+    }
+
+    const makeSource = async type => {
+      const glyph = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="55">'
+        + '<rect width="80" height="55" fill="teal"/></svg>'
+      const image = 'data:image/svg+xml,' + encodeURIComponent(glyph)
+      const css = `@namespace e "http://www.idpf.org/2007/ops";
+        html { width: 360px; height: 400px; column-width: 360px; column-gap: 0; }
+        body { margin: 0; } p { font: 24px/1.5 serif; margin: 0; }
+        .note > a { font-size: 14px; }
+        a[e|type="noteref"] > img { width: 1.6em; height: 1em; }`
+      const body = [0, 1].map(index =>
+        `<p class="note" style="break-before:${index ? 'column' : 'auto'}">
+          写在纸页上的字 <a e:type="noteref" href="#n"><img src="${image}" alt="注"/></a>
+          还有两行用来核对换行位置的文字。
+        </p>`).join('')
+      const html = `<html xmlns="http://www.w3.org/1999/xhtml"
+        xmlns:e="http://www.idpf.org/2007/ops"><head><style>${css}</style></head>
+        <body>${body}</body></html>`
+      const url = URL.createObjectURL(new Blob([html], { type }))
+      const frame = document.createElement('iframe')
+      frame.style.cssText = 'width:720px;height:400px;border:0'
+      try {
+        await new Promise(resolve => {
+          frame.onload = resolve
+          frame.src = url
+          document.body.appendChild(frame)
+        })
+        return { frame, url }
+      } catch (error) {
+        frame.remove()
+        URL.revokeObjectURL(url)
+        throw error
+      }
+    }
+
+    const widthOfGlyph = doc => doc.querySelector('img').getBoundingClientRect().width
+    const turn = new PageTurnController(layer)
+    const prepare = (doc, iframe) => turn.prepare({
+      doc, iframe, mode: 'curl', viewportWidth: 360, background: paper, paper: '#fff',
+    })
+    const run = async () => {
+      for (const type of ['application/xhtml+xml', 'text/html']) {
+        const { frame, url } = await makeSource(type)
+        try {
+          const doc = frame.contentDocument
+          await doc.images[0].decode()
+          prepare(doc, frame)
+          await until(() => turn.ready, 'prepare ' + type)
+          const copy = layer.querySelector('iframe').contentDocument
+          assert(copy.contentType === type, 'Preview changed the section MIME type')
+          assert(copy.compatMode === doc.compatMode, 'Preview changed document compatibility mode')
+          assert(Math.abs(widthOfGlyph(doc) - widthOfGlyph(copy)) < .5, 'Inline glyph changed size')
+          assert(copy.styleSheets[0].cssRules.length === doc.styleSheets[0].cssRules.length,
+            'Preview lost inline stylesheet rules')
+          if (type !== 'application/xhtml+xml') continue
+
+          // Corrupt only the copy after it has loaded. The whole chapter still
+          // occupies two columns, but a visible paragraph now wraps differently.
+          prepare(doc, frame)
+          const snapshot = layer.querySelector('iframe')
+          let changed = false
+          snapshot.addEventListener('load', () => {
+            const copy = snapshot.contentDocument
+            copy.querySelector('p').style.fontSize = '26px'
+            changed = true
+          }, { once: true })
+          await until(() => changed && !snapshot.isConnected, 'reject changed layout')
+          assert(!turn.ready, 'Preview approved a different paragraph layout')
+        } finally {
+          turn.invalidate()
+          frame.remove()
+          URL.revokeObjectURL(url)
+        }
+      }
+    }
+    run().then(() => {
+      result.textContent = 'PASS: XHTML and HTML retain note typography; nonmatching layout is rejected'
+      result.dataset.status = 'pass'
+    }).catch(error => {
+      result.textContent = 'FAIL: ' + error.message
+      result.dataset.status = 'fail'
+      console.error(error)
+    })
+  </script>
+</body>
