@@ -188,9 +188,8 @@ void main() {
         builder: (context, _) => Directionality(
           textDirection: TextDirection.rtl,
           child: MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(2)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(2)),
             child: Navigator(
               onGenerateRoute: (_) => PageRouteBuilder<void>(
                 pageBuilder: (_, __, ___) =>
@@ -304,6 +303,22 @@ void main() {
     await t.tap(rate);
     await t.pump();
     expect(t.widget<AnxPress>(rate).selected, isTrue);
+  });
+
+  testWidgets('Download retains its neutral rail even when empty', (t) async {
+    await showPreview(t, width: 390, initialMode: Display.soft);
+    final slider = find.byType(AnxSlider);
+    final sliderRect = t.getRect(slider);
+    final track = find.byKey(const ValueKey('previewDownloadTrack'));
+    final fill = find.byKey(const ValueKey('previewDownloadFill'));
+    final trackWidth = t.getSize(track).width;
+    expect(trackWidth, greaterThan(100));
+    expect(t.getSize(fill).width, closeTo(trackWidth * .64, .2));
+    await t.tapAt(sliderRect.centerLeft + const Offset(2, 0));
+    await t.pumpAndSettle();
+    expect(t.getSize(track).width, trackWidth);
+    expect(t.getSize(fill).width, 0);
+    await t.pump(const Duration(seconds: 3));
   });
 
   for (final mode in Display.values) {

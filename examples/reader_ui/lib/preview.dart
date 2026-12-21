@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' show Icons;
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -540,14 +541,18 @@ class _PreviewPageState extends State<PreviewPage> {
                 Expanded(
                   child: AnxPress(
                     label: '${l.rating} $i/5',
-                    selected: i <= rating,
+                    selected: i == rating,
                     onTap: () => setState(() => rating = i),
                     child: SizedBox(
                       height: 44,
-                      child: Icon(
-                        i <= rating ? Icons.star : LucideIcons.star,
-                        size: 18,
-                        color: i <= rating ? s.accent : s.secondary,
+                      child: Center(
+                        child: CustomPaint(
+                          size: const Size.square(18),
+                          painter: _RatingStar(
+                            filled: i <= rating,
+                            color: i <= rating ? s.accent : s.secondary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -561,21 +566,21 @@ class _PreviewPageState extends State<PreviewPage> {
         value: _percentage(percent),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 170),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
+          // The neutral rail must keep its width even when the value is zero.
+          child: SizedBox(
+            key: const ValueKey('previewDownloadTrack'),
+            width: 170,
+            height: 6,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: ColoredBox(
                 color: s.track,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: FractionallySizedBox(
-                widthFactor: percent / 100,
-                alignment: AlignmentDirectional.centerStart,
-                child: Container(
-                  height: 6,
-                  decoration: BoxDecoration(
+                child: FractionallySizedBox(
+                  widthFactor: percent / 100,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ColoredBox(
+                    key: const ValueKey('previewDownloadFill'),
                     color: s.accent,
-                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
@@ -587,6 +592,44 @@ class _PreviewPageState extends State<PreviewPage> {
   );
 
   String _percentage(int value) => '$value%';
+}
+
+// Standalone preview and embedded developer page share hardware-independent
+// vector stars; no dependency on the app's Material icon font.
+class _RatingStar extends CustomPainter {
+  const _RatingStar({required this.filled, required this.color});
+  final bool filled;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path();
+    final center = size.center(Offset.zero);
+    for (var i = 0; i < 10; i++) {
+      final angle = i * math.pi / 5 - math.pi / 2;
+      final radius = size.shortestSide * (i.isEven ? .45 : .21);
+      final x = center.dx + math.cos(angle) * radius;
+      final y = center.dy + math.sin(angle) * radius;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    path.close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 1.5
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RatingStar oldDelegate) =>
+      color != oldDelegate.color || filled != oldDelegate.filled;
 }
 
 class _Mark extends CustomPainter {
