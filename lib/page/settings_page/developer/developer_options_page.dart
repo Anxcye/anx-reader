@@ -5,6 +5,7 @@ import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart' as lab;
 import 'package:anx_reader_ui/settings_preview.dart';
 import 'package:anx_reader_ui/widgets/line_icon.dart';
+import 'package:anx_reader_ui/widgets/paper_palette.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -73,21 +74,31 @@ class DeveloperOptionsPage extends StatelessWidget {
                 trailing: const AnxLineIcon(AnxGlyph.forward),
                 onTap: () => Navigator.of(context).push(
                   CupertinoPageRoute<void>(
-                    builder: (context) => Scaffold(
-                      appBar: AppBar(
-                        title: Text(l10n.developerIconGallery),
-                        leading: IconButton(
-                          tooltip: MaterialLocalizations.of(context)
-                              .backButtonTooltip,
-                          icon: const AnxLineIcon(AnxGlyph.back),
-                          onPressed: () => Navigator.of(context).maybePop(),
+                    builder: (context) {
+                      final palette = paperPreviewColors(
+                        dark: Theme.of(context).brightness == Brightness.dark,
+                        highContrast: MediaQuery.highContrastOf(context),
+                      );
+                      return Scaffold(
+                        backgroundColor: palette.surface,
+                        appBar: AppBar(
+                          title: Text(l10n.developerIconGallery),
+                          backgroundColor: palette.surface,
+                          foregroundColor: palette.onSurface,
+                          scrolledUnderElevation: 0,
+                          leading: IconButton(
+                            tooltip: MaterialLocalizations.of(context)
+                                .backButtonTooltip,
+                            icon: const AnxLineIcon(AnxGlyph.back),
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
                         ),
-                      ),
-                      body: const SafeArea(
-                        top: false,
-                        child: LineIconGallery(),
-                      ),
-                    ),
+                        body: const SafeArea(
+                          top: false,
+                          child: LineIconGallery(),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

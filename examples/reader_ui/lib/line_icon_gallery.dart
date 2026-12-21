@@ -80,129 +80,131 @@ class _LineIconGalleryState extends State<LineIconGallery> {
             ),
           );
 
-          return ColoredBox(
-            color: s.surface,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 28),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        chinese ? '线条与笔重' : 'Line icons',
-                        style: TextStyle(
-                          color: s.onSurface,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        chinese
-                            ? '20 个矢量符号 · 16 / 20 / 24 / 32'
-                            : '20 symbols · 16 / 20 / 24 / 32',
-                        style: TextStyle(
-                          color: s.onSurfaceVariant,
-                          fontSize: 14,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 19),
-                      Text(
-                        chinese ? '线宽' : 'Stroke',
-                        style: TextStyle(
-                          color: s.onSurface,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final value in weights)
-                            option(
-                              value.toString(),
-                              weight == value,
-                              () => setState(() => weight = value),
-                              key: ValueKey('stroke-$value'),
-                            ),
-                          option(
-                            chinese ? '深色' : 'Dark',
-                            isDark,
-                            () => setState(() => dark = !isDark),
-                            toggle: true,
+          return SizedBox.expand(
+            child: ColoredBox(
+              color: s.surface,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 28),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          chinese ? '线条与笔重' : 'Line icons',
+                          style: TextStyle(
+                            color: s.onSurface,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 23),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final space = constraints.maxWidth;
-                          final columns = (space / 142).floor().clamp(1, 6);
-                          final width = (space - 8 * (columns - 1)) / columns;
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final glyph in AnxGlyph.values)
-                                SizedBox(
-                                  width: width,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: s.surfaceContainerLow,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: s.outlineVariant,
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          chinese
+                              ? '20 个矢量符号 · 16 / 20 / 24 / 32'
+                              : '20 symbols · 16 / 20 / 24 / 32',
+                          style: TextStyle(
+                            color: s.onSurfaceVariant,
+                            fontSize: 14,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 19),
+                        Text(
+                          chinese ? '线宽' : 'Stroke',
+                          style: TextStyle(
+                            color: s.onSurface,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final value in weights)
+                              option(
+                                value.toString(),
+                                weight == value,
+                                () => setState(() => weight = value),
+                                key: ValueKey('stroke-$value'),
+                              ),
+                            option(
+                              chinese ? '深色' : 'Dark',
+                              isDark,
+                              () => setState(() => dark = !isDark),
+                              toggle: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 23),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final space = constraints.maxWidth;
+                            final columns = (space / 142).floor().clamp(1, 6);
+                            final width = (space - 8 * (columns - 1)) / columns;
+                            return Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final glyph in AnxGlyph.values)
+                                  SizedBox(
+                                    width: width,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: s.surfaceContainerLow,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: s.outlineVariant,
+                                        ),
                                       ),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        7,
-                                        12,
-                                        7,
-                                        10,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Wrap(
-                                            spacing: 4,
-                                            runSpacing: 5,
-                                            alignment: WrapAlignment.center,
-                                            crossAxisAlignment:
-                                                WrapCrossAlignment.center,
-                                            children: [
-                                              for (final size in sizes)
-                                                AnxLineIcon(
-                                                  glyph,
-                                                  size: size,
-                                                  strokeWidth: weight,
-                                                  color: s.onSurface,
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            glyph.name,
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              color: s.onSurfaceVariant,
-                                              fontSize: 13,
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          7,
+                                          12,
+                                          7,
+                                          10,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Wrap(
+                                              spacing: 4,
+                                              runSpacing: 5,
+                                              alignment: WrapAlignment.center,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              children: [
+                                                for (final size in sizes)
+                                                  AnxLineIcon(
+                                                    glyph,
+                                                    size: size,
+                                                    strokeWidth: weight,
+                                                    color: s.onSurface,
+                                                  ),
+                                              ],
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              glyph.name,
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: s.onSurfaceVariant,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

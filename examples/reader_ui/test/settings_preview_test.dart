@@ -131,7 +131,13 @@ void main() {
       );
       expect(find.text('تنظیمات'), findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
-      await tester.tap(find.text('پوسته'));
+      final themeRow = find.text('پوسته');
+      if (themeRow.hitTestable().evaluate().isEmpty) {
+        await tester.ensureVisible(themeRow);
+        await tester.pumpAndSettle();
+      }
+      expect(themeRow.hitTestable(), findsOneWidget);
+      await tester.tap(themeRow);
       await tester.pumpAndSettle();
       expect(find.text('سیستم'), findsWidgets);
       expect(find.text('روشن'), findsOneWidget);
