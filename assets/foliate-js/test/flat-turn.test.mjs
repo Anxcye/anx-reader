@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { flatPageOffsets, flatTurnPlan } from '../src/flat-turn.js'
+import { flatPageOffsets, flatTurnEdge, flatTurnPlan } from '../src/flat-turn.js'
 
 const width = 400
 
@@ -56,3 +56,17 @@ test('only same-section forward cover switches the fixed underlay, once', () => 
       { kind: 'in', first: -1, left: 0, pages: 1, switchUnderlay: false })
   }
 })
+
+for (const mode of ['slide', 'cover']) {
+  for (const direction of [1, -1]) {
+    test(`${mode} edge tracks the left sheet and fades on either end (${direction})`, () => {
+      const edge = distance => flatTurnEdge(direction, width, 12,
+        flatPageOffsets(mode, direction, width, distance))
+      assert.deepEqual(edge(-1), { x: direction > 0 ? width : 0, opacity: 0 })
+      assert.deepEqual(edge(6), { x: direction > 0 ? width - 6 : 6, opacity: .5 })
+      assert.deepEqual(edge(120), { x: direction > 0 ? width - 120 : 120, opacity: 1 })
+      assert.deepEqual(edge(width - 6), { x: direction > 0 ? 6 : width - 6, opacity: .5 })
+      assert.deepEqual(edge(width + 1), { x: direction > 0 ? 0 : width, opacity: 0 })
+    })
+  }
+}

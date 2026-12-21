@@ -26,3 +26,11 @@ export function flatPageOffsets(mode, direction, width, distance) {
     target: progress === width ? 0 : direction * (width - progress),
   }
 }
+
+// The left sheet casts a short shadow on the page to its right. Its trailing
+// edge is the current sheet going forward and the target going backward.
+export function flatTurnEdge(direction, width, depth, { current, target }) {
+  const x = Math.max(0, Math.min(width, width + (direction > 0 ? current : target)))
+  const fade = Math.min(1, Math.min(x, width - x) / depth)
+  return { x, opacity: fade * fade * (3 - 2 * fade) }
+}

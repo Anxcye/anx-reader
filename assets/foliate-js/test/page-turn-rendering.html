@@ -7,6 +7,7 @@
   <div id="animation"></div>
   <script type="module">
     import { PageTurnController } from '../src/page-curl.js'
+    import { flatTurnPlan } from '../src/flat-turn.js'
     const result = document.getElementById('result')
     const layer = document.getElementById('animation')
     const paper = document.getElementById('paper')
@@ -58,6 +59,31 @@
     const prepare = (doc, iframe) => turn.prepare({
       doc, iframe, mode: 'curl', viewportWidth: 360, background: paper, paper: '#fff',
     })
+    const checkShadow = async (doc, frame) => {
+      const edge = layer.querySelector('[data-flat-turn-edge]')
+      for (const mode of ['slide', 'cover', 'curl']) {
+        turn.prepare({ doc, iframe: frame, mode, viewportWidth: 360, background: paper, paper: '#fff' })
+        await until(() => turn.ready, 'prepare ' + mode)
+        for (const direction of [1, -1]) {
+          const plan = mode === 'curl' ? null : flatTurnPlan(mode, direction, false)
+          assert(turn.begin({ mode, direction, plan, width: 360, height: 400,
+            offset: 0, bottom: true, dark: false }), 'Could not begin ' + mode)
+          turn.paintNow(0, 0)
+          assert(edge.style.opacity === '0', 'Shadow visible before turn')
+          turn.paintNow(100, 0)
+          if (plan) {
+            assert(new DOMMatrix(edge.style.transform).m41 === (direction > 0 ? 260 : 100),
+              'Shadow moved off the paper edge')
+            assert(edge.style.opacity === '1', 'Mid-turn shadow not visible')
+            turn.paintNow(360, 0)
+            assert(edge.style.opacity === '0', 'Shadow remains at the end of a turn')
+          } else assert(edge.style.display === 'none', 'Flat-turn shadow changed Curl')
+          turn.end()
+          assert(edge.style.display === 'none' && edge.style.opacity === '0',
+            'Shadow still visible after the turn was cleared')
+        }
+      }
+    }
     const run = async () => {
       for (const type of ['application/xhtml+xml', 'text/html']) {
         const { frame, url } = await makeSource(type)
@@ -73,6 +99,7 @@
           assert(copy.styleSheets[0].cssRules.length === doc.styleSheets[0].cssRules.length,
             'Preview lost inline stylesheet rules')
           if (type !== 'application/xhtml+xml') continue
+          await checkShadow(doc, frame)
 
           // Corrupt only the copy after it has loaded. The whole chapter still
           // occupies two columns, but a visible paragraph now wraps differently.
@@ -94,7 +121,7 @@
       }
     }
     run().then(() => {
-      result.textContent = 'PASS: XHTML and HTML retain note typography; nonmatching layout is rejected'
+      result.textContent = 'PASS: note typography, snapshot parity gate and flat-turn edge lifecycle'
       result.dataset.status = 'pass'
     }).catch(error => {
       result.textContent = 'FAIL: ' + error.message

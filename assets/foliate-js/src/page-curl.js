@@ -1,4 +1,4 @@
-import { flatPageOffsets } from './flat-turn.js'
+import { flatPageOffsets, flatTurnEdge } from './flat-turn.js'
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const mix = (from, to, t) => from + (to - from) * t
@@ -222,6 +222,7 @@ export class PageTurnController {
   #paperImage = layer()
   #paperLighting = layer()
   #shadow = layer()
+  #flatEdge = layer()
   #snapshot
   #ready = false
   #loadTimer
@@ -248,7 +249,11 @@ export class PageTurnController {
     this.#paperSurface.dataset.curlPaper = ''
     this.#paperSurface.style.display = 'none'
     this.#paperSurface.append(this.#paperTexture, this.#paperLighting)
-    this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back, this.#paperSurface)
+    this.#flatEdge.dataset.flatTurnEdge = ''
+    Object.assign(this.#flatEdge.style, { right: 'auto', opacity: '0',
+      display: 'none', pointerEvents: 'none' })
+    this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back,
+      this.#paperSurface, this.#flatEdge)
   }
   get ready() {
     return this.#ready
@@ -406,6 +411,7 @@ export class PageTurnController {
       distance: 0, lift: 0, frontPage, texturedBack }
     this.#paperSurface.style.display = texturedBack ? '' : 'none'
     this.#shadow.style.visibility = plan ? 'hidden' : ''
+    this.#flatEdge.style.display = plan ? '' : 'none'
     this.#fold.style.visibility = this.#back.style.visibility = plan || texturedBack ? 'hidden' : ''
     if (texturedBack) {
       // A single matte wash on the whole reverse surface softens the colors
@@ -420,8 +426,17 @@ export class PageTurnController {
       const current = plan.kind === 'in' ? null : this.#front
       const target = plan.kind === 'pair' ? frontPage : plan.kind === 'in'
         ? frontPage ?? this.#front : null
-      this.#active.flat = { current, target,
+      const edgeDepth = clamp(width * 0.032, 8, 14)
+      this.#active.flat = { current, target, edgeDepth,
         externalTransform: frontPage?.style.transform }
+      Object.assign(this.#flatEdge.style, { width: edgeDepth + 'px', opacity: '0',
+        // A small contact shadow, rather than a dark line or a wide blur.
+        // The faint edge light keeps it readable even on an all-black page.
+        backgroundImage: dark
+          ? 'linear-gradient(to right, rgba(188,180,166,.12), transparent 1.5px),'
+            + 'linear-gradient(to right, rgba(0,0,0,.55), rgba(0,0,0,.23) 40%, transparent)'
+          : 'linear-gradient(to right, rgba(30,24,18,.19), rgba(30,24,18,.075) 40%, transparent)',
+      })
       if (plan.kind === 'strip') this.#front.style.left = plan.left * width + 'px'
       this.#front.style.right = 'auto'
       this.#front.style.width = pageWidth + 'px'
@@ -450,7 +465,8 @@ export class PageTurnController {
       active.visible = true
     }
     if (flat) {
-      const { current, target } = flatPageOffsets(mode, direction, width, distance)
+      const offsets = flatPageOffsets(mode, direction, width, distance)
+      const { current, target } = offsets
       if (flat.current && flat.lastCurrent !== current) {
         flat.current.style.transform = `translate3d(${current}px, 0, 0)`
         flat.lastCurrent = current
@@ -458,6 +474,15 @@ export class PageTurnController {
       if (flat.target && flat.lastTarget !== target) {
         flat.target.style.transform = `translate3d(${target}px, 0, 0)`
         flat.lastTarget = target
+      }
+      const { x, opacity } = flatTurnEdge(direction, width, flat.edgeDepth, offsets)
+      if (flat.lastEdge !== x) {
+        this.#flatEdge.style.transform = `translate3d(${x}px, 0, 0)`
+        flat.lastEdge = x
+      }
+      if (flat.lastEdgeOpacity !== opacity) {
+        this.#flatEdge.style.opacity = opacity
+        flat.lastEdgeOpacity = opacity
       }
       return
     }
@@ -563,6 +588,8 @@ export class PageTurnController {
       this.#front.style.left = '0'
       this.#front.style.right = '0'
       this.#front.style.width = ''
+      this.#flatEdge.style.display = 'none'
+      this.#flatEdge.style.opacity = '0'
       if (active.frontPage) active.frontPage.style.transform = active.flat.externalTransform
     }
     if (active?.frontPage) {
