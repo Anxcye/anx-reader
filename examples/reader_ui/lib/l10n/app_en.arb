@@ -46,5 +46,9 @@
   "cancel": "Cancel",
   "back": "Back",
   "close": "Close",
-  "clearProgress": "Clear progress"
+  "clearProgress": "Clear progress",
+  "tags": "Tags",
+  "fiction": "Fiction",
+  "rating": "Rating",
+  "download": "Download"
 }

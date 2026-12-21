@@ -46,5 +46,9 @@
   "cancel": "取消",
   "back": "返回",
   "close": "关闭",
-  "clearProgress": "进度归零"
+  "clearProgress": "进度归零",
+  "tags": "标签",
+  "fiction": "小说",
+  "rating": "评分",
+  "download": "下载"
 }

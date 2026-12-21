@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -5,6 +6,7 @@ import 'anx_ui.dart';
 import 'backdrop.dart';
 import 'l10n/generated/strings.dart';
 import 'widgets/theme.dart' show type;
+import 'widgets/lens.dart' show AnxSurface, Finish;
 
 import 'surfaces.dart';
 export 'widgets/theme.dart' show Display;
@@ -33,6 +35,8 @@ class _PreviewPageState extends State<PreviewPage> {
   int percent = 64, count = 18, alignment = 1;
   late Display shown = widget.initialMode ?? Display.liquid;
   final selected = <int>{};
+  bool fiction = false;
+  int rating = 3;
 
   void reset() => setState(() {
     added = read = second = false;
@@ -42,12 +46,15 @@ class _PreviewPageState extends State<PreviewPage> {
     count = 18;
     selected.clear();
     border = 0;
+    fiction = false;
+    rating = 3;
   });
 
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final single = widget.initialMode != null || MediaQuery.sizeOf(context).width < 870;
+    final single =
+        widget.initialMode != null || MediaQuery.sizeOf(context).width < 870;
     return Localizations.override(
       context: context,
       locale: Localizations.localeOf(context).languageCode == 'zh'
@@ -69,12 +76,28 @@ class _PreviewPageState extends State<PreviewPage> {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 510;
     final pad = narrow ? 14.0 : 32.0;
-    final rowHeight = ((size.height - (single ? 265 : 285)) / 7).clamp(65.0, 86.0);
+    final rowHeight = ((size.height - (single ? 265 : 285)) / 7).clamp(
+      65.0,
+      86.0,
+    );
     const inset = 16.0;
     final labels = surfaces
         ? [l.border, l.card, l.sheet, l.dialog]
-        : [l.primary, l.secondary, l.icons, l.slider, l.switches, l.segments, l.stepper];
-    final heights = surfaces ? [1.6, 3.0, 1.2, 1.2] : List.filled(7, 1.0);
+        : [
+            l.primary,
+            l.secondary,
+            l.icons,
+            l.slider,
+            l.switches,
+            l.segments,
+            l.stepper,
+            l.tags,
+            l.rating,
+            l.download,
+          ];
+    final heights = surfaces
+        ? [1.6, 3.0, 1.2, 1.2]
+        : List.filled(labels.length, 1.0);
     const radius = BorderRadius.all(Radius.circular(30));
     final caption = type(narrow ? 12 : 14, color: s.secondary, weight: 500);
 
@@ -128,7 +151,8 @@ class _PreviewPageState extends State<PreviewPage> {
                     : const Color(0x00000000),
               ),
             ),
-            height: 7 * rowHeight + (inset + 1) * 2,
+            height:
+                heights.reduce((a, b) => a + b) * rowHeight + (inset + 1) * 2,
             child: mode == Display.liquid
                 ? GlassSample(
                     embedded: widget.embedded,
@@ -137,7 +161,10 @@ class _PreviewPageState extends State<PreviewPage> {
                         content,
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: Text(l.fallback, style: type(11, color: s.text)),
+                          child: Text(
+                            l.fallback,
+                            style: type(11, color: s.text),
+                          ),
                         ),
                       ],
                     ),
@@ -156,7 +183,10 @@ class _PreviewPageState extends State<PreviewPage> {
         children: [
           Icon(symbols[mode.index], color: s.text, size: 18),
           const SizedBox(width: 9),
-          Text(names[mode.index], style: type(17, color: s.text, weight: 650, spacing: -.45)),
+          Text(
+            names[mode.index],
+            style: type(17, color: s.text, weight: 650, spacing: -.45),
+          ),
         ],
       ),
     );
@@ -173,7 +203,11 @@ class _PreviewPageState extends State<PreviewPage> {
             ),
           ),
         if (!widget.embedded || !narrow) ...[
-          SizedBox(width: 32, height: 28, child: CustomPaint(painter: _Mark(s.accent, s.ink))),
+          SizedBox(
+            width: 32,
+            height: 28,
+            child: CustomPaint(painter: _Mark(s.accent, s.ink)),
+          ),
           const SizedBox(width: 9),
         ],
         if (single)
@@ -183,12 +217,20 @@ class _PreviewPageState extends State<PreviewPage> {
               fit: BoxFit.scaleDown,
               child: Text(
                 'Anx UI',
-                style: type(narrow ? 19 : 23, weight: 750, color: s.text, spacing: -.7),
+                style: type(
+                  narrow ? 19 : 23,
+                  weight: 750,
+                  color: s.text,
+                  spacing: -.7,
+                ),
               ),
             ),
           )
         else
-          Text('Anx UI', style: type(23, weight: 750, color: s.text, spacing: -.7)),
+          Text(
+            'Anx UI',
+            style: type(23, weight: 750, color: s.text, spacing: -.7),
+          ),
         if (!single) ...[
           Container(
             width: 1,
@@ -226,7 +268,11 @@ class _PreviewPageState extends State<PreviewPage> {
             radius: 23,
             child: SizedBox.square(
               dimension: 44,
-              child: Icon(dark ? LucideIcons.sun : LucideIcons.moon, size: 19, color: s.text),
+              child: Icon(
+                dark ? LucideIcons.sun : LucideIcons.moon,
+                size: 19,
+                color: s.text,
+              ),
             ),
           ),
         Container(
@@ -238,7 +284,9 @@ class _PreviewPageState extends State<PreviewPage> {
         AnxSwitch(
           label: reduced && !single ? l.reduced : l.motion,
           value: s.motion,
-          onChanged: s.ink || reduced ? null : (v) => setState(() => motion = v),
+          onChanged: s.ink || reduced
+              ? null
+              : (v) => setState(() => motion = v),
         ),
       ],
     );
@@ -249,7 +297,10 @@ class _PreviewPageState extends State<PreviewPage> {
         child: Center(
           child: SingleChildScrollView(
             physics: const ClampingScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: pad, vertical: narrow ? 14 : 26),
+            padding: EdgeInsets.symmetric(
+              horizontal: pad,
+              vertical: narrow ? 14 : 26,
+            ),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: single ? 472 : 1104),
               child: Column(
@@ -277,11 +328,15 @@ class _PreviewPageState extends State<PreviewPage> {
                         for (final name in names)
                           (
                             label: name,
-                            child: Text(name, style: const TextStyle(letterSpacing: -.3)),
+                            child: Text(
+                              name,
+                              style: const TextStyle(letterSpacing: -.3),
+                            ),
                           ),
                       ],
                       selected: shown.index,
-                      onChanged: (i) => setState(() => shown = Display.values[i]),
+                      onChanged: (i) =>
+                          setState(() => shown = Display.values[i]),
                     ),
                     const SizedBox(height: 16),
                   ] else
@@ -311,9 +366,12 @@ class _PreviewPageState extends State<PreviewPage> {
                         ),
                       ),
                       for (final mode in single ? [shown] : Display.values) ...[
-                        if (!single && mode.index > 0) const SizedBox(width: 20),
+                        if (!single && mode.index > 0)
+                          const SizedBox(width: 20),
                         Expanded(
-                          child: Column(children: [if (!single) title(mode), samples(mode)]),
+                          child: Column(
+                            children: [if (!single) title(mode), samples(mode)],
+                          ),
                         ),
                       ],
                     ],
@@ -329,7 +387,11 @@ class _PreviewPageState extends State<PreviewPage> {
 
   List<Widget> controls(Strings l) {
     final tools = [l.bookmark, l.note, l.listen];
-    const icons = [LucideIcons.bookmark, LucideIcons.highlighter, LucideIcons.headphones];
+    const icons = [
+      LucideIcons.bookmark,
+      LucideIcons.highlighter,
+      LucideIcons.headphones,
+    ];
     return [
       SizedBox(
         width: 172,
@@ -390,7 +452,11 @@ class _PreviewPageState extends State<PreviewPage> {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       _percentage(percent),
-                      style: type(14, weight: 600, color: AnxTheme.of(context).text),
+                      style: type(
+                        14,
+                        weight: 600,
+                        color: AnxTheme.of(context).text,
+                      ),
                     ),
                   ),
                 ),
@@ -439,8 +505,86 @@ class _PreviewPageState extends State<PreviewPage> {
         onDecrease: count > 0 ? () => setState(() => count--) : null,
         onIncrease: count < 99 ? () => setState(() => count++) : null,
       ),
+      _extraSamples(l, 0),
+      _extraSamples(l, 1),
+      _extraSamples(l, 2),
     ];
   }
+
+  // Shelf tags, book-detail rating, and sync/font download progress are
+  // already part of Anx Reader. These controls use only local sample state.
+  Widget _extraSamples(Strings l, int sample) => Builder(
+    builder: (context) {
+      final s = AnxTheme.of(context);
+      if (sample == 0) {
+        return AnxPress(
+          label: l.fiction,
+          selected: fiction,
+          radius: 24,
+          onTap: () => setState(() => fiction = !fiction),
+          child: AnxSurface(
+            finish: fiction ? Finish.handle : Finish.inset,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Text(l.fiction, style: type(14, color: s.text)),
+            ),
+          ),
+        );
+      }
+      if (sample == 1) {
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
+          child: Row(
+            children: [
+              for (var i = 1; i <= 5; i++)
+                Expanded(
+                  child: AnxPress(
+                    label: '${l.rating} $i/5',
+                    selected: i <= rating,
+                    onTap: () => setState(() => rating = i),
+                    child: SizedBox(
+                      height: 44,
+                      child: Icon(
+                        i <= rating ? Icons.star : LucideIcons.star,
+                        size: 18,
+                        color: i <= rating ? s.accent : s.secondary,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      }
+      return Semantics(
+        label: l.download,
+        value: _percentage(percent),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: s.track,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: FractionallySizedBox(
+                widthFactor: percent / 100,
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: s.accent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 
   String _percentage(int value) => '$value%';
 }
@@ -474,7 +618,10 @@ class _Mark extends CustomPainter {
         ..lineTo(26, 30)
         ..lineTo(18, 30)
         ..close(),
-      paint..color = ink ? color : Color.lerp(color, const Color(0xffffffff), .42)!,
+      paint
+        ..color = ink
+            ? color
+            : Color.lerp(color, const Color(0xffffffff), .42)!,
     );
   }
 

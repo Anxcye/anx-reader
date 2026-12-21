@@ -149,6 +149,18 @@ class StringsZh extends Strings {
 
   @override
   String get clearProgress => 'Clear progress';
+
+  @override
+  String get tags => 'Tags';
+
+  @override
+  String get fiction => 'Fiction';
+
+  @override
+  String get rating => 'Rating';
+
+  @override
+  String get download => 'Download';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -295,4 +307,16 @@ class StringsZhCn extends StringsZh {
 
   @override
   String get clearProgress => '进度归零';
+
+  @override
+  String get tags => '标签';
+
+  @override
+  String get fiction => '小说';
+
+  @override
+  String get rating => '评分';
+
+  @override
+  String get download => '下载';
 }

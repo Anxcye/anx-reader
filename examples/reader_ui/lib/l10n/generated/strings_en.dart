@@ -149,4 +149,16 @@ class StringsEn extends Strings {
 
   @override
   String get clearProgress => 'Clear progress';
+
+  @override
+  String get tags => 'Tags';
+
+  @override
+  String get fiction => 'Fiction';
+
+  @override
+  String get rating => 'Rating';
+
+  @override
+  String get download => 'Download';
 }

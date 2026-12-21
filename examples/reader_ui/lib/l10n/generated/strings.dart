@@ -379,6 +379,30 @@ abstract class Strings {
   /// In en, this message translates to:
   /// **'Clear progress'**
   String get clearProgress;
+
+  /// No description provided for @tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get tags;
+
+  /// No description provided for @fiction.
+  ///
+  /// In en, this message translates to:
+  /// **'Fiction'**
+  String get fiction;
+
+  /// No description provided for @rating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get rating;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {
