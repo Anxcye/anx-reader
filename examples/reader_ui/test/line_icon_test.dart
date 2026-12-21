@@ -134,7 +134,9 @@ void main() {
       ),
     );
     expect(find.byType(AnxLineIcon), findsWidgets);
-    await t.tap(find.byKey(const ValueKey('stroke-2.75')));
+    final heavy = find.byKey(const ValueKey('stroke-2.75'));
+    if (heavy.hitTestable().evaluate().isEmpty) await t.ensureVisible(heavy);
+    await t.tap(heavy);
     await t.pumpAndSettle();
     expect(
       t
@@ -142,7 +144,9 @@ void main() {
           .every((icon) => icon.strokeWidth == 2.75),
       isTrue,
     );
-    await t.tap(find.text('Dark'));
+    final dark = find.text('Dark');
+    if (dark.hitTestable().evaluate().isEmpty) await t.ensureVisible(dark);
+    await t.tap(dark);
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });

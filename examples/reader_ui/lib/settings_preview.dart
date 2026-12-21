@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'settings_preview_strings.dart';
 import 'widgets/line_icon.dart';
+import 'widgets/paper_palette.dart';
 
 /// A standalone design preview; never reads or updates the user's settings,
 /// books or services. The only state lives for the lifetime of this route.
@@ -40,30 +41,10 @@ class _AnxSettingsPreviewState extends State<AnxSettingsPreview> {
             (_theme == ThemeMode.system &&
                 (widget.initiallyDark ??
                     Theme.of(context).brightness == Brightness.dark)));
-    final contrast = _paper || MediaQuery.highContrastOf(context);
-    final base = ColorScheme.fromSeed(
-      seedColor: _paper ? Colors.grey : const Color(0xff426551),
-      brightness: dark ? Brightness.dark : Brightness.light,
-      contrastLevel: contrast ? 1 : 0,
-    );
-    final scheme = base.copyWith(
-      surface: _paper
-          ? Colors.white
-          : dark
-          ? const Color(0xff151916)
-          : const Color(0xfff4f2ea),
-      surfaceContainerLow: _paper
-          ? Colors.white
-          : dark
-          ? const Color(0xff1d231e)
-          : const Color(0xfffbf9f1),
-      onSurface: _paper ? Colors.black : null,
-      onSurfaceVariant: _paper ? Colors.black : null,
-      primary: _paper ? Colors.black : null,
-      onPrimary: _paper ? Colors.white : null,
-      primaryContainer: _paper ? const Color(0xffe8e8e8) : null,
-      onPrimaryContainer: _paper ? Colors.black : null,
-      outlineVariant: _paper ? Colors.black : null,
+    final scheme = paperPreviewColors(
+      dark: dark,
+      ink: _paper,
+      highContrast: MediaQuery.highContrastOf(context),
     );
     return Theme(
       data: ThemeData(

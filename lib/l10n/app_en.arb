@@ -1,6 +1,10 @@
 {
   "@@locale": "en",
   "developerUiPreview": "Anx UI preview",
+  "developerSettingsPreview": "Settings design preview",
+  "developerSettingsPreviewHint": "Try the new layout with sample values. It won't change your settings.",
+  "developerIconGallery": "Line icon gallery",
+  "developerIconGalleryHint": "Inspect the vector symbols and try different stroke widths.",
   "appName": "Anx Reader",
   "appAbout": "About Anx Reader",
   "appVersion": "Version",

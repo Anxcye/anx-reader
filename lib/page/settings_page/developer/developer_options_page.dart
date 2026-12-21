@@ -1,7 +1,10 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/developer/vibration_test_page.dart';
+import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart' as lab;
+import 'package:anx_reader_ui/settings_preview.dart';
+import 'package:anx_reader_ui/widgets/line_icon.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -10,10 +13,9 @@ class DeveloperOptionsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Developer Options'),
-      ),
+      appBar: AppBar(title: const Text('Developer Options')),
       body: AnimatedBuilder(
         animation: Prefs(),
         builder: (context, _) {
@@ -24,7 +26,8 @@ class DeveloperOptionsPage extends StatelessWidget {
               SwitchListTile(
                 title: const Text('Enable Developer Options'),
                 subtitle: const Text(
-                    'Toggle off to hide developer entries in settings'),
+                  'Toggle off to hide developer entries in settings',
+                ),
                 value: enabled,
                 onChanged: (value) {
                   Prefs().developerOptionsEnabled = value;
@@ -36,7 +39,7 @@ class DeveloperOptionsPage extends StatelessWidget {
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.widgets_outlined),
-                title: Text(L10n.of(context).developerUiPreview),
+                title: Text(l10n.developerUiPreview),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   final ink = Prefs().eInkMode;
@@ -53,10 +56,47 @@ class DeveloperOptionsPage extends StatelessWidget {
                 },
               ),
               ListTile(
+                leading: const AnxLineIcon(AnxGlyph.settings),
+                title: Text(l10n.developerSettingsPreview),
+                subtitle: Text(l10n.developerSettingsPreviewHint),
+                trailing: const AnxLineIcon(AnxGlyph.forward),
+                onTap: () => Navigator.of(context).push(
+                  CupertinoPageRoute<void>(
+                    builder: (_) => AnxSettingsPreview(ink: Prefs().eInkMode),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const AnxLineIcon(AnxGlyph.sliders),
+                title: Text(l10n.developerIconGallery),
+                subtitle: Text(l10n.developerIconGalleryHint),
+                trailing: const AnxLineIcon(AnxGlyph.forward),
+                onTap: () => Navigator.of(context).push(
+                  CupertinoPageRoute<void>(
+                    builder: (context) => Scaffold(
+                      appBar: AppBar(
+                        title: Text(l10n.developerIconGallery),
+                        leading: IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
+                          icon: const AnxLineIcon(AnxGlyph.back),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                      body: const SafeArea(
+                        top: false,
+                        child: LineIconGallery(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              ListTile(
                 leading: const Icon(Icons.vibration_outlined),
                 title: const Text('Vibration Test'),
-                subtitle:
-                    const Text('Inspect device support and trigger presets'),
+                subtitle: const Text(
+                  'Inspect device support and trigger presets',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.of(context).push(

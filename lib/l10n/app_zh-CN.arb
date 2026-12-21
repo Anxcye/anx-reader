@@ -1,6 +1,10 @@
 {
   "@@locale": "zh_CN",
   "developerUiPreview": "Anx UI 组件预览",
+  "developerSettingsPreview": "设置设计预览",
+  "developerSettingsPreviewHint": "体验新版排版和控件，不会改动你的设置。",
+  "developerIconGallery": "线框图标库",
+  "developerIconGalleryHint": "查看矢量图标，试试不同的线宽。",
   "appName": "Anx Reader",
   "appAbout": "关于 Anx Reader",
   "appVersion": "版本",
