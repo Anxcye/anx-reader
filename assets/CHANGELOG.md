@@ -7,6 +7,8 @@
 - Feat(search): Add in-app search results with configurable search engine and display modes (#894)
 - Feat(linux): Download Linux AppImage and tar.gz packages with the CEF reader (#952)
 - Perf(reader): Animate Slide and Cover on page-sized layers without moving the live reading viewport during the animation. Update reading progress only when a turn completes
+- Fix(reader): Keep text and inline images in the same positions during and after EPUB page turns
+- Improve(reader): Give Slide and Cover a soft moving page-edge shadow that disappears when the turn ends
 - Fix(reader): Keep rapid horizontal swipes in page-turn animations instead of letting the reading track scroll freely
 - Fix(reader): Preserve text selection when advancing across pages within an EPUB chapter
 - Fix(reader): Keep wallpaper patterns continuous across the curl crease and give the reverse side a matte finish
@@ -72,6 +74,8 @@
 - Feat(search): 支持应用内搜索结果显示，可配置搜索引擎和显示方式 (#894)
 - Feat(linux): 新增 Linux AppImage 和 tar.gz 安装包，内置 CEF 阅读器 (#952)
 - Perf(reader): 滑动和覆盖翻页使用页宽图层，动画不拖动正文视口；翻页完成后才更新进度
+- Fix(reader): 修复 EPUB 翻页动画中与落定后文字和行内图片位置不一致的问题
+- Improve(reader): 滑动和覆盖翻页加入随纸边移动的柔和阴影，翻页结束后消失
 - Fix(reader): 修复横排 EPUB 快速连续滑动时退出翻页动画、变成自由滚动的问题
 - Fix(reader): 保留 EPUB 同一章节内的跨页选区
 - Fix(reader): 仿真翻页的壁纸图案在折痕上保持连续，纸背采用哑光效果
