@@ -21,6 +21,7 @@ const _chapters = <(String, AnxGlyph)>[
   ('reading', AnxGlyph.book),
   ('library', AnxGlyph.shelf),
   ('sync', AnxGlyph.refresh),
+  ('services', AnxGlyph.headphones),
   ('about', AnxGlyph.settings),
 ];
 
@@ -311,6 +312,18 @@ class _AnxSettingsPreviewState extends State<AnxSettingsPreview> {
           leading: const AnxLineIcon(AnxGlyph.download),
           title: Text(s('storage')),
           subtitle: Text(s('storageHint')),
+        ),
+      ],
+      'services' => [
+        ListTile(
+          leading: const AnxLineIcon(AnxGlyph.sliders),
+          title: Text(s('providers')),
+          subtitle: Text(s('providersHint')),
+        ),
+        ListTile(
+          leading: const AnxLineIcon(AnxGlyph.headphones),
+          title: Text(s('voice')),
+          subtitle: Text(s('voiceHint')),
         ),
       ],
       _ => [
