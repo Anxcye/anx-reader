@@ -1,0 +1,392 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'theme.dart';
+import 'lens.dart';
+
+/// One activation path for keyboard, touch, mouse and assistive technology.
+class AnxPress extends StatefulWidget {
+  const AnxPress({
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.toggled,
+    this.selected,
+    this.radius = 12,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
+  final bool? toggled;
+  final bool? selected;
+  final double radius;
+
+  @override
+  State<AnxPress> createState() => _AnxPressState();
+}
+
+class _AnxPressState extends State<AnxPress> {
+  bool down = false, hover = false, focus = false;
+  Offset point = Offset.zero;
+
+  void light(PointerEvent event) {
+    final size = context.size!;
+    setState(
+      () => point = Offset(
+        (event.localPosition.dx / size.width * 2 - 1).clamp(-1, 1),
+        (event.localPosition.dy / size.height * 2 - 1).clamp(-1, 1),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AnxTheme.of(context);
+    final enabled = widget.onTap != null;
+    return Semantics(
+      label: widget.label,
+      enabled: enabled,
+      selected: widget.selected,
+      toggled: widget.toggled,
+      button: widget.toggled == null,
+      onTap: widget.onTap,
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onShowFocusHighlight: (v) => setState(() => focus = v),
+        onShowHoverHighlight: (v) => setState(() => hover = v),
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap?.call();
+              return null;
+            },
+          ),
+        },
+        child: Listener(
+          onPointerDown: enabled && style.motion
+              ? (e) {
+                  if (style.liquid) light(e);
+                  setState(() => down = true);
+                }
+              : null,
+          onPointerMove: enabled && style.motion && style.liquid ? light : null,
+          onPointerUp: (_) {
+            if (down) setState(() => down = false);
+          },
+          onPointerCancel: (_) {
+            if (down) setState(() => down = false);
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: AnxTween(
+              enabled && down && style.motion ? 1 : 0,
+              (t) => Transform.scale(
+                scale: 1 - t * (style.liquid ? .055 : .025),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    color: hover && enabled && !style.ink
+                        ? style.accent.withValues(alpha: .055)
+                        : null,
+                    borderRadius: BorderRadius.circular(widget.radius),
+                    border: focus ? Border.all(color: style.accent, width: 2) : null,
+                  ),
+                  child: LensTouch(t, point, child: widget.child),
+                ),
+              ),
+              ms: down ? 65 : 165,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum AnxButtonStyle { filled, secondary, icon }
+
+class AnxButton extends StatelessWidget {
+  const AnxButton({
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.style = AnxButtonStyle.filled,
+    this.selected,
+    super.key,
+  }) : assert(style != AnxButtonStyle.icon || icon != null);
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final AnxButtonStyle style;
+  final bool? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    final round = style == AnxButtonStyle.icon;
+    final filled = style == AnxButtonStyle.filled || selected == true;
+    final fg = filled ? s.onAccent : s.text;
+    return AnxPress(
+      label: label,
+      selected: selected,
+      onTap: onTap,
+      radius: 30,
+      child: AnxSurface(
+        finish: filled ? Finish.primary : Finish.neutral,
+        child: SizedBox(
+          width: round ? 46 : null,
+          height: 46,
+          child: Center(
+            widthFactor: 1,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: round ? 0 : 18),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null)
+                      AnxTween(
+                        selected == true ? 1 : 0,
+                        (t) => Transform.scale(
+                          scale: 1 + .48 * t * (1 - t),
+                          child: Icon(icon, size: round ? 20 : 18, color: fg),
+                        ),
+                      ),
+                    if (!round) ...[
+                      if (icon != null) const SizedBox(width: 8),
+                      Text(label, style: type(15, weight: 600, color: fg)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AnxSwitch extends StatelessWidget {
+  const AnxSwitch({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.compact = false,
+    super.key,
+  });
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    return AnxPress(
+      label: label,
+      toggled: value,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      radius: 23,
+      child: SizedBox(
+        height: 46,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!compact) ...[
+              Text(
+                label,
+                style: type(14, weight: 550, color: onChanged == null ? s.secondary : s.text),
+              ),
+              const SizedBox(width: 11),
+            ],
+            GestureDetector(
+              onHorizontalDragEnd: onChanged == null
+                  ? null
+                  : (e) => onChanged!(e.localPosition.dx > 26),
+              child: AnxTween(
+                value ? 1 : 0,
+                (t) => Container(
+                  width: 53,
+                  height: 31,
+                  padding: const EdgeInsets.all(3.3),
+                  alignment: Alignment(2 * t - 1, 0),
+                  decoration: BoxDecoration(
+                    color: Color.lerp(
+                      s.ink
+                          ? s.panel
+                          : s.liquid
+                          ? const Color(0x43212f59)
+                          : s.track,
+                      s.accent,
+                      t,
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    border: s.ink ? Border.all(color: s.text, width: 1.4) : null,
+                  ),
+                  child: SizedBox(
+                    width: 28 + (s.liquid ? 26 : 12) * t * (1 - t),
+                    height: 24.4,
+                    child: s.liquid
+                        ? const AnxSurface(finish: Finish.handle, child: SizedBox.expand())
+                        : DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(18),
+                              color: s.ink && !value ? s.text : const Color(0xffffffff),
+                              boxShadow: s.ink
+                                  ? null
+                                  : const [
+                                      BoxShadow(
+                                        color: Color(0x27344862),
+                                        blurRadius: 3,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
+                            ),
+                          ),
+                  ),
+                ),
+                ms: 245,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+typedef AnxOption = ({String label, Widget child});
+
+class AnxSegments extends StatelessWidget {
+  const AnxSegments({
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    super.key,
+  }) : assert(options.length > 1);
+  final List<AnxOption> options;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    Color color(int index) =>
+        index != selected ? (s.liquid ? s.text : s.secondary) : (s.ink ? s.panel : s.accent);
+    return SizedBox(
+      height: 48,
+      child: AnxSurface(
+        finish: Finish.inset,
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnxTween(selected.toDouble(), (t) {
+                final phase = t - t.floor();
+                return FractionallySizedBox(
+                  alignment: Alignment(2 * t / (options.length - 1) - 1, 0),
+                  widthFactor: (1 + (s.liquid ? .7 : .22) * phase * (1 - phase)) / options.length,
+                  child: AnxSurface(
+                    finish: s.ink ? Finish.primary : Finish.handle,
+                    child: const SizedBox.expand(),
+                  ),
+                );
+              }, ms: 265),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, option) in options.indexed)
+                    Expanded(
+                      child: AnxPress(
+                        label: option.label,
+                        selected: selected == i,
+                        onTap: () => onChanged(i),
+                        radius: 24,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: IconTheme(
+                              data: IconThemeData(color: color(i), size: 19),
+                              child: DefaultTextStyle(
+                                style: type(14, color: color(i)),
+                                child: option.child,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AnxStepper extends StatelessWidget {
+  const AnxStepper({
+    required this.value,
+    required this.decrease,
+    required this.increase,
+    required this.onDecrease,
+    required this.onIncrease,
+    super.key,
+  });
+  final String value, decrease, increase;
+  final VoidCallback? onDecrease, onIncrease;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    Widget button(String label, IconData icon, VoidCallback? action) => AnxPress(
+      label: label,
+      onTap: action,
+      radius: 24,
+      child: SizedBox(
+        width: 48,
+        height: 46,
+        child: Icon(
+          icon,
+          size: 18,
+          color: action == null && !s.ink ? s.secondary.withValues(alpha: .4) : s.text,
+        ),
+      ),
+    );
+    Widget line() =>
+        Container(width: 1, height: 15, color: s.ink ? s.text : s.text.withValues(alpha: .14));
+    return AnxSurface(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          button(decrease, LucideIcons.minus, onDecrease),
+          line(),
+          SizedBox(
+            width: 54,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: type(16, weight: 600, color: s.text)),
+            ),
+          ),
+          line(),
+          button(increase, LucideIcons.plus, onIncrease),
+        ],
+      ),
+    );
+  }
+}

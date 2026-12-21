@@ -1,0 +1,28 @@
+import 'package:flutter/widgets.dart';
+import 'l10n/generated/strings.dart';
+import 'preview.dart';
+
+void main() {
+  final mode = Uri.base.queryParameters['mode'];
+  runApp(PreviewApp(initialMode: Display.values.where((d) => d.name == mode).firstOrNull));
+}
+
+class PreviewApp extends StatelessWidget {
+  const PreviewApp({super.key, this.initialMode});
+  final Display? initialMode;
+
+  @override
+  Widget build(BuildContext context) => WidgetsApp(
+    title: 'Anx UI',
+    color: const Color(0xff344cec),
+    debugShowCheckedModeBanner: false,
+    locale: Uri.base.queryParameters['lang'] == 'en'
+        ? const Locale('en')
+        : const Locale('zh', 'CN'),
+    localizationsDelegates: Strings.localizationsDelegates,
+    supportedLocales: Strings.supportedLocales,
+    pageRouteBuilder: <T>(settings, builder) =>
+        PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
+    home: PreviewPage(initialMode: initialMode),
+  );
+}

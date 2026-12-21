@@ -8,6 +8,8 @@ environment:
   sdk: '>=3.5.2 <4.0.0'
 
 dependencies:
+  anx_reader_ui:
+    path: examples/reader_ui
   flutter:
     sdk: flutter
   flutter_localizations:

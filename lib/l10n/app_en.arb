@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "developerUiPreview": "Anx UI preview",
   "appName": "Anx Reader",
   "appAbout": "About Anx Reader",
   "appVersion": "Version",

@@ -41,6 +41,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.3.2"
+  anx_reader_ui:
+    dependency: "direct main"
+    description:
+      path: "examples/reader_ui"
+      relative: true
+    source: path
+    version: "0.0.0"
   archive:
     dependency: "direct main"
     description:
@@ -1297,6 +1304,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.3"
+  lucide_icons_flutter:
+    dependency: "transitive"
+    description:
+      name: lucide_icons_flutter
+      sha256: d350446fb7a7ab3ef8550e3cb5aab72f4e9da54d54111244ab09489bb8a2a1ff
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.25"
   matcher:
     dependency: transitive
     description:

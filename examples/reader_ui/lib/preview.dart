@@ -1,0 +1,483 @@
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'anx_ui.dart';
+import 'backdrop.dart';
+import 'l10n/generated/strings.dart';
+import 'widgets/theme.dart' show type;
+
+import 'surfaces.dart';
+export 'widgets/theme.dart' show Display;
+
+const names = ['Liquid Glass', 'Soft Glass', 'E-Ink'];
+const symbols = [LucideIcons.droplet, LucideIcons.layers2, LucideIcons.tablet];
+
+class PreviewPage extends StatefulWidget {
+  const PreviewPage({
+    super.key,
+    this.initialMode,
+    this.embedded = false,
+    this.initiallyDark = false,
+  });
+  final bool embedded, initiallyDark;
+  final Display? initialMode;
+  @override
+  State<PreviewPage> createState() => _PreviewPageState();
+}
+
+class _PreviewPageState extends State<PreviewPage> {
+  bool motion = true, surfaces = false;
+  late bool dark = widget.initiallyDark;
+  int border = 0;
+  bool added = false, read = false, first = true, second = false;
+  int percent = 64, count = 18, alignment = 1;
+  late Display shown = widget.initialMode ?? Display.liquid;
+  final selected = <int>{};
+
+  void reset() => setState(() {
+    added = read = second = false;
+    first = true;
+    percent = 64;
+    alignment = 1;
+    count = 18;
+    selected.clear();
+    border = 0;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final single = widget.initialMode != null || MediaQuery.sizeOf(context).width < 870;
+    return Localizations.override(
+      context: context,
+      locale: Localizations.localeOf(context).languageCode == 'zh'
+          ? const Locale('zh', 'CN')
+          : const Locale('en'),
+      delegates: const [Strings.delegate],
+      child: AnxTheme(
+        display: single && shown == Display.ink ? Display.ink : Display.soft,
+        dark: dark,
+        motion: motion && !reduced,
+        child: Builder(builder: (context) => gallery(context, single, reduced)),
+      ),
+    );
+  }
+
+  Widget gallery(BuildContext context, bool single, bool reduced) {
+    final s = AnxTheme.of(context);
+    final l = Strings.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final narrow = size.width < 510;
+    final pad = narrow ? 14.0 : 32.0;
+    final rowHeight = ((size.height - (single ? 265 : 285)) / 7).clamp(65.0, 86.0);
+    const inset = 16.0;
+    final labels = surfaces
+        ? [l.border, l.card, l.sheet, l.dialog]
+        : [l.primary, l.secondary, l.icons, l.slider, l.switches, l.segments, l.stepper];
+    final heights = surfaces ? [1.6, 3.0, 1.2, 1.2] : List.filled(7, 1.0);
+    const radius = BorderRadius.all(Radius.circular(30));
+    final caption = type(narrow ? 12 : 14, color: s.secondary, weight: 500);
+
+    Widget samples(Display mode) {
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(vertical: inset),
+        child: Column(
+          children: [
+            for (final (i, child)
+                in (surfaces
+                        ? surfaceExamples(
+                            l,
+                            border: border,
+                            onBorder: (v) => setState(() => border = v),
+                            percent: percent,
+                            onProgress: (v) {
+                              if (mounted) setState(() => percent = v);
+                            },
+                            bookmarked: selected.contains(0),
+                            onBookmark: () => setState(() {
+                              if (!selected.add(0)) selected.remove(0);
+                            }),
+                          )
+                        : controls(l))
+                    .indexed)
+              SizedBox(
+                height: rowHeight * heights[i],
+                child: Center(child: child),
+              ),
+          ],
+        ),
+      );
+      return AnxTheme(
+        display: mode,
+        motion: s.motion,
+        dark: s.dark,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Container(
+            key: ValueKey(mode),
+            decoration: BoxDecoration(
+              color: mode == Display.ink
+                  ? const Color(0xffffffff)
+                  : s.dark
+                  ? const Color(0xff1c1d22)
+                  : const Color(0xffeff0f4),
+              borderRadius: radius,
+              border: Border.all(
+                color: mode == Display.ink
+                    ? (single ? s.text : const Color(0xffcccdd0))
+                    : const Color(0x00000000),
+              ),
+            ),
+            height: 7 * rowHeight + (inset + 1) * 2,
+            child: mode == Display.liquid
+                ? GlassSample(
+                    embedded: widget.embedded,
+                    fallback: Stack(
+                      children: [
+                        content,
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Text(l.fallback, style: type(11, color: s.text)),
+                        ),
+                      ],
+                    ),
+                    child: content,
+                  )
+                : content,
+          ),
+        ),
+      );
+    }
+
+    Widget title(Display mode) => SizedBox(
+      height: 58,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(symbols[mode.index], color: s.text, size: 18),
+          const SizedBox(width: 9),
+          Text(names[mode.index], style: type(17, color: s.text, weight: 650, spacing: -.45)),
+        ],
+      ),
+    );
+
+    final header = Row(
+      children: [
+        if (widget.embedded)
+          AnxPress(
+            label: l.back,
+            onTap: () => Navigator.of(context).maybePop(),
+            child: SizedBox.square(
+              dimension: 40,
+              child: Icon(LucideIcons.chevronLeft, color: s.text, size: 23),
+            ),
+          ),
+        if (!widget.embedded || !narrow) ...[
+          SizedBox(width: 32, height: 28, child: CustomPaint(painter: _Mark(s.accent, s.ink))),
+          const SizedBox(width: 9),
+        ],
+        if (single)
+          Expanded(
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Anx UI',
+                style: type(narrow ? 19 : 23, weight: 750, color: s.text, spacing: -.7),
+              ),
+            ),
+          )
+        else
+          Text('Anx UI', style: type(23, weight: 750, color: s.text, spacing: -.7)),
+        if (!single) ...[
+          Container(
+            width: 1,
+            height: 18,
+            color: s.track,
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+          ),
+          Text(l.gallery, style: type(15, color: s.secondary)),
+        ],
+        if (!single) const Spacer(),
+        AnxPress(
+          label: l.reset,
+          onTap: reset,
+          radius: 24,
+          child: SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.rotateCcw, size: 17, color: s.secondary),
+                  if (!single) ...[
+                    const SizedBox(width: 7),
+                    Text(l.reset, style: type(14, color: s.secondary)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (!s.ink)
+          AnxPress(
+            label: dark ? l.light : l.dark,
+            onTap: () => setState(() => dark = !dark),
+            radius: 23,
+            child: SizedBox.square(
+              dimension: 44,
+              child: Icon(dark ? LucideIcons.sun : LucideIcons.moon, size: 19, color: s.text),
+            ),
+          ),
+        Container(
+          width: 1,
+          height: 19,
+          color: s.line,
+          margin: EdgeInsets.symmetric(horizontal: narrow ? 7 : 16),
+        ),
+        AnxSwitch(
+          label: reduced && !single ? l.reduced : l.motion,
+          value: s.motion,
+          onChanged: s.ink || reduced ? null : (v) => setState(() => motion = v),
+        ),
+      ],
+    );
+
+    return ColoredBox(
+      color: s.ink ? s.panel : s.canvas,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            padding: EdgeInsets.symmetric(horizontal: pad, vertical: narrow ? 14 : 26),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: single ? 472 : 1104),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  header,
+                  SizedBox(height: narrow ? 14 : 22),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 360),
+                      child: AnxSegments(
+                        options: [
+                          for (final name in [l.controls, l.surfaces])
+                            (label: name, child: Text(name)),
+                        ],
+                        selected: surfaces ? 1 : 0,
+                        onChanged: (i) => setState(() => surfaces = i == 1),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (single) ...[
+                    AnxSegments(
+                      options: [
+                        for (final name in names)
+                          (
+                            label: name,
+                            child: Text(name, style: const TextStyle(letterSpacing: -.3)),
+                          ),
+                      ],
+                      selected: shown.index,
+                      onChanged: (i) => setState(() => shown = Display.values[i]),
+                    ),
+                    const SizedBox(height: 16),
+                  ] else
+                    Container(height: 1, color: s.line),
+                  if (!single) const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: narrow ? 68 : 112,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(height: (single ? 0 : 58) + inset + 1),
+                            for (final (i, label) in labels.indexed)
+                              SizedBox(
+                                height: rowHeight * heights[i],
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(label, style: caption),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      for (final mode in single ? [shown] : Display.values) ...[
+                        if (!single && mode.index > 0) const SizedBox(width: 20),
+                        Expanded(
+                          child: Column(children: [if (!single) title(mode), samples(mode)]),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> controls(Strings l) {
+    final tools = [l.bookmark, l.note, l.listen];
+    const icons = [LucideIcons.bookmark, LucideIcons.highlighter, LucideIcons.headphones];
+    return [
+      SizedBox(
+        width: 172,
+        child: AnxButton(
+          label: added ? l.added : l.add,
+          icon: added ? LucideIcons.check : LucideIcons.plus,
+          selected: added,
+          onTap: () => setState(() => added = !added),
+        ),
+      ),
+      SizedBox(
+        width: 172,
+        child: AnxButton(
+          label: read ? l.done : l.read,
+          icon: read ? LucideIcons.check : LucideIcons.bookOpenCheck,
+          style: AnxButtonStyle.secondary,
+          selected: read,
+          onTap: () => setState(() => read = !read),
+        ),
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, icon) in icons.indexed) ...[
+            if (i > 0) const SizedBox(width: 14),
+            AnxButton(
+              label: tools[i],
+              icon: icon,
+              style: AnxButtonStyle.icon,
+              selected: selected.contains(i),
+              onTap: () => setState(() {
+                if (!selected.add(i)) selected.remove(i);
+              }),
+            ),
+          ],
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 228),
+          child: Row(
+            children: [
+              Expanded(
+                child: AnxSlider(
+                  label: l.slider,
+                  value: percent,
+                  divisions: 100,
+                  format: _percentage,
+                  onChanged: (v) => setState(() => percent = v),
+                ),
+              ),
+              SizedBox(
+                width: 50,
+                child: Builder(
+                  builder: (context) => FittedBox(
+                    alignment: Alignment.centerRight,
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _percentage(percent),
+                      style: type(14, weight: 600, color: AnxTheme.of(context).text),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnxSwitch(
+            label: l.first,
+            compact: true,
+            value: first,
+            onChanged: (v) => setState(() => first = v),
+          ),
+          const SizedBox(width: 22),
+          AnxSwitch(
+            label: l.second,
+            compact: true,
+            value: second,
+            onChanged: (v) => setState(() => second = v),
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: SizedBox(
+          width: 206,
+          child: AnxSegments(
+            options: [
+              (label: l.left, child: const Icon(LucideIcons.alignLeft)),
+              (label: l.center, child: const Icon(LucideIcons.alignCenter)),
+              (label: l.right, child: const Icon(LucideIcons.alignRight)),
+            ],
+            selected: alignment,
+            onChanged: (i) => setState(() => alignment = i),
+          ),
+        ),
+      ),
+      AnxStepper(
+        value: count.toString(),
+        decrease: l.decrease,
+        increase: l.increase,
+        onDecrease: count > 0 ? () => setState(() => count--) : null,
+        onIncrease: count < 99 ? () => setState(() => count++) : null,
+      ),
+    ];
+  }
+
+  String _percentage(int value) => '$value%';
+}
+
+class _Mark extends CustomPainter {
+  const _Mark(this.color, this.ink);
+  final Color color;
+  final bool ink;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 36, size.height / 32);
+    final paint = Paint()..color = color;
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 30)
+        ..lineTo(10, 2)
+        ..lineTo(18, 2)
+        ..lineTo(8, 30)
+        ..close()
+        ..moveTo(18, 30)
+        ..lineTo(28, 2)
+        ..lineTo(36, 2)
+        ..lineTo(26, 30)
+        ..close(),
+      paint,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(10, 2)
+        ..lineTo(18, 2)
+        ..lineTo(26, 30)
+        ..lineTo(18, 30)
+        ..close(),
+      paint..color = ink ? color : Color.lerp(color, const Color(0xffffffff), .42)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Mark old) => color != old.color || ink != old.ink;
+}

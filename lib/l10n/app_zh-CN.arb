@@ -1,5 +1,6 @@
 {
   "@@locale": "zh_CN",
+  "developerUiPreview": "Anx UI 组件预览",
   "appName": "Anx Reader",
   "appAbout": "关于 Anx Reader",
   "appVersion": "版本",

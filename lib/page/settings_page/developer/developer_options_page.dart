@@ -1,5 +1,7 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/developer/vibration_test_page.dart';
+import 'package:anx_reader_ui/preview.dart' as lab;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -32,6 +34,24 @@ class DeveloperOptionsPage extends StatelessWidget {
                 },
               ),
               const Divider(),
+              ListTile(
+                leading: const Icon(Icons.widgets_outlined),
+                title: Text(L10n.of(context).developerUiPreview),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  final ink = Prefs().eInkMode;
+                  final dark = Theme.of(context).brightness == Brightness.dark;
+                  Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) => lab.PreviewPage(
+                        initialMode: ink ? lab.Display.ink : lab.Display.liquid,
+                        initiallyDark: dark,
+                        embedded: true,
+                      ),
+                    ),
+                  );
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.vibration_outlined),
                 title: const Text('Vibration Test'),
