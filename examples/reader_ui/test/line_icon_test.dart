@@ -31,7 +31,7 @@ Future<Uint8List> raster(
 }
 
 void main() {
-  testWidgets('all 20 icons paint uncut at 16 px, including heavy weight', (
+  testWidgets('all icons paint uncut at 16 px, including heavy weight', (
     t,
   ) async {
     for (final glyph in AnxGlyph.values) {
@@ -136,6 +136,7 @@ void main() {
     expect(find.byType(AnxLineIcon), findsWidgets);
     final heavy = find.byKey(const ValueKey('stroke-2.75'));
     if (heavy.hitTestable().evaluate().isEmpty) await t.ensureVisible(heavy);
+    await t.pumpAndSettle();
     await t.tap(heavy);
     await t.pumpAndSettle();
     expect(

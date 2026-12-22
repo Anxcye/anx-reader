@@ -1,24 +1,25 @@
 # Anx UI
 
-独立的 Flutter 组件样例，包含主按钮、次按钮、图标按钮、滑块、开关、分段选择和步进器。状态只保留在当前预览中，不读写 Anx Reader 数据。
+从 Anx Reader 的「设置 → Developer Options」进入各预览。未开启开发者选项时，在「关于」里连续点七次版本号。所有操作使用示例数据，只在当前页面有效。书架和组件预览会读取应用亮度与墨水屏偏好，退出时不会改动设置、阅读进度或收藏。
 
-在本目录执行 `flutter pub get` 和 `flutter run -d chrome`。宽屏并排展示三档，同一行的操作会联动。窄屏可通过顶部分段选择切换。默认中文，网址加 `?lang=en` 可看英文。
+本目录也可以独立执行 `flutter pub get` 和 `flutter run -d chrome`。默认中文，使用 `lang=en` 切换英文。
 
-| 单栏入口 | 材质与交互 |
-| --- | --- |
-| `?mode=liquid` | Liquid Glass 用 Flutter 片段着色器对示例背景纹理做折射和触点高光。加载失败时回退到实体表面。 |
-| `?mode=soft` | Soft Glass 用不透明填充和轻阴影，保留短动效。 |
-| `?mode=ink` | E-Ink 用黑白描边和反色，禁用动效与阴影，拖动滑块只在松手时提交数值。 |
+| 开发者入口 | 独立预览网址参数 | 可试用的功能 |
+| --- | --- | --- |
+| Anx UI 组件预览 | 无参数 | 交互控件、容器与弹层、列表与输入。宽屏同时显示三档，窄屏切换材质，状态联动。 |
+| 书架布局预览 | `?page=layout` | 切换列表与网格，筛选、搜索或收藏示例书。点封面或书名打开进度面板。「标注间距」显示边距与间隔，单位为逻辑像素。 |
+| 设置设计预览 | `?page=settings` | 窄屏分组列表与宽屏双栏。同步等试用选项不访问网络。 |
+| 线框图标库 | `?page=icons` | 选择图标，搜索新旧名称，调节线宽和大小。见 [LINE_ICONS](LINE_ICONS.md)。 |
 
-后两种入口不会创建玻璃背景或加载折射着色器。通过顶部「动效」开关或系统的减少动态效果设置可以关闭过渡。设备档位由预览者选择。
+## 组件与显示
 
-组件统一从 [lib/anx_ui.dart](lib/anx_ui.dart) 导出。用 `AnxTheme` 包住组件，传入 `display` 和 `motion`。折射需要 `AnxBackdrop` 提供与底图相同的纹理，见 [GlassSample](lib/backdrop.dart)。当前示例没有采样阅读器 WebView。
+- `?mode=liquid` 使用 Flutter 片段着色器对示例背景纹理做折射和触点高光。加载失败时回退到实体表面。该示例没有采样阅读器 WebView。
+- `?mode=soft` 使用不透明填充和轻阴影。此入口和墨水屏入口不加载玻璃着色器。
+- `?mode=ink` 使用黑白描边和反色，禁用过渡与阴影。滑块在松手时提交数值。手动拖动面板时仍跟随触点，松手后直接定位。书架和图标页也支持追加 `&mode=ink`。
+- 「容器与弹层」提供三种边框和三种容器样式。底部面板初始高度为可用空间的 46%，小屏会适当加高，最大为 96%。上拉展开后继续滚动目录，下拉回到默认高度，再下拉关闭。点击拉手也可切换。只有点击「完成」才提交示例进度。
+- 「列表与输入」包含可清空的搜索框、单选、多选、状态标签和可折叠分组。
+- 书架预览提供三档页边距与间隔，分别为 12/8、20/14 和 28/20。列表的间隔是每行与分隔线之间的留白，网格的间隔是列间距。
 
-预览用的 Noto Sans SC 字体仅包含示例字符，授权见 [OFL](assets/licenses/Sans-OFL.txt)。用 `flutter analyze` 和 `flutter test` 检查样例。
+组件从 [lib/anx_ui.dart](lib/anx_ui.dart) 导出。用 `AnxTheme` 包住组件，传入 `display` 和 `motion`。折射需要 `AnxBackdrop` 提供与底图相同的纹理，见 [GlassSample](lib/backdrop.dart)。`AnxSnapSheet` 的 `initialHeight` 和 `expandedHeight` 可按内容调整。
 
-在 Anx Reader 的「开发者选项 → Anx UI 组件预览」打开同一套样例。切换到「容器与弹层」可选择细线、强调或双线边框，操作阅读卡片、底部面板和重置对话框。示例会读取应用亮度和墨水屏偏好作为初始值。
-
-「设置设计预览」用阅读应用的外观、阅读、书架和同步设置演示窄屏的分组列表与宽屏的双栏布局。试用值不会写回正式设置，WebDAV 等示例不会访问网络。
-「线框图标库」使用项目绘制的 24 × 24 矢量路径，比较不同大小和线宽。接入方式、语义和 RTL 指南见 [LINE_ICONS.md](LINE_ICONS.md)。
-
-修改此包的 ARB 后，在此目录执行 `flutter gen-l10n`，将 `lib/l10n/generated/` 一起提交。宿主应用只会为自己的 ARB 生成代码。
+预览用的 Noto Sans SC 字体仅包含示例字符，授权见 [OFL](assets/licenses/Sans-OFL.txt)。修改本包的 ARB 后，在此目录执行 `flutter gen-l10n`，将 `lib/l10n/generated/` 一起提交。宿主应用只会为自己的 ARB 生成代码。执行 `flutter analyze` 和 `flutter test` 检查样例。

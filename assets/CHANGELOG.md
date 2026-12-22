@@ -64,6 +64,7 @@
 - Fix(ai): Make the Add Prompt button in AI settings full-width to match the surrounding rows
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
+- Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 60 adjustable line icons by their previous names
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
@@ -132,6 +133,7 @@
 - Fix(ai): AI 设置中“添加提示词”按钮改为占满整行，与上下设置项对齐
 - Fix(ai): 修复全新安装时 AI 设置页灰屏、供应商增删改无法保存的问题（恢复 AiProvider 生成式 JSON 序列化并保留宽松解析）
 - Chore(android): 目标 SDK 升级到 Android 16（API 36），并升级到 Google Play Billing Library 8，满足 Google Play 上架要求
+- Feat(developer): 预览底部面板支持跟手拖动和两档高度，新增列表控件与书架间距预览，支持用原图标名搜索 60 个可调线宽图标
 - Feat(developer): 开发者选项新增自适应设置页、可拖动的分段选择、带浮动步进器的滑块和可调线宽的矢量图标库。仅供预览，不会替换正式界面或改动已保存设置
 
 ## 1.14.0

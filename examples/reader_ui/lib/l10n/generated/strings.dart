@@ -403,6 +403,312 @@ abstract class Strings {
   /// In en, this message translates to:
   /// **'Download'**
   String get download;
+
+  /// No description provided for @expandSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand sheet'**
+  String get expandSheet;
+
+  /// No description provided for @collapseSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse sheet'**
+  String get collapseSheet;
+
+  /// No description provided for @toc.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get toc;
+
+  /// No description provided for @chapterNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Prelude,Harbour,Salt and fog,Lighthouse,Islands,Drift,Tides,Polaris,Night sailing,Monsoon,Letters,Low tide,Return,Epilogue'**
+  String get chapterNames;
+
+  /// No description provided for @lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists'**
+  String get lists;
+
+  /// No description provided for @search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get search;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a book'**
+  String get searchHint;
+
+  /// No description provided for @noResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get noResults;
+
+  /// No description provided for @clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear;
+
+  /// No description provided for @choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get choice;
+
+  /// No description provided for @multi.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get multi;
+
+  /// No description provided for @status.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get status;
+
+  /// No description provided for @group.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get group;
+
+  /// No description provided for @details.
+  ///
+  /// In en, this message translates to:
+  /// **'Show details'**
+  String get details;
+
+  /// No description provided for @local.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get local;
+
+  /// No description provided for @cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get cloud;
+
+  /// No description provided for @synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get synced;
+
+  /// No description provided for @waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get waiting;
+
+  /// No description provided for @library.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get library;
+
+  /// No description provided for @books.
+  ///
+  /// In en, this message translates to:
+  /// **'Tidal Letters,Plant Time,City at Four,Among Stars,Roaming,Polar Night,Shape of Wind,Island Notes,Quiet Valley'**
+  String get books;
+
+  /// No description provided for @authors.
+  ///
+  /// In en, this message translates to:
+  /// **'Lin Che,Zhou Mi,Cheng Guang,Lu Xingye,Nan Jin,Yu Lan,Ming Xi,Chen Yu,Su Xiao'**
+  String get authors;
+
+  /// No description provided for @all.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get all;
+
+  /// No description provided for @reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get reading;
+
+  /// No description provided for @finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get finished;
+
+  /// No description provided for @saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get saved;
+
+  /// No description provided for @layout.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf layout'**
+  String get layout;
+
+  /// No description provided for @spacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacing'**
+  String get spacing;
+
+  /// No description provided for @compact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get compact;
+
+  /// No description provided for @normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get normal;
+
+  /// No description provided for @airy.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacious'**
+  String get airy;
+
+  /// No description provided for @viewList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get viewList;
+
+  /// No description provided for @viewGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get viewGrid;
+
+  /// No description provided for @margins.
+  ///
+  /// In en, this message translates to:
+  /// **'Margin'**
+  String get margins;
+
+  /// No description provided for @gutter.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap'**
+  String get gutter;
+
+  /// No description provided for @ink.
+  ///
+  /// In en, this message translates to:
+  /// **'E-Ink'**
+  String get ink;
+
+  /// No description provided for @stroke.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke'**
+  String get stroke;
+
+  /// No description provided for @iconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Line icon gallery'**
+  String get iconTitle;
+
+  /// No description provided for @iconFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Search icons or aliases'**
+  String get iconFind;
+
+  /// No description provided for @navigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get navigation;
+
+  /// No description provided for @editing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing'**
+  String get editing;
+
+  /// No description provided for @media.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get media;
+
+  /// No description provided for @tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get tools;
+
+  /// No description provided for @references.
+  ///
+  /// In en, this message translates to:
+  /// **'Source icons'**
+  String get references;
+
+  /// No description provided for @closeSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get closeSearch;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get resetFilters;
+
+  /// No description provided for @showMetrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacing guides'**
+  String get showMetrics;
+
+  /// No description provided for @glyphNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Sync,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu'**
+  String get glyphNames;
+
+  /// No description provided for @panelStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel'**
+  String get panelStyle;
+
+  /// No description provided for @flat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get flat;
+
+  /// No description provided for @raised.
+  ///
+  /// In en, this message translates to:
+  /// **'Raised'**
+  String get raised;
+
+  /// No description provided for @inset.
+  ///
+  /// In en, this message translates to:
+  /// **'Inset'**
+  String get inset;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

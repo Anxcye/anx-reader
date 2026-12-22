@@ -10,6 +10,8 @@ import 'widgets/theme.dart' show type;
 import 'widgets/lens.dart' show AnxSurface, Finish;
 
 import 'surfaces.dart';
+import 'list_samples.dart';
+import 'lab_scope.dart';
 export 'widgets/theme.dart' show Display;
 
 const names = ['Liquid Glass', 'Soft Glass', 'E-Ink'];
@@ -29,9 +31,12 @@ class PreviewPage extends StatefulWidget {
 }
 
 class _PreviewPageState extends State<PreviewPage> {
-  bool motion = true, surfaces = false;
+  bool motion = true;
+  int tab = 0;
+  ListSampleState lists = ListSampleState();
   late bool dark = widget.initiallyDark;
   int border = 0;
+  PanelStyle surfaceStyle = PanelStyle.raised;
   bool added = false, read = false, first = true, second = false;
   int percent = 64, count = 18, alignment = 1;
   late Display shown = widget.initialMode ?? Display.liquid;
@@ -47,6 +52,8 @@ class _PreviewPageState extends State<PreviewPage> {
     count = 18;
     selected.clear();
     border = 0;
+    surfaceStyle = PanelStyle.raised;
+    lists = ListSampleState();
     fiction = false;
     rating = 3;
   });
@@ -56,12 +63,7 @@ class _PreviewPageState extends State<PreviewPage> {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final single =
         widget.initialMode != null || MediaQuery.sizeOf(context).width < 870;
-    return Localizations.override(
-      context: context,
-      locale: Localizations.localeOf(context).languageCode == 'zh'
-          ? const Locale('zh', 'CN')
-          : const Locale('en'),
-      delegates: const [Strings.delegate],
+    return LabScope(
       child: AnxTheme(
         display: single && shown == Display.ink ? Display.ink : Display.soft,
         dark: dark,
@@ -82,8 +84,10 @@ class _PreviewPageState extends State<PreviewPage> {
       86.0,
     );
     const inset = 16.0;
-    final labels = surfaces
-        ? [l.border, l.card, l.sheet, l.dialog]
+    final labels = tab == 2
+        ? [l.search, l.choice, l.multi, l.status, l.group]
+        : tab == 1
+        ? [l.border, l.panelStyle, l.card, l.sheet, l.dialog]
         : [
             l.primary,
             l.secondary,
@@ -96,8 +100,10 @@ class _PreviewPageState extends State<PreviewPage> {
             l.rating,
             l.download,
           ];
-    final heights = surfaces
-        ? [1.6, 3.0, 1.2, 1.2]
+    final heights = tab == 2
+        ? [1.45, 2.05, 2.05, 1.0, 2.0]
+        : tab == 1
+        ? [1.35, 1.0, 2.65, 1.0, 1.0]
         : List.filled(labels.length, 1.0);
     const radius = BorderRadius.all(Radius.circular(30));
     final caption = type(narrow ? 12 : 14, color: s.secondary, weight: 500);
@@ -108,10 +114,14 @@ class _PreviewPageState extends State<PreviewPage> {
         child: Column(
           children: [
             for (final (i, child)
-                in (surfaces
+                in (tab == 2
+                        ? listSamples(l, lists, setState)
+                        : tab == 1
                         ? surfaceExamples(
                             l,
                             border: border,
+                            style: surfaceStyle,
+                            onStyle: (v) => setState(() => surfaceStyle = v),
                             onBorder: (v) => setState(() => border = v),
                             percent: percent,
                             onProgress: (v) {
@@ -200,7 +210,7 @@ class _PreviewPageState extends State<PreviewPage> {
             onTap: () => Navigator.of(context).maybePop(),
             child: SizedBox.square(
               dimension: 40,
-              child: Icon(LucideIcons.chevronLeft, color: s.text, size: 23),
+              child: AnxLineIcon(AnxGlyph.back, color: s.text, size: 23),
             ),
           ),
         if (!widget.embedded || !narrow) ...[
@@ -252,7 +262,7 @@ class _PreviewPageState extends State<PreviewPage> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
-                  Icon(LucideIcons.rotateCcw, size: 17, color: s.secondary),
+                  AnxLineIcon(AnxGlyph.refresh, size: 17, color: s.secondary),
                   if (!single) ...[
                     const SizedBox(width: 7),
                     Text(l.reset, style: type(14, color: s.secondary)),
@@ -269,8 +279,8 @@ class _PreviewPageState extends State<PreviewPage> {
             radius: 23,
             child: SizedBox.square(
               dimension: 44,
-              child: Icon(
-                dark ? LucideIcons.sun : LucideIcons.moon,
+              child: AnxLineIcon(
+                dark ? AnxGlyph.sun : AnxGlyph.moon,
                 size: 19,
                 color: s.text,
               ),
@@ -298,9 +308,12 @@ class _PreviewPageState extends State<PreviewPage> {
         child: Center(
           child: SingleChildScrollView(
             physics: const ClampingScrollPhysics(),
-            padding: EdgeInsets.symmetric(
-              horizontal: pad,
-              vertical: narrow ? 14 : 26,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.fromLTRB(
+              pad,
+              narrow ? 14 : 26,
+              pad,
+              (narrow ? 14 : 26) + MediaQuery.viewInsetsOf(context).bottom,
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: single ? 472 : 1104),
@@ -314,11 +327,14 @@ class _PreviewPageState extends State<PreviewPage> {
                       constraints: const BoxConstraints(maxWidth: 360),
                       child: AnxSegments(
                         options: [
-                          for (final name in [l.controls, l.surfaces])
+                          for (final name in [l.controls, l.surfaces, l.lists])
                             (label: name, child: Text(name)),
                         ],
-                        selected: surfaces ? 1 : 0,
-                        onChanged: (i) => setState(() => surfaces = i == 1),
+                        selected: tab,
+                        onChanged: (i) => setState(() {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          tab = i;
+                        }),
                       ),
                     ),
                   ),
@@ -388,17 +404,13 @@ class _PreviewPageState extends State<PreviewPage> {
 
   List<Widget> controls(Strings l) {
     final tools = [l.bookmark, l.note, l.listen];
-    const icons = [
-      LucideIcons.bookmark,
-      LucideIcons.highlighter,
-      LucideIcons.headphones,
-    ];
+    const icons = [AnxGlyph.bookmark, AnxGlyph.edit, AnxGlyph.headphones];
     return [
       SizedBox(
         width: 172,
         child: AnxButton(
           label: added ? l.added : l.add,
-          icon: added ? LucideIcons.check : LucideIcons.plus,
+          glyph: added ? AnxGlyph.check : AnxGlyph.add,
           selected: added,
           onTap: () => setState(() => added = !added),
         ),
@@ -407,7 +419,7 @@ class _PreviewPageState extends State<PreviewPage> {
         width: 172,
         child: AnxButton(
           label: read ? l.done : l.read,
-          icon: read ? LucideIcons.check : LucideIcons.bookOpenCheck,
+          glyph: read ? AnxGlyph.check : AnxGlyph.book,
           style: AnxButtonStyle.secondary,
           selected: read,
           onTap: () => setState(() => read = !read),
@@ -420,7 +432,7 @@ class _PreviewPageState extends State<PreviewPage> {
             if (i > 0) const SizedBox(width: 14),
             AnxButton(
               label: tools[i],
-              icon: icon,
+              glyph: icon,
               style: AnxButtonStyle.icon,
               selected: selected.contains(i),
               onTap: () => setState(() {
@@ -490,9 +502,9 @@ class _PreviewPageState extends State<PreviewPage> {
           width: 206,
           child: AnxSegments(
             options: [
-              (label: l.left, child: const Icon(LucideIcons.alignLeft)),
-              (label: l.center, child: const Icon(LucideIcons.alignCenter)),
-              (label: l.right, child: const Icon(LucideIcons.alignRight)),
+              (label: l.left, child: const AnxLineIcon(AnxGlyph.alignLeft)),
+              (label: l.center, child: const AnxLineIcon(AnxGlyph.alignCenter)),
+              (label: l.right, child: const AnxLineIcon(AnxGlyph.alignRight)),
             ],
             selected: alignment,
             onChanged: (i) => setState(() => alignment = i),

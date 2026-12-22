@@ -188,8 +188,9 @@ void main() {
         builder: (context, _) => Directionality(
           textDirection: TextDirection.rtl,
           child: MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(2)),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(2)),
             child: Navigator(
               onGenerateRoute: (_) => PageRouteBuilder<void>(
                 pageBuilder: (_, __, ___) =>
@@ -325,6 +326,10 @@ void main() {
     testWidgets('Borders, sheet and dialog in ${mode.name}', (t) async {
       await showPreview(t, width: 320, initialMode: mode);
       await tap(t, '容器与弹层');
+      await tap(t, '内嵌');
+      expect(t.widget<AnxPress>(control('内嵌')).selected, isTrue);
+      await tap(t, '平面');
+      await tap(t, '浮起');
       await tap(t, '双线');
       expect(t.widget<AnxPress>(control('双线')).selected, isTrue);
       await tap(t, '底部面板');
@@ -364,6 +369,54 @@ void main() {
         expect(column(Display.liquid), findsOneWidget);
         expect(t.takeException(), isNull);
         expect(control('减小').hitTestable(), findsOneWidget);
+      },
+    );
+  }
+  for (final mode in Display.values) {
+    testWidgets(
+      'Sheet follows drag, snaps, scrolls, collapses and dismisses in ${mode.name}',
+      (t) async {
+        await showPreview(t, width: 390, initialMode: mode);
+        await tap(t, '容器与弹层');
+        await tap(t, '底部面板');
+        final body = find.byKey(const ValueKey('sheetBody'));
+        final grip = find.byKey(const ValueKey('sheetGrip'));
+        double height() => t.getSize(body).height;
+        final initial = height();
+        expect(initial, inInclusiveRange(330, 410));
+        final finger = await t.startGesture(t.getCenter(grip));
+        await finger.moveBy(const Offset(0, -30));
+        await t.pump();
+        await finger.moveBy(const Offset(0, -125));
+        await t.pump();
+        expect(height(), greaterThan(initial + 100));
+        expect(height(), lessThan(650));
+        await finger.moveBy(const Offset(0, -170));
+        await t.pump(const Duration(milliseconds: 250));
+        await finger.up();
+        await t.pumpAndSettle();
+        expect(height(), greaterThan(735));
+        await t.dragFrom(t.getCenter(body), const Offset(0, -220));
+        await t.pumpAndSettle();
+        expect(height(), greaterThan(735));
+        expect(grip.hitTestable(), findsOneWidget);
+        await t.tap(grip);
+        await t.pumpAndSettle();
+        expect(height(), closeTo(initial, 1));
+        await t.tap(grip);
+        await t.pumpAndSettle();
+        expect(height(), greaterThan(735));
+        await t.drag(grip, const Offset(0, 330));
+        await t.pumpAndSettle();
+        expect(height(), closeTo(initial, 1));
+        await t.drag(find.byType(AnxSlider), const Offset(55, 0));
+        await t.pumpAndSettle();
+        expect(height(), closeTo(initial, 1));
+        await t.pump(const Duration(seconds: 3));
+        await t.drag(grip, const Offset(0, 255));
+        await t.pumpAndSettle();
+        expect(body, findsNothing);
+        expect(find.text('64%'), findsOneWidget);
       },
     );
   }

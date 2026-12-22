@@ -161,4 +161,161 @@ class StringsEn extends Strings {
 
   @override
   String get download => 'Download';
+
+  @override
+  String get expandSheet => 'Expand sheet';
+
+  @override
+  String get collapseSheet => 'Collapse sheet';
+
+  @override
+  String get toc => 'Chapters';
+
+  @override
+  String get chapterNames =>
+      'Prelude,Harbour,Salt and fog,Lighthouse,Islands,Drift,Tides,Polaris,Night sailing,Monsoon,Letters,Low tide,Return,Epilogue';
+
+  @override
+  String get lists => 'Lists';
+
+  @override
+  String get search => 'Search';
+
+  @override
+  String get searchHint => 'Find a book';
+
+  @override
+  String get noResults => 'No matches';
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String get choice => 'Radio';
+
+  @override
+  String get multi => 'Checklist';
+
+  @override
+  String get status => 'Status';
+
+  @override
+  String get group => 'Group';
+
+  @override
+  String get details => 'Show details';
+
+  @override
+  String get local => 'Local';
+
+  @override
+  String get cloud => 'Cloud';
+
+  @override
+  String get synced => 'Synced';
+
+  @override
+  String get waiting => 'Pending';
+
+  @override
+  String get library => 'Library';
+
+  @override
+  String get books =>
+      'Tidal Letters,Plant Time,City at Four,Among Stars,Roaming,Polar Night,Shape of Wind,Island Notes,Quiet Valley';
+
+  @override
+  String get authors =>
+      'Lin Che,Zhou Mi,Cheng Guang,Lu Xingye,Nan Jin,Yu Lan,Ming Xi,Chen Yu,Su Xiao';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get reading => 'Reading';
+
+  @override
+  String get finished => 'Finished';
+
+  @override
+  String get saved => 'Saved';
+
+  @override
+  String get layout => 'Shelf layout';
+
+  @override
+  String get spacing => 'Spacing';
+
+  @override
+  String get compact => 'Compact';
+
+  @override
+  String get normal => 'Standard';
+
+  @override
+  String get airy => 'Spacious';
+
+  @override
+  String get viewList => 'List';
+
+  @override
+  String get viewGrid => 'Grid';
+
+  @override
+  String get margins => 'Margin';
+
+  @override
+  String get gutter => 'Gap';
+
+  @override
+  String get ink => 'E-Ink';
+
+  @override
+  String get stroke => 'Stroke';
+
+  @override
+  String get iconTitle => 'Line icon gallery';
+
+  @override
+  String get iconFind => 'Search icons or aliases';
+
+  @override
+  String get navigation => 'Navigation';
+
+  @override
+  String get editing => 'Editing';
+
+  @override
+  String get media => 'Audio';
+
+  @override
+  String get tools => 'Tools';
+
+  @override
+  String get references => 'Source icons';
+
+  @override
+  String get closeSearch => 'Close search';
+
+  @override
+  String get resetFilters => 'Clear filters';
+
+  @override
+  String get showMetrics => 'Spacing guides';
+
+  @override
+  String get glyphNames =>
+      'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Sync,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu';
+
+  @override
+  String get panelStyle => 'Panel';
+
+  @override
+  String get flat => 'Flat';
+
+  @override
+  String get raised => 'Raised';
+
+  @override
+  String get inset => 'Inset';
 }

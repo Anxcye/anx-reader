@@ -23,11 +23,21 @@ don't change hit target sizes. Back and forward mirror in RTL; action and object
 icons are physically unchanged. Only developer/preview code should adopt the
 family until a production migration is separately requested.
 
-| Use | Symbols |
-| --- | --- |
-| Navigation and toolbars | back, forward, search, close, more, contents |
-| Shelf and reader | book, shelf, bookmark, note, headphones, tag, star |
-| Settings and actions | settings, sliders, download, refresh, add, remove, check |
+## Gallery and migration
 
-`LineIconGallery` shows several stroke weights and scales, independently of
-the user's appearance preference. It is meant for a developer settings route.
+The gallery contains 60 symbols grouped by navigation, library, reading,
+audio, editing and tools. The inspector draws the selected symbol at 16, 20,
+24 and 32 logical pixels. The slider covers 1.00 to 3.00 in 0.05 steps.
+The four weight presets and four size controls affect the gallery only.
+
+[icon_catalog.dart](lib/icon_catalog.dart) maps 144 existing icon identifiers
+to candidates, including Material, Eva, Bootstrap and OctIcons names. Search by
+the localized label, a glyph key such as `book`, or a legacy name such as
+`EvaIcons.book_open`. The mapping is for visual evaluation. Review the
+original action and selected state before replacing an icon. Brand marks and
+specialized symbols without a candidate remain in their original families.
+
+When extending the family, keep the order of the localized `glyphNames` labels
+in sync with `AnxGlyph`. Add the entry to one gallery group and to the
+alias map. Run the icon raster and gallery tests to check padding at 16 px,
+RTL behavior, weight and name lookup.

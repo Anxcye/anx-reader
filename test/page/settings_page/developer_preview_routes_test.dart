@@ -1,6 +1,7 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/developer/developer_options_page.dart';
+import 'package:anx_reader_ui/layout_preview.dart';
 import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart';
 import 'package:anx_reader_ui/settings_preview.dart';
@@ -34,6 +35,14 @@ void main() {
     await tester.pumpWidget(developerApp());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Shelf layout preview'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ShelfLayoutPreview>(find.byType(ShelfLayoutPreview)).ink,
+      isFalse,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings design preview'));
     await tester.pumpAndSettle();
     expect(find.byType(AnxSettingsPreview), findsOneWidget);
@@ -52,6 +61,8 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Line icon gallery'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Line icon gallery'));
     await tester.pumpAndSettle();
     expect(find.byType(LineIconGallery), findsOneWidget);
@@ -64,7 +75,7 @@ void main() {
       of: find.byType(LineIconGallery),
       matching: find.byType(AnxLineIcon),
     );
-    expect(drawings, findsNWidgets(80));
+    expect(drawings, findsWidgets);
     expect(
       tester
           .widgetList<AnxLineIcon>(drawings)

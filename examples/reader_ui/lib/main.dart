@@ -1,10 +1,41 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'layout_preview.dart';
+import 'line_icon_gallery.dart';
+import 'settings_preview.dart';
 import 'l10n/generated/strings.dart';
 import 'preview.dart';
 
 void main() {
   final mode = Uri.base.queryParameters['mode'];
-  runApp(PreviewApp(initialMode: Display.values.where((d) => d.name == mode).firstOrNull));
+  final page = Uri.base.queryParameters['page'];
+  final ink = mode == 'ink';
+  final Widget? demo = switch (page) {
+    'layout' => ShelfLayoutPreview(ink: ink),
+    'icons' => LineIconGallery(ink: ink),
+    'settings' => AnxSettingsPreview(ink: ink),
+    _ => null,
+  };
+  if (demo != null) {
+    runApp(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Anx UI',
+        theme: ThemeData(fontFamily: 'AnxSans'),
+        locale: Uri.base.queryParameters['lang'] == 'en'
+            ? const Locale('en')
+            : const Locale('zh', 'CN'),
+        localizationsDelegates: Strings.localizationsDelegates,
+        supportedLocales: Strings.supportedLocales,
+        home: demo,
+      ),
+    );
+    return;
+  }
+  runApp(
+    PreviewApp(
+      initialMode: Display.values.where((d) => d.name == mode).firstOrNull,
+    ),
+  );
 }
 
 class PreviewApp extends StatelessWidget {
@@ -21,8 +52,10 @@ class PreviewApp extends StatelessWidget {
         : const Locale('zh', 'CN'),
     localizationsDelegates: Strings.localizationsDelegates,
     supportedLocales: Strings.supportedLocales,
-    pageRouteBuilder: <T>(settings, builder) =>
-        PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
+    pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+      settings: settings,
+      pageBuilder: (context, _, _) => builder(context),
+    ),
     home: PreviewPage(initialMode: initialMode),
   );
 }

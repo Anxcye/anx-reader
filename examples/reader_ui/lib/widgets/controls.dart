@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'line_icon.dart';
 
 import 'theme.dart';
 import 'lens.dart';
@@ -124,13 +124,16 @@ class AnxButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.icon,
+    this.glyph,
     this.style = AnxButtonStyle.filled,
     this.selected,
     super.key,
-  }) : assert(style != AnxButtonStyle.icon || icon != null);
+  }) : assert(icon == null || glyph == null),
+       assert(style != AnxButtonStyle.icon || icon != null || glyph != null);
 
   final String label;
   final IconData? icon;
+  final AnxGlyph? glyph;
   final VoidCallback? onTap;
   final AnxButtonStyle style;
   final bool? selected;
@@ -160,16 +163,23 @@ class AnxButton extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (icon != null)
+                    if (icon != null || glyph != null)
                       AnxTween(
                         selected == true ? 1 : 0,
                         (t) => Transform.scale(
                           scale: 1 + .48 * t * (1 - t),
-                          child: Icon(icon, size: round ? 20 : 18, color: fg),
+                          child: glyph == null
+                              ? Icon(icon, size: round ? 20 : 18, color: fg)
+                              : AnxLineIcon(
+                                  glyph!,
+                                  size: round ? 23 : 20,
+                                  color: fg,
+                                ),
                         ),
                       ),
                     if (!round) ...[
-                      if (icon != null) const SizedBox(width: 8),
+                      if (icon != null || glyph != null)
+                        const SizedBox(width: 8),
                       Text(label, style: type(15, weight: 600, color: fg)),
                     ],
                   ],
@@ -399,7 +409,7 @@ class AnxStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
-    Widget button(String label, IconData icon, VoidCallback? action) =>
+    Widget button(String label, AnxGlyph icon, VoidCallback? action) =>
         AnxPress(
           label: label,
           onTap: action,
@@ -407,7 +417,7 @@ class AnxStepper extends StatelessWidget {
           child: SizedBox(
             width: 48,
             height: 46,
-            child: Icon(
+            child: AnxLineIcon(
               icon,
               size: 18,
               color: action == null && !s.ink
@@ -425,7 +435,7 @@ class AnxStepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          button(decrease, LucideIcons.minus, onDecrease),
+          button(decrease, AnxGlyph.remove, onDecrease),
           line(),
           SizedBox(
             width: 54,
@@ -435,7 +445,7 @@ class AnxStepper extends StatelessWidget {
             ),
           ),
           line(),
-          button(increase, LucideIcons.plus, onIncrease),
+          button(increase, AnxGlyph.add, onIncrease),
         ],
       ),
     );

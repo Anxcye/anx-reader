@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "developerShelfLayout": "Shelf layout preview",
+  "developerShelfLayoutHint": "Compare spacing, list and grid layouts with sample books.",
   "developerUiPreview": "Anx UI preview",
   "developerSettingsPreview": "Settings design preview",
   "developerSettingsPreviewHint": "Try the new layout with sample values. It won't change your settings.",
