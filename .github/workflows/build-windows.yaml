@@ -18,7 +18,8 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
-    timeout-minutes: 60
+    # Leave room for the build and two sequential manual signing approvals.
+    timeout-minutes: 90
     env:
       BASE_NOTIFICATION_URL: ${{ secrets.NOTIFICATION_URL }}/Anx-Reader%20Action
       NOTIFICATION_PARAMS: ?url=https://app.signpath.io/Web/254a26d6-6c3a-4a55-9ca6-890d0d34deb1/SigningRequests&level=timeSensitive&icon=https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png
@@ -80,6 +81,7 @@ jobs:
           artifact-configuration-slug: 'initial_zip'
           github-artifact-id: ${{ steps.upload-unsigned-zip.outputs.artifact-id }}
           wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
           output-artifact-directory: 'build/windows'
       
       - name: Prepare unsigned zip for alpha
@@ -116,6 +118,7 @@ jobs:
           artifact-configuration-slug: 'initial_exe'
           github-artifact-id: ${{ steps.upload-unsigned-exe.outputs.artifact-id }}
           wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
           output-artifact-directory: 'build/windows'
 
       - name: Prepare unsigned exe for alpha
