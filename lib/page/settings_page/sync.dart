@@ -26,7 +26,6 @@ import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path/path.dart' as path;
@@ -168,13 +167,25 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
 
     _showDataDialog(L10n.of(context).exporting);
 
-    final File prefsBackupFile = await _createPrefsBackupFile();
+    final String zipPath;
+    try {
+      final File prefsBackupFile = await _createPrefsBackupFile();
 
-    RootIsolateToken token = RootIsolateToken.instance!;
-    final zipPath = await compute(createZipFile, {
-      'token': token,
-      'prefsBackupFilePath': prefsBackupFile.path,
-    });
+      // The paths are resolved here because the background isolate has no
+      // initialized preferences to read them from.
+      zipPath = await compute(createZipFile, {
+        'tempDirPath': (await getAnxTempDir()).path,
+        'documentsPath': await getAnxDocumentsPath(),
+        'databasesDirPath': (await getAnxDataBasesDir()).path,
+        'prefsBackupFilePath': prefsBackupFile.path,
+      });
+    } catch (e) {
+      AnxLog.severe('exportData: failed: $e');
+      SmartDialog.dismiss();
+      AnxToast.show(
+          '${L10n.of(navigatorKey.currentContext!).commonFailed}: $e');
+      return;
+    }
 
     final file = File(zipPath);
     SmartDialog.dismiss();
@@ -250,21 +261,19 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
   }
 }
 
-Future<String> createZipFile(Map<String, dynamic> params) async {
-  RootIsolateToken token = params['token'];
-  final String prefsBackupFilePath = params['prefsBackupFilePath'];
-  final File prefsBackupFile = File(prefsBackupFilePath);
-  BackgroundIsolateBinaryMessenger.ensureInitialized(token);
+/// Runs in a background isolate, so it only works with the paths it is given.
+Future<String> createZipFile(Map<String, String> params) async {
+  final File prefsBackupFile = File(params['prefsBackupFilePath']!);
   final date =
       '${DateTime.now().year}-${DateTime.now().month}-${DateTime.now().day}';
-  final zipPath = '${(await getAnxTempDir()).path}/AnxReader-Backup-$date.zip';
-  final docPath = await getAnxDocumentsPath();
+  final zipPath = '${params['tempDirPath']}/AnxReader-Backup-$date.zip';
+  final docPath = params['documentsPath']!;
+  final dbDir = Directory(params['databasesDirPath']!);
   final directoryList = [
     getFileDir(path: docPath),
     getCoverDir(path: docPath),
     getFontDir(path: docPath),
     getBgimgDir(path: docPath),
-    if (!AnxPlatform.isOhos) await getAnxDataBasesDir(),
     // await getAnxSharedPrefsDir(),
     // await getAnxShredPrefsFile(),
     prefsBackupFile,
@@ -276,13 +285,11 @@ Future<String> createZipFile(Map<String, dynamic> params) async {
   encoder.create(zipPath);
 
   if (AnxPlatform.isOhos) {
-    final dbDir = await getAnxDataBasesDir();
     final dbFile = File('${dbDir.path}/app_database.db');
     if (await dbFile.exists()) {
       await encoder.addFile(dbFile, 'databases/app_database.db');
     }
   } else {
-    final dbDir = await getAnxDataBasesDir();
     await encoder.addDirectory(dbDir);
   }
 
@@ -293,7 +300,7 @@ Future<String> createZipFile(Map<String, dynamic> params) async {
       await encoder.addFile(dir);
     }
   }
-  encoder.close();
+  await encoder.close();
   if (await prefsBackupFile.exists()) {
     await prefsBackupFile.delete();
   }
