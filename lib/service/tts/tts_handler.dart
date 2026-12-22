@@ -1,10 +1,16 @@
+import 'package:anx_reader/utils/localization/current_l10n.dart';
 import 'dart:async';
 
+import 'package:anx_reader/utils/log/common.dart';
+
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/page/reading_page.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/models/tts_session_state.dart';
+import 'package:anx_reader/service/tts/tts_ambient_audio.dart';
 import 'package:anx_reader/service/tts/tts_factory.dart';
+import 'package:anx_reader/service/tts/tts_service.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -12,6 +18,7 @@ import 'package:flutter/material.dart';
 
 class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final TtsFactory _ttsFactory = TtsFactory();
+  final TtsAmbientAudioService _ambient = TtsAmbientAudioService();
 
   static final TtsHandler _instance = TtsHandler._internal();
 
@@ -34,6 +41,9 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Function? _getPrevText;
   BaseTts? _attachedTts;
   Timer? _sleepTimer;
+  Book? _activeBook;
+
+  Book? get activeBook => _activeBook;
 
   void _attachTtsListeners() {
     final current = tts;
@@ -43,6 +53,8 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     current.ttsStateNotifier.addListener(_onTtsEngineStateChanged);
     current.onSentenceActive = _handleSentenceActive;
     current.onChapterBoundaryReached = _handleChapterBoundary;
+    current.onBufferingChanged = _handleBufferingChanged;
+    current.onError = _handleTtsError;
     _syncPrefsIntoSession();
   }
 
@@ -51,20 +63,118 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       final style = Prefs().ttsHighlightStyle == 'underline'
           ? TtsHighlightStyle.underline
           : TtsHighlightStyle.background;
+      final ambientPreset = Prefs().ttsAmbientPreset;
+      final ambientVolume = Prefs().ttsAmbientVolume;
+      unawaited(_ambient.setVolume(ambientVolume));
       sessionNotifier.value = sessionNotifier.value.copyWith(
         tapToRead: Prefs().ttsTapToRead,
         highlightStyle: style,
         wordHighlight: Prefs().ttsWordHighlight,
         rate: Prefs().ttsRate,
+        ambientPreset: ambientPreset,
+        ambientVolume: ambientVolume,
       );
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      AnxLog.warning(
+          'Unable to synchronize TTS preferences', error, stackTrace);
+    }
   }
 
-  Future<bool> _handleChapterBoundary(TtsSentenceDetail nextChapterFirst) async {
+  /// Binds the active book to the TTS session and restores any per-book
+  /// voice/rate preference if enabled.
+  Future<void> bindBook(Book book) async {
+    _activeBook = book;
+    sessionNotifier.value = sessionNotifier.value.copyWith(
+      activeBookId: book.id,
+      activeBookTitle: book.title,
+      activeBookAuthor: book.author,
+      activeBookCoverPath: book.coverFullPath,
+    );
+
+    try {
+      if (!Prefs().ttsPerBookMemory) return;
+      final profile = Prefs().getBookTtsProfile(book.id);
+      if (profile == null) return;
+
+      final savedService = profile['serviceId']?.toString() ?? '';
+      final savedVoice = profile['voice']?.toString() ?? '';
+      final savedRate = (profile['rate'] as num?)?.toDouble();
+
+      if (savedService.isNotEmpty && savedService != Prefs().ttsService) {
+        final provider = getTtsService(savedService).provider;
+        if (provider.isConfigured) {
+          await switchTtsType(savedService);
+        }
+      }
+      if (savedVoice.isNotEmpty) {
+        getTtsService(Prefs().ttsService).provider.setSelectedVoice(savedVoice);
+      }
+      if (savedRate != null && savedRate >= 0.2 && savedRate <= 2.5) {
+        Prefs().ttsRate = savedRate;
+        sessionNotifier.value = sessionNotifier.value.copyWith(rate: savedRate);
+      }
+    } catch (error, stackTrace) {
+      AnxLog.warning('Unable to restore book TTS profile', error, stackTrace);
+    }
+  }
+
+  void _persistBookProfile() {
+    final bookId = _activeBook?.id ?? sessionNotifier.value.activeBookId;
+    if (bookId == null) return;
+    try {
+      if (!Prefs().ttsPerBookMemory) return;
+      final serviceId = Prefs().ttsService;
+      final voice = getTtsService(serviceId).provider.getSelectedVoice();
+      Prefs().saveBookTtsProfile(
+        bookId,
+        serviceId: serviceId,
+        voice: voice,
+        rate: Prefs().ttsRate,
+      );
+    } catch (error, stackTrace) {
+      AnxLog.warning('Unable to save book TTS profile', error, stackTrace);
+    }
+  }
+
+  void _handleBufferingChanged(bool isBuffering) {
+    if (sessionNotifier.value.isBuffering == isBuffering) return;
+    sessionNotifier.value = sessionNotifier.value.copyWith(
+      isBuffering: isBuffering,
+    );
+  }
+
+  void _handleTtsError(String message) {
+    sessionNotifier.value = sessionNotifier.value.copyWith(
+      isBuffering: false,
+      errorMessage: message,
+    );
+    unawaited(_ambient.syncPlaybackState(false));
+  }
+
+  void clearError() {
+    if (!sessionNotifier.value.hasError) return;
+    sessionNotifier.value = sessionNotifier.value.copyWith(clearError: true);
+  }
+
+  Future<void> retryAfterError() async {
+    clearError();
+    await _activateMediaSession();
+    tts.updateTtsState(TtsStateEnum.playing);
+    await tts.restart();
+  }
+
+  Future<void> fallbackToSystemTts() async {
+    clearError();
+    await switchTtsType('system');
+    await play();
+  }
+
+  Future<bool> _handleChapterBoundary(
+      TtsSentenceDetail nextChapterFirst) async {
     if (sessionNotifier.value.sleepTimerMode ==
         TtsSleepTimerMode.endOfChapter) {
       cancelSleepTimer();
-      AnxToast.show('本章已朗读完毕，已自动停止');
+      AnxToast.show(currentL10n.readerTtsChapterFinished);
       unawaited(stop());
       return false;
     }
@@ -73,10 +183,12 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   void _onTtsEngineStateChanged() {
     final nextState = tts.ttsStateNotifier.value;
+    unawaited(_ambient.syncPlaybackState(nextState == TtsStateEnum.playing));
     if (nextState == TtsStateEnum.stopped) {
       sessionNotifier.value = sessionNotifier.value.copyWith(
         state: TtsStateEnum.stopped,
         isFollowing: true,
+        isBuffering: false,
       );
     } else {
       sessionNotifier.value = sessionNotifier.value.copyWith(state: nextState);
@@ -88,7 +200,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         sessionNotifier.value.sleepTimerMode ==
             TtsSleepTimerMode.endOfChapter) {
       cancelSleepTimer();
-      AnxToast.show('本章已朗读完毕，已自动停止');
+      AnxToast.show(currentL10n.readerTtsChapterFinished);
       unawaited(stop());
       return false;
     }
@@ -98,8 +210,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         : (epubPlayerKey.currentState?.chapterTitle ??
             sessionNotifier.value.chapterTitle);
 
-    final chapterUpdated =
-        resolvedChapter.isNotEmpty &&
+    final chapterUpdated = resolvedChapter.isNotEmpty &&
         resolvedChapter != sessionNotifier.value.chapterTitle;
 
     sessionNotifier.value = sessionNotifier.value.copyWith(
@@ -109,6 +220,12 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       nextText: detail.nextText,
       currentCfi: detail.cfi,
       chapterTitle: resolvedChapter,
+      sentenceIndex: detail.sentenceIndex,
+      totalSentences: detail.totalSentences > 0
+          ? detail.totalSentences
+          : sessionNotifier.value.totalSentences,
+      isBuffering: false,
+      clearError: true,
     );
 
     if (chapterUpdated) {
@@ -122,6 +239,10 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _getCurrentText = getCurrentText;
     _getNextText = getNextText;
     _getPrevText = getPrevText;
+    final playerBook = epubPlayerKey.currentState?.book;
+    if (playerBook != null && _activeBook?.id != playerBook.id) {
+      await bindBook(playerBook);
+    }
     _attachTtsListeners();
     await tts.init(getCurrentText, getNextText, getPrevText);
   }
@@ -129,10 +250,28 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<void> switchTtsType(String serviceId) async {
     await _ttsFactory.switchTtsType(serviceId);
     _attachTtsListeners();
+    clearError();
+    _persistBookProfile();
     if (_getCurrentText != null &&
         _getNextText != null &&
         _getPrevText != null) {
       await tts.init(_getCurrentText!, _getNextText!, _getPrevText!);
+    }
+  }
+
+  /// Switches service + voice smoothly and immediately restarts the current
+  /// sentence if playback is active.
+  Future<void> selectServiceAndVoice(
+      String serviceId, String voiceShortName) async {
+    final wasPlaying = isPlaying;
+    if (Prefs().ttsService != serviceId) {
+      await switchTtsType(serviceId);
+    }
+    getTtsService(serviceId).provider.setSelectedVoice(voiceShortName);
+    _persistBookProfile();
+    clearError();
+    if (wasPlaying) {
+      await tts.restart();
     }
   }
 
@@ -187,17 +326,18 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   void _updateMediaItem({String? chapterTitleOverride}) {
     final player = epubPlayerKey.currentState;
-    if (player == null) return;
+    final book = player?.book ?? _activeBook;
+    if (book == null) return;
     final title = (chapterTitleOverride?.isNotEmpty ?? false)
         ? chapterTitleOverride!
-        : player.chapterTitle;
+        : (player?.chapterTitle ?? sessionNotifier.value.chapterTitle);
     final item = MediaItem(
-      id: title,
-      title: title,
-      album: player.book.title,
-      artist: player.book.author,
+      id: title.isNotEmpty ? title : book.title,
+      title: title.isNotEmpty ? title : book.title,
+      album: book.title,
+      artist: book.author,
       duration: const Duration(milliseconds: -1),
-      artUri: Uri.tryParse('file://${player.book.coverFullPath}'),
+      artUri: Uri.tryParse('file://${book.coverFullPath}'),
     );
     queue.add([item]);
     mediaItem.add(item);
@@ -206,7 +346,12 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   @override
   Future<void> play() async {
     _attachTtsListeners();
+    clearError();
     await _activateMediaSession();
+    final ambient = sessionNotifier.value.ambientPreset;
+    if (ambient != 'off') {
+      unawaited(_ambient.setPreset(ambient, isSpeaking: true));
+    }
     if (tts.ttsStateNotifier.value == TtsStateEnum.paused) {
       tts.updateTtsState(TtsStateEnum.playing);
       await tts.resume();
@@ -219,6 +364,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> startFromCfi(String cfi) async {
     _attachTtsListeners();
+    clearError();
     await _activateMediaSession();
     sessionNotifier.value = sessionNotifier.value.copyWith(isFollowing: true);
     tts.updateTtsState(TtsStateEnum.playing);
@@ -227,6 +373,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> startFromCurrentPage() async {
     _attachTtsListeners();
+    clearError();
     await _activateMediaSession();
     sessionNotifier.value = sessionNotifier.value.copyWith(isFollowing: true);
     await epubPlayerKey.currentState?.ttsSetAutoFollow(true);
@@ -254,6 +401,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       playing: false,
     ));
 
+    unawaited(_ambient.syncPlaybackState(false));
     await tts.pause();
     tts.updateTtsState(TtsStateEnum.paused);
   }
@@ -261,6 +409,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   @override
   Future<void> stop() async {
     cancelSleepTimer();
+    unawaited(_ambient.stop());
     playbackState.add(playbackState.value.copyWith(
       controls: [],
       queueIndex: null,
@@ -277,8 +426,27 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       prevText: '',
       nextText: '',
       clearCfi: true,
+      clearError: true,
+      isBuffering: false,
       isFollowing: true,
     );
+  }
+
+  // ============ Ambient Background Sound ============
+
+  Future<void> setAmbientPreset(String presetId) async {
+    Prefs().ttsAmbientPreset = presetId;
+    sessionNotifier.value =
+        sessionNotifier.value.copyWith(ambientPreset: presetId);
+    await _ambient.setPreset(presetId, isSpeaking: isPlaying);
+  }
+
+  Future<void> setAmbientVolume(double volume) async {
+    final clamped = volume.clamp(0.0, 1.0);
+    Prefs().ttsAmbientVolume = clamped;
+    sessionNotifier.value =
+        sessionNotifier.value.copyWith(ambientVolume: clamped);
+    await _ambient.setVolume(clamped);
   }
 
   // ============ Persistent Sleep Timer ============
@@ -304,7 +472,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           sleepTimerMinutes: 0,
           sleepRemaining: Duration.zero,
         );
-        AnxToast.show('定时关闭时间已到，已停止听书');
+        AnxToast.show(currentL10n.readerTtsTimerFinished);
         unawaited(stop());
         return;
       }
@@ -373,6 +541,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> playPrevious() async {
     _attachTtsListeners();
+    clearError();
     await _activateMediaSession();
     sessionNotifier.value = sessionNotifier.value.copyWith(isFollowing: true);
     await epubPlayerKey.currentState?.ttsSetAutoFollow(true);
@@ -381,6 +550,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> playNext() async {
     _attachTtsListeners();
+    clearError();
     await _activateMediaSession();
     sessionNotifier.value = sessionNotifier.value.copyWith(isFollowing: true);
     await epubPlayerKey.currentState?.ttsSetAutoFollow(true);
@@ -389,6 +559,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> playNextChapter() async {
     _attachTtsListeners();
+    clearError();
     await _activateMediaSession();
     sessionNotifier.value = sessionNotifier.value.copyWith(isFollowing: true);
     await epubPlayerKey.currentState?.ttsSetAutoFollow(true);
@@ -397,6 +568,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> playPrevChapter() async {
     _attachTtsListeners();
+    clearError();
     await _activateMediaSession();
     sessionNotifier.value = sessionNotifier.value.copyWith(isFollowing: true);
     await epubPlayerKey.currentState?.ttsSetAutoFollow(true);
@@ -422,6 +594,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   set rate(double rate) {
     tts.rate = rate;
     sessionNotifier.value = sessionNotifier.value.copyWith(rate: rate);
+    _persistBookProfile();
   }
 
   double get rate => tts.rate;

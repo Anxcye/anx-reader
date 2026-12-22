@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/reading_note.dart';
 import 'package:anx_reader/service/notes/export_notes.dart';
@@ -117,8 +118,7 @@ class AppleNotesSegmentedControl<T> extends StatelessWidget {
         child: Row(
           children: [
             for (var i = 0; i < segments.length; i++) ...[
-              if (i > 0)
-                Container(width: 1.2, color: Colors.black),
+              if (i > 0) Container(width: 1.2, color: Colors.black),
               Expanded(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -304,13 +304,14 @@ class AppleNotesFilterPill extends StatelessWidget {
 class AppleNotesLoadingView extends StatelessWidget {
   const AppleNotesLoadingView({
     super.key,
-    this.label = '正在加载…',
+    this.label,
   });
 
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
+    final loadingLabel = label ?? L10n.of(context).notesLoadingGeneric;
     final isEInk = isSettingsEInkMode(context);
     if (isEInk) {
       return Center(
@@ -321,7 +322,7 @@ class AppleNotesLoadingView extends StatelessWidget {
             border: Border.all(color: Colors.black, width: 1.5),
           ),
           child: Text(
-            label,
+            loadingLabel,
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -338,7 +339,7 @@ class AppleNotesLoadingView extends StatelessWidget {
           const CupertinoActivityIndicator(radius: 12),
           const SizedBox(height: 10),
           Text(
-            label,
+            loadingLabel,
             style: TextStyle(
               fontSize: 13.5,
               color: appleSecondaryLabelColor(context),
@@ -429,7 +430,8 @@ Future<void> showNotesExportSheet({
 
   await showModalBottomSheet<void>(
     context: context,
-    backgroundColor: isEInk ? Colors.white : appleGroupedBackgroundColor(context),
+    backgroundColor:
+        isEInk ? Colors.white : appleGroupedBackgroundColor(context),
     shape: isEInk
         ? const RoundedRectangleBorder(
             borderRadius: BorderRadius.zero,
@@ -475,7 +477,7 @@ Future<void> showNotesExportSheet({
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        title ?? '导出笔记',
+                        title ?? L10n.of(context).notesExportTitle,
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -486,7 +488,8 @@ Future<void> showNotesExportSheet({
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '《${book.title}》 · 共 ${items.length} 条',
+                        L10n.of(context).notesExportSummary(
+                            (book.title).toString(), (items.length).toString()),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -508,7 +511,7 @@ Future<void> showNotesExportSheet({
                       children: [
                         Expanded(
                           child: Text(
-                            '合并同一章节标题',
+                            L10n.of(context).notesMergeChapters,
                             style: TextStyle(
                               fontSize: 15,
                               color: isEInk
@@ -534,8 +537,8 @@ Future<void> showNotesExportSheet({
                     children: [
                       _ExportOptionTile(
                         icon: Icons.copy_rounded,
-                        title: '复制到剪贴板',
-                        subtitle: '纯文本格式，方便直接粘贴',
+                        title: L10n.of(context).notesCopyClipboard,
+                        subtitle: L10n.of(context).notesCopyHint,
                         onTap: () => runExport(ExportType.copy),
                       ),
                       Divider(
@@ -546,8 +549,8 @@ Future<void> showNotesExportSheet({
                       ),
                       _ExportOptionTile(
                         icon: Icons.description_outlined,
-                        title: '导出 Markdown (.md)',
-                        subtitle: '保留引用块与章节层级，适合 Obsidian / Notion',
+                        title: L10n.of(context).notesExportMarkdown,
+                        subtitle: L10n.of(context).notesMarkdownHint,
                         onTap: () => runExport(ExportType.md),
                       ),
                       Divider(
@@ -558,8 +561,8 @@ Future<void> showNotesExportSheet({
                       ),
                       _ExportOptionTile(
                         icon: Icons.notes_rounded,
-                        title: '导出纯文本 (.txt)',
-                        subtitle: '通用简洁文本文件',
+                        title: L10n.of(context).notesExportText,
+                        subtitle: L10n.of(context).notesTextHint,
                         onTap: () => runExport(ExportType.txt),
                       ),
                       Divider(
@@ -570,8 +573,8 @@ Future<void> showNotesExportSheet({
                       ),
                       _ExportOptionTile(
                         icon: Icons.table_chart_outlined,
-                        title: '导出表格 (.csv)',
-                        subtitle: '包含章节、原文、想法与时间戳',
+                        title: L10n.of(context).notesExportCsv,
+                        subtitle: L10n.of(context).notesCsvHint,
                         onTap: () => runExport(ExportType.csv),
                       ),
                     ],
@@ -612,9 +615,8 @@ class _ExportOptionTile extends StatelessWidget {
             Icon(
               icon,
               size: 21,
-              color: isEInk
-                  ? Colors.black
-                  : Theme.of(context).colorScheme.primary,
+              color:
+                  isEInk ? Colors.black : Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -681,20 +683,22 @@ Color noteQuoteRailColor(BuildContext context, ReadingNoteListItem item) {
 }
 
 /// Human-friendly compact timestamp for note cards and book summaries.
-String formatNoteTimestamp(int millisecondsSinceEpoch) {
+String formatNoteTimestamp(BuildContext context, int millisecondsSinceEpoch) {
   if (millisecondsSinceEpoch <= 0) return '';
   final dt = DateTime.fromMillisecondsSinceEpoch(millisecondsSinceEpoch);
   final now = DateTime.now();
   final diff = now.difference(dt);
-  if (diff.inMinutes < 1) return '刚刚';
-  if (diff.inMinutes < 60 && !diff.isNegative) return '${diff.inMinutes} 分钟前';
+  if (diff.inMinutes < 1) return L10n.of(context).notesJustNow;
+  if (diff.inMinutes < 60 && !diff.isNegative)
+    return L10n.of(context).notesMinutesAgo((diff.inMinutes).toString());
   if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
-    return '今天 $h:$m';
+    return L10n.of(context).notesTodayTime((h).toString(), (m).toString());
   }
   if (dt.year == now.year) {
-    return '${dt.month}月${dt.day}日';
+    return L10n.of(context)
+        .notesMonthDay((dt.month).toString(), (dt.day).toString());
   }
   return '${dt.year}/${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}';
 }
@@ -709,12 +713,14 @@ IconData readingNoteCaptureIcon(ReadingNoteCaptureKind? kind) => switch (kind) {
       _ => Icons.format_quote_rounded,
     };
 
-String readingNoteCaptureLabel(ReadingNoteCaptureKind? kind) => switch (kind) {
-      ReadingNoteCaptureKind.keyPoint => '重点',
-      ReadingNoteCaptureKind.question => '疑问',
-      ReadingNoteCaptureKind.disagree => '异议',
-      ReadingNoteCaptureKind.actionable => '实践',
-      ReadingNoteCaptureKind.later => '稍后整理',
-      ReadingNoteCaptureKind.manual => '随笔',
-      _ => '划线',
+String readingNoteCaptureLabel(
+        BuildContext context, ReadingNoteCaptureKind? kind) =>
+    switch (kind) {
+      ReadingNoteCaptureKind.keyPoint => L10n.of(context).notesKeyPoint,
+      ReadingNoteCaptureKind.question => L10n.of(context).notesQuestion,
+      ReadingNoteCaptureKind.disagree => L10n.of(context).notesDisagree,
+      ReadingNoteCaptureKind.actionable => L10n.of(context).notesActionable,
+      ReadingNoteCaptureKind.later => L10n.of(context).notesLater,
+      ReadingNoteCaptureKind.manual => L10n.of(context).notesManual,
+      _ => L10n.of(context).notesHighlight,
     };

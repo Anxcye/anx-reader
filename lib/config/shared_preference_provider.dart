@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:anx_reader/utils/localization/current_l10n.dart';
 import 'dart:core';
 
 import 'package:anx_reader/enums/ai_prompts.dart';
@@ -45,6 +47,7 @@ import 'package:anx_reader/service/ai/reading_closure_policy.dart';
 import 'package:anx_reader/service/ai/reading_skills.dart';
 import 'package:anx_reader/service/ai/web_search.dart';
 import 'package:anx_reader/service/translate/index.dart';
+import 'package:anx_reader/service/tts/tts_text_normalizer.dart';
 import 'package:anx_reader/utils/get_current_language_code.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
@@ -93,6 +96,11 @@ const Set<String> _prefsImportSkipKeys = {
   'themeMode',
   'themeColor',
   'trueDarkMode',
+  'eInkFullRefreshInterval',
+  'eInkRefreshOnChapterChange',
+  'eInkRefreshAfterImage',
+  'eInkSoftRefreshDurationMs',
+  'eInkPreferNativeRefresh',
 };
 
 class Prefs extends ChangeNotifier {
@@ -749,6 +757,122 @@ class Prefs extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get ttsSkipUrls => prefs.getBool('ttsSkipUrls') ?? true;
+  set ttsSkipUrls(bool value) {
+    prefs.setBool('ttsSkipUrls', value);
+    notifyListeners();
+  }
+
+  bool get ttsSkipFootnotes => prefs.getBool('ttsSkipFootnotes') ?? true;
+  set ttsSkipFootnotes(bool value) {
+    prefs.setBool('ttsSkipFootnotes', value);
+    notifyListeners();
+  }
+
+  bool get ttsSkipBracketedNotes =>
+      prefs.getBool('ttsSkipBracketedNotes') ?? false;
+  set ttsSkipBracketedNotes(bool value) {
+    prefs.setBool('ttsSkipBracketedNotes', value);
+    notifyListeners();
+  }
+
+  List<TtsPronunciationRule> get ttsPronunciationRules =>
+      TtsPronunciationRule.decodeList(
+        prefs.getString('ttsPronunciationRules') ?? '',
+      );
+
+  set ttsPronunciationRules(List<TtsPronunciationRule> rules) {
+    prefs.setString(
+      'ttsPronunciationRules',
+      TtsPronunciationRule.encodeList(rules),
+    );
+    notifyListeners();
+  }
+
+  bool get ttsContinueInBackground =>
+      prefs.getBool('ttsContinueInBackground') ?? true;
+  set ttsContinueInBackground(bool value) {
+    prefs.setBool('ttsContinueInBackground', value);
+    notifyListeners();
+  }
+
+  bool get ttsPerBookMemory => prefs.getBool('ttsPerBookMemory') ?? true;
+  set ttsPerBookMemory(bool value) {
+    prefs.setBool('ttsPerBookMemory', value);
+    notifyListeners();
+  }
+
+  String get ttsAmbientPreset => prefs.getString('ttsAmbientPreset') ?? 'off';
+  set ttsAmbientPreset(String preset) {
+    prefs.setString('ttsAmbientPreset', preset);
+    notifyListeners();
+  }
+
+  double get ttsAmbientVolume => prefs.getDouble('ttsAmbientVolume') ?? 0.22;
+  set ttsAmbientVolume(double volume) {
+    prefs.setDouble('ttsAmbientVolume', volume.clamp(0.0, 1.0));
+    notifyListeners();
+  }
+
+  String get ttsSelectedLocalModelId =>
+      prefs.getString('ttsSelectedLocalModelId') ??
+      'kokoro-multi-lang-v1_1-int8';
+  set ttsSelectedLocalModelId(String modelId) {
+    prefs.setString('ttsSelectedLocalModelId', modelId);
+    notifyListeners();
+  }
+
+  String get ttsLocalModelMirror =>
+      prefs.getString('ttsLocalModelMirror') ?? 'github';
+  set ttsLocalModelMirror(String mirror) {
+    prefs.setString('ttsLocalModelMirror', mirror);
+    notifyListeners();
+  }
+
+  Set<String> get ttsFavoriteVoices {
+    final list = prefs.getStringList('ttsFavoriteVoices') ?? const [];
+    return list.toSet();
+  }
+
+  void toggleTtsFavoriteVoice(String serviceId, String shortName) {
+    final key = '$serviceId::$shortName';
+    final set = ttsFavoriteVoices;
+    if (!set.remove(key)) {
+      set.add(key);
+    }
+    prefs.setStringList('ttsFavoriteVoices', set.toList());
+    notifyListeners();
+  }
+
+  bool isTtsFavoriteVoice(String serviceId, String shortName) =>
+      ttsFavoriteVoices.contains('$serviceId::$shortName');
+
+  Map<String, dynamic>? getBookTtsProfile(int bookId) {
+    final raw = prefs.getString('ttsBookProfile_$bookId');
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return null;
+  }
+
+  void saveBookTtsProfile(
+    int bookId, {
+    required String serviceId,
+    required String voice,
+    required double rate,
+  }) {
+    prefs.setString(
+      'ttsBookProfile_$bookId',
+      jsonEncode({
+        'serviceId': serviceId,
+        'voice': voice,
+        'rate': rate,
+      }),
+    );
+  }
+
   set pageTurnStyle(PageTurn style) {
     prefs.setString('pageTurnStyle', style.name);
     notifyListeners();
@@ -757,11 +881,58 @@ class Prefs extends ChangeNotifier {
   PageTurn get pageTurnStyle {
     String? style = prefs.getString('pageTurnStyle');
     if (style == null) return PageTurn.slide;
-    return PageTurn.values.firstWhere((element) => element.name == style);
+    return PageTurn.values.firstWhere(
+      (element) => element.name == style,
+      orElse: () => PageTurn.slide,
+    );
   }
 
   PageTurn get effectivePageTurnStyle =>
       isEInkMode ? PageTurn.noAnimation : pageTurnStyle;
+
+  int get eInkFullRefreshInterval {
+    final value = prefs.getInt('eInkFullRefreshInterval') ?? 10;
+    return value < 0 ? 0 : value;
+  }
+
+  set eInkFullRefreshInterval(int pages) {
+    prefs.setInt('eInkFullRefreshInterval', pages < 0 ? 0 : pages);
+    notifyListeners();
+  }
+
+  bool get eInkRefreshOnChapterChange =>
+      prefs.getBool('eInkRefreshOnChapterChange') ?? true;
+
+  set eInkRefreshOnChapterChange(bool value) {
+    prefs.setBool('eInkRefreshOnChapterChange', value);
+    notifyListeners();
+  }
+
+  bool get eInkRefreshAfterImage =>
+      prefs.getBool('eInkRefreshAfterImage') ?? true;
+
+  set eInkRefreshAfterImage(bool value) {
+    prefs.setBool('eInkRefreshAfterImage', value);
+    notifyListeners();
+  }
+
+  int get eInkSoftRefreshDurationMs {
+    final value = prefs.getInt('eInkSoftRefreshDurationMs') ?? 80;
+    return value.clamp(50, 150);
+  }
+
+  set eInkSoftRefreshDurationMs(int ms) {
+    prefs.setInt('eInkSoftRefreshDurationMs', ms.clamp(50, 150));
+    notifyListeners();
+  }
+
+  bool get eInkPreferNativeRefresh =>
+      prefs.getBool('eInkPreferNativeRefresh') ?? true;
+
+  set eInkPreferNativeRefresh(bool value) {
+    prefs.setBool('eInkPreferNativeRefresh', value);
+    notifyListeners();
+  }
 
   ReadTheme get effectiveReadTheme => isEInkMode
       ? ReadTheme(
@@ -781,10 +952,9 @@ class Prefs extends ChangeNotifier {
 
   FontModel get font {
     String? fontJson = prefs.getString('font');
-    BuildContext context = navigatorKey.currentContext!;
     if (fontJson == null) {
       return FontModel(
-        label: L10n.of(context).followBook,
+        label: currentL10n.followBook,
         name: 'book',
         path: 'book',
       );

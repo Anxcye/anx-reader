@@ -3,27 +3,34 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/reading_note.dart';
 import 'package:anx_reader/models/selection_snapshot.dart';
 import 'package:anx_reader/providers/ai_workspace.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:flutter/material.dart';
 
 class _QuickIdeaTag {
-  const _QuickIdeaTag(this.kind, this.icon, this.prefix, this.label);
+  const _QuickIdeaTag(this.kind, this.icon, this.prefix);
   final ReadingNoteCaptureKind kind;
   final IconData icon;
+
+  // Keep stored prefixes stable so existing drafts still recognize their tag.
+  // The visible chip label is localized independently.
   final String prefix;
-  final String label;
+
+  String label(L10n l10n) => switch (kind) {
+        ReadingNoteCaptureKind.keyPoint => l10n.notesKeyPoint,
+        ReadingNoteCaptureKind.question => l10n.notesQuestion,
+        ReadingNoteCaptureKind.disagree => l10n.notesDisagree,
+        ReadingNoteCaptureKind.actionable => l10n.notesActionable,
+        _ => l10n.notesLater,
+      };
 }
 
 const List<_QuickIdeaTag> _quickIdeaTags = [
+  _QuickIdeaTag(ReadingNoteCaptureKind.keyPoint, Icons.priority_high, '【重点】'),
+  _QuickIdeaTag(ReadingNoteCaptureKind.question, Icons.help_outline, '【疑问】'),
   _QuickIdeaTag(
-      ReadingNoteCaptureKind.keyPoint, Icons.priority_high, '【重点】', '重点'),
-  _QuickIdeaTag(
-      ReadingNoteCaptureKind.question, Icons.help_outline, '【疑问】', '疑问'),
-  _QuickIdeaTag(
-      ReadingNoteCaptureKind.disagree, Icons.balance_outlined, '【不同意】', '不同意'),
-  _QuickIdeaTag(
-      ReadingNoteCaptureKind.actionable, Icons.task_alt, '【可实践】', '可实践'),
-  _QuickIdeaTag(
-      ReadingNoteCaptureKind.later, Icons.inbox_outlined, '【稍后整理】', '稍后整理'),
+      ReadingNoteCaptureKind.disagree, Icons.balance_outlined, '【不同意】'),
+  _QuickIdeaTag(ReadingNoteCaptureKind.actionable, Icons.task_alt, '【可实践】'),
+  _QuickIdeaTag(ReadingNoteCaptureKind.later, Icons.inbox_outlined, '【稍后整理】'),
 ];
 
 /// WeRead-inspired idea editor with quoted excerpt block, optional quick-capture
@@ -104,6 +111,10 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
     widget.controller.selectionNoteDraft = value;
     widget.controller.saveIdeaDraft(widget.target.cfi, value);
     _syncSelectedTagFromText(value);
+    if (!widget.controller.sheetExpanded &&
+        (value.length >= 140 || '\n'.allMatches(value).length >= 4)) {
+      widget.controller.setSheetExpanded(true);
+    }
   }
 
   void _toggleTag(_QuickIdeaTag tag) {
@@ -129,8 +140,9 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
   @override
   Widget build(BuildContext context) {
     final l = L10n.of(context);
-    final isEInk = Prefs().eInkMode;
-    final minHeight = isEInk ? 56.0 : 48.0;
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = Prefs().eInkMode || tokens.isEInk;
+    final minHeight = isEInk ? 56.0 : tokens.minTapTarget;
     final theme = Theme.of(context);
     final hasExistingAnnotation =
         widget.controller.selectionTargetAnnotationId != null;
@@ -151,15 +163,13 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isEInk
-                ? Colors.white
-                : theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(isEInk ? 0 : 12),
+            color: isEInk ? Colors.white : tokens.bgSubtle,
+            borderRadius: BorderRadius.circular(
+              isEInk ? 0 : tokens.innerCardRadius,
+            ),
             border: Border.all(
-              color: isEInk
-                  ? Colors.black
-                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-              width: isEInk ? 1.2 : 1,
+              color: isEInk ? Colors.black : tokens.borderHairline,
+              width: isEInk ? 1.2 : tokens.borderWidth,
             ),
           ),
           child: Row(
@@ -169,7 +179,7 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
                 width: 3,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isEInk ? Colors.black : theme.colorScheme.primary,
+                  color: isEInk ? Colors.black : tokens.accentPrimary,
                   borderRadius: BorderRadius.circular(isEInk ? 0 : 2),
                 ),
               ),
@@ -239,7 +249,7 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
                       ? (_selectedTag == tag.kind ? Colors.white : Colors.black)
                       : null,
                 ),
-                label: Text(tag.label),
+                label: Text(tag.label(l)),
                 labelStyle: isEInk
                     ? TextStyle(
                         color: _selectedTag == tag.kind
@@ -268,15 +278,16 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
           ),
           controller: _textController,
           autofocus: false,
-          minLines: 4,
+          minLines: 3,
           maxLines: null,
-          onTap: () => widget.controller.setSheetExpanded(true),
           onChanged: _updateDraft,
           decoration: InputDecoration(
             labelText: l.selectionWriteIdea,
             hintText: l.selectionNoteHint,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(isEInk ? 0 : 12),
+              borderRadius: BorderRadius.circular(
+                isEInk ? 0 : tokens.innerCardRadius,
+              ),
             ),
             enabledBorder: isEInk
                 ? const OutlineInputBorder(
@@ -296,13 +307,18 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
 
         Row(
           children: [
-            if (hasExistingAnnotation && hasExistingIdea && widget.onClearIdeaOnly != null) ...[
+            if (hasExistingAnnotation &&
+                hasExistingIdea &&
+                widget.onClearIdeaOnly != null) ...[
               OutlinedButton(
-                onPressed: widget.editorUnavailable ? null : widget.onClearIdeaOnly,
+                onPressed:
+                    widget.editorUnavailable ? null : widget.onClearIdeaOnly,
                 style: OutlinedButton.styleFrom(
                   minimumSize: Size(48, minHeight),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(isEInk ? 0 : 12),
+                    borderRadius: BorderRadius.circular(
+                      isEInk ? 0 : tokens.innerCardRadius,
+                    ),
                   ),
                   side: isEInk
                       ? const BorderSide(color: Colors.black, width: 1.2)
@@ -318,7 +334,9 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
                 style: FilledButton.styleFrom(
                   minimumSize: Size(48, minHeight),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(isEInk ? 0 : 12),
+                    borderRadius: BorderRadius.circular(
+                      isEInk ? 0 : tokens.innerCardRadius,
+                    ),
                   ),
                 ),
                 child: Text(l.commonSave),
@@ -329,12 +347,11 @@ class _SelectionIdeaEditorState extends State<SelectionIdeaEditor> {
         if (hasExistingAnnotation && widget.onDeleteHighlight != null) ...[
           const SizedBox(height: 8),
           TextButton.icon(
-            onPressed: widget.editorUnavailable ? null : widget.onDeleteHighlight,
+            onPressed:
+                widget.editorUnavailable ? null : widget.onDeleteHighlight,
             style: TextButton.styleFrom(
               minimumSize: Size(48, minHeight),
-              foregroundColor: isEInk
-                  ? Colors.black
-                  : theme.colorScheme.error,
+              foregroundColor: isEInk ? Colors.black : theme.colorScheme.error,
             ),
             icon: const Icon(Icons.delete_outline, size: 18),
             label: Text(l.selectionDeleteHighlightAndIdea),

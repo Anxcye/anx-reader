@@ -1,17 +1,20 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/enums/bookshelf_folder_style.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/iap_page.dart';
 import 'package:anx_reader/page/settings_page/advanced.dart';
 import 'package:anx_reader/page/settings_page/ai.dart';
 import 'package:anx_reader/page/settings_page/appearance.dart';
 import 'package:anx_reader/page/settings_page/developer/developer_options_page.dart';
+import 'package:anx_reader/page/settings_page/display_eink.dart';
+import 'package:anx_reader/page/settings_page/home_bookshelf_settings.dart';
+import 'package:anx_reader/page/settings_page/interaction.dart';
 import 'package:anx_reader/page/settings_page/narrate.dart';
 import 'package:anx_reader/page/settings_page/reading.dart';
 import 'package:anx_reader/page/settings_page/settings_page.dart';
 import 'package:anx_reader/page/settings_page/storege.dart';
 import 'package:anx_reader/page/settings_page/sync.dart';
 import 'package:anx_reader/page/settings_page/translate.dart';
-import 'package:anx_reader/page/settings_page/vocabulary_page.dart';
 import 'package:anx_reader/page/settings_page/wireless_transfer.dart';
 import 'package:anx_reader/providers/ai_providers.dart';
 import 'package:anx_reader/providers/iap.dart';
@@ -141,6 +144,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     };
   }
 
+  String _displayEInkSummary(BuildContext context, L10n l10n) {
+    if (Prefs().isEInkMode) {
+      final interval = Prefs().eInkFullRefreshInterval;
+      if (interval == 0) {
+        return '${l10n.deviceDisplayEInk} · ${l10n.settingsRefreshManual}';
+      }
+      return '${l10n.deviceDisplayEInk} · $interval';
+    }
+    return l10n.deviceDisplayStandard;
+  }
+
+  String _homeBookshelfSummary(L10n l10n) {
+    return Prefs().bookshelfFolderStyle == BookshelfFolderStyle.grid2x2
+        ? l10n.settingsBookshelfFolderStyleGrid
+        : l10n.settingsBookshelfFolderStyleOverlap;
+  }
+
+  String _interactionSummary(L10n l10n) {
+    return Prefs().swipeToTurnPage
+        ? (l10n.settingsClassicTurn)
+        : (l10n.settingsPrecisionSelect);
+  }
+
   String _aiSummary(L10n l10n) {
     final providers = ref.watch(aiProvidersProvider);
     final selectedId = Prefs().selectedAiService;
@@ -164,7 +190,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final anyEnabled = Prefs().webdavStatus ||
         Prefs().cloudBaseSyncEnabled ||
         Prefs().selfHostedProgressSyncEnabled;
-    return anyEnabled ? l10n.settingsStatusEnabled : l10n.settingsStatusDisabled;
+    return anyEnabled
+        ? l10n.settingsStatusEnabled
+        : l10n.settingsStatusDisabled;
   }
 
   String _wirelessSummary(L10n l10n) {
@@ -173,24 +201,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         : l10n.settingsStatusDisabled;
   }
 
-  List<_SettingsGroup> _buildGroups(L10n l10n) => [
-        _SettingsGroup(
-          id: 'visual_reading',
-          title: l10n.settingsGroupVisualAndReading,
-        ),
-        _SettingsGroup(
-          id: 'ai_language',
-          title: l10n.settingsGroupAiAndLanguage,
-        ),
-        _SettingsGroup(
-          id: 'sync_data',
-          title: l10n.settingsGroupSyncAndData,
-        ),
-        _SettingsGroup(
-          id: 'system_about',
-          title: l10n.settingsGroupSystemAndAbout,
-        ),
-      ];
+  bool _isChinese(BuildContext context) => Localizations.localeOf(context)
+      .languageCode
+      .toLowerCase()
+      .startsWith('zh');
+
+  List<_SettingsGroup> _buildGroups(BuildContext context, L10n l10n) {
+    return [
+      _SettingsGroup(
+        id: 'visual_display',
+        title: l10n.settingsVisualDisplay,
+      ),
+      _SettingsGroup(
+        id: 'reading_interaction',
+        title: l10n.settingsReadingInteraction,
+      ),
+      _SettingsGroup(
+        id: 'ai_language',
+        title: l10n.settingsGroupAiAndLanguage,
+      ),
+      _SettingsGroup(
+        id: 'sync_data',
+        title: l10n.settingsGroupSyncAndData,
+      ),
+      _SettingsGroup(
+        id: 'system_about',
+        title: l10n.settingsGroupSystemAndAbout,
+      ),
+    ];
+  }
 
   List<_SettingsEntry> _buildEntries(BuildContext context, L10n l10n) {
     final iapSubtitle = EnvVar.enableInAppPurchase
@@ -201,63 +240,129 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         : null;
 
     return [
-      // Group 1: Display & Reading
+      // Group 1: Visual & Display
       _SettingsEntry(
         id: 'appearance',
-        groupId: 'visual_reading',
-        title: l10n.settingsDisplayAndAppearance,
+        groupId: 'visual_display',
+        title: l10n.settingsAppearanceAndTheme,
         icon: Icons.palette_outlined,
         badgeColor: const Color(0xFF007AFF),
         valueText: _appearanceSummary(l10n),
         keywords: [
           l10n.settingsAppearance,
-          l10n.settingsDeviceDisplayProfile,
-          l10n.deviceDisplayEInk,
+          l10n.settingsDisplayAndAppearance,
           l10n.settingsColorAppearance,
           l10n.settingsAppearanceThemeColor,
           l10n.oledPureBlack,
           l10n.settingsAppearanceLanguage,
-          l10n.settingsBookshelfCover,
-          l10n.settingsAppearanceBottomNavigatorShow,
-          '墨水屏',
-          'e-ink',
-          'eink',
+          l10n.readingPageAutoAdjustReadingTheme,
           '深色',
           '浅色',
           '主题',
+          '配色',
           '语言',
-          '封面',
-          '底栏',
         ],
         pageBuilder: (_) => const AppearanceSetting(),
       ),
       _SettingsEntry(
+        id: 'display_eink',
+        groupId: 'visual_display',
+        title: l10n.settingsDeviceEink,
+        icon: Icons.contrast_rounded,
+        badgeColor: const Color(0xFF1C1C1E),
+        valueText: _displayEInkSummary(context, l10n),
+        keywords: [
+          l10n.settingsDeviceDisplayProfile,
+          l10n.deviceDisplayEInk,
+          l10n.deviceDisplayStandard,
+          '墨水屏',
+          'e-ink',
+          'eink',
+          'E-INK',
+          '刷新',
+          '残影',
+        ],
+        pageBuilder: (_) => const DisplayEInkSettings(),
+      ),
+      _SettingsEntry(
+        id: 'home_bookshelf',
+        groupId: 'visual_display',
+        title: l10n.settingsHomeBookshelf,
+        icon: Icons.dashboard_customize_outlined,
+        badgeColor: const Color(0xFF34C759),
+        valueText: _homeBookshelfSummary(l10n),
+        keywords: [
+          l10n.settingsBookshelfCover,
+          l10n.settingsBookshelfCoverWidth,
+          l10n.settingsBookshelfFolderStyle,
+          l10n.settingsAppearanceBottomNavigatorShow,
+          l10n.settingsAdvancedAutoHideBottomBar,
+          '书架',
+          '封面',
+          '文件夹',
+          '底栏',
+          '导航栏',
+        ],
+        pageBuilder: (_) => const HomeBookshelfSettings(),
+      ),
+
+      // Group 2: Reading & Interaction
+      _SettingsEntry(
+        id: 'interaction',
+        groupId: 'reading_interaction',
+        title: l10n.settingsInteractionGestures,
+        icon: Icons.touch_app_rounded,
+        badgeColor: const Color(0xFFFF9500),
+        valueText: _interactionSummary(l10n),
+        keywords: [
+          l10n.readingPageSwipeToTurnPage,
+          l10n.readingPagePageTurningMethod,
+          l10n.selectionMenuSettingsTitle,
+          l10n.reduceVibrationFeedback,
+          l10n.readingPageVolumeKeyTurnPage,
+          l10n.readingPageFullScreen,
+          '手势',
+          '翻页',
+          '翻页手势',
+          '划句',
+          '热区',
+          '九宫格',
+          '气泡',
+          '震动',
+          '触感',
+          '音量键',
+          '全屏',
+          '常亮',
+          '半框',
+        ],
+        pageBuilder: (_) => const InteractionSettings(),
+      ),
+      _SettingsEntry(
         id: 'reading',
-        groupId: 'visual_reading',
-        title: l10n.settingsReadingAndLayout,
+        groupId: 'reading_interaction',
+        title: l10n.settingsTypographyRules,
         icon: Icons.menu_book_rounded,
         badgeColor: const Color(0xFF5856D6),
         keywords: [
           l10n.settingsReading,
           l10n.readingPageReading,
           l10n.readingPageStyle,
-          l10n.readingPageOther,
           l10n.downloadFonts,
           l10n.chapterSplitting,
           l10n.eBookProcess,
-          '翻页',
           '字体',
           '分章',
-          '手势',
-          '划线',
-          '全屏',
+          '行距',
+          'CSS',
           '排版',
+          '页眉',
+          '页脚',
         ],
         pageBuilder: (_) => const ReadingSettings(),
       ),
       _SettingsEntry(
         id: 'narrate',
-        groupId: 'visual_reading',
+        groupId: 'reading_interaction',
         title: l10n.settingsNarrateAndListen,
         icon: EvaIcons.headphones,
         badgeColor: const Color(0xFFFF2D55),
@@ -269,11 +374,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           '朗读',
           'TTS',
           '语音',
+          '发音替换',
         ],
         pageBuilder: (_) => const NarrateSettings(),
       ),
 
-      // Group 2: AI & Language
+      // Group 3: AI, Dictionary & Translation
       if (EnvVar.enableAIFeature)
         _SettingsEntry(
           id: 'ai',
@@ -311,6 +417,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           l10n.underlineTranslation,
           l10n.fullTextTranslation,
           '翻译',
+          '双语',
           '词典',
           'MDict',
           'mdx',
@@ -319,23 +426,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
         pageBuilder: (_) => const TranslateSetting(),
       ),
-      if (Prefs().bottomNavigatorShowVocabulary)
-        _SettingsEntry(
-          id: 'vocabulary',
-          groupId: 'ai_language',
-          title: l10n.vocabularyTitle,
-          icon: Icons.bookmarks_outlined,
-          badgeColor: const Color(0xFFFF9500),
-          keywords: [
-            l10n.vocabularyTitle,
-            l10n.vocabularySubtitle,
-            '生词本',
-            '复习',
-          ],
-          pageBuilder: (_) => const VocabularyPage(),
-        ),
 
-      // Group 3: Sync & Data
+      // Group 4: Sync & Data
       _SettingsEntry(
         id: 'sync',
         groupId: 'sync_data',
@@ -397,7 +489,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         pageBuilder: (_) => const StorageSettings(),
       ),
 
-      // Group 4: System & About
+      // Group 5: System & About
       _SettingsEntry(
         id: 'advanced',
         groupId: 'system_about',
@@ -528,17 +620,40 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (normalizedQuery.isNotEmpty) {
       final matched = entries.where((e) => e.matches(normalizedQuery)).toList();
       if (matched.isEmpty) {
+        final isZh = _isChinese(context);
+        final suggestions = isZh
+            ? const ['翻页手势', 'E-INK', 'WebDAV', 'AI']
+            : const ['Gestures', 'E-INK', 'WebDAV', 'AI'];
         return [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-            child: Center(
-              child: Text(
-                l10n.settingsSearchNoResults,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: appleSecondaryLabelColor(context),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+            child: Column(
+              children: [
+                Text(
+                  l10n.settingsSearchNoResults,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: appleSecondaryLabelColor(context),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final tag in suggestions)
+                      ActionChip(
+                        key: ValueKey('settings-search-suggestion-$tag'),
+                        label: Text(tag),
+                        onPressed: () {
+                          _searchController.text = tag;
+                          setState(() => _query = tag);
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ];
@@ -590,10 +705,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       builder: (context, _) {
         final isEInk = isSettingsEInkMode(context);
         final bgColor = appleGroupedBackgroundColor(context);
-        final onSurface = isEInk
-            ? Colors.black
-            : Theme.of(context).colorScheme.onSurface;
-        final groups = _buildGroups(l10n);
+        final onSurface =
+            isEInk ? Colors.black : Theme.of(context).colorScheme.onSurface;
+        final groups = _buildGroups(context, l10n);
         final entries = _buildEntries(context, l10n);
 
         final activeEntry = entries.firstWhere(
@@ -652,6 +766,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             ),
                             Expanded(
                               child: ListView(
+                                key: const ValueKey('settings-master-list'),
                                 controller: _scrollController,
                                 padding: const EdgeInsets.only(bottom: 48),
                                 physics: isEInk

@@ -1,37 +1,62 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/tts/aliyun/aliyun_tts_backend.dart';
 import 'package:anx_reader/service/tts/azure_tts_backend.dart';
+import 'package:anx_reader/service/tts/local/sherpa_onnx_tts_provider.dart';
 import 'package:anx_reader/service/tts/openai_tts_backend.dart';
+import 'package:anx_reader/service/tts/providers/cosyvoice_tts_backend.dart';
+import 'package:anx_reader/service/tts/providers/custom_http_tts_backend.dart';
+import 'package:anx_reader/service/tts/providers/edge_tts_backend.dart';
+import 'package:anx_reader/service/tts/providers/minimax_tts_backend.dart';
+import 'package:anx_reader/service/tts/providers/volcengine_tts_backend.dart';
 import 'package:anx_reader/service/tts/tts_service_provider.dart';
 import 'package:flutter/material.dart';
 
 /// TTS service enumeration.
-/// Defines available TTS services (system TTS and online TTS services).
+/// Defines all available TTS engines: on-device neural, flagship cloud APIs,
+/// OpenAI-compatible self-hosted servers, custom HTTP rules, Edge, and system.
 enum TtsService {
-  system,
-  aliyun,
+  localNeural,
+  volcengine,
+  minimax,
+  cosyvoice,
+  openai,
   azure,
-  openai;
-  // Future services can be added here: google, aws, elevenlabs, etc.
+  edge,
+  customHttp,
+  aliyun,
+  system;
 
   /// Get the provider for this TTS service.
   TtsServiceProvider get provider {
     switch (this) {
-      case TtsService.system:
-        return SystemTtsProvider();
-      case TtsService.aliyun:
-        return AliyunTtsProvider();
-      case TtsService.azure:
-        return AzureTtsProvider();
+      case TtsService.localNeural:
+        return LocalNeuralTtsProvider();
+      case TtsService.volcengine:
+        return VolcengineTtsProvider();
+      case TtsService.minimax:
+        return MiniMaxTtsProvider();
+      case TtsService.cosyvoice:
+        return CosyVoiceTtsProvider();
       case TtsService.openai:
         return OpenAiTtsProvider();
+      case TtsService.azure:
+        return AzureTtsProvider();
+      case TtsService.edge:
+        return EdgeTtsProvider();
+      case TtsService.customHttp:
+        return CustomHttpTtsProvider();
+      case TtsService.aliyun:
+        return AliyunTtsProvider();
+      case TtsService.system:
+        return SystemTtsProvider();
     }
   }
 
   /// Get the display label from the provider.
   String getLabel(BuildContext context) => provider.getLabel(context);
 
-  /// Check if the service is an online TTS provider.
+  /// Check if the service uses the unified streamed/buffered audio pipeline
+  /// (`OnlineTts`) instead of OS `flutter_tts`.
   bool get isOnline => this != TtsService.system;
 }
 
@@ -50,6 +75,15 @@ TtsService getTtsService(String serviceId) {
 class SystemTtsProvider extends TtsServiceProvider {
   @override
   TtsService get service => TtsService.system;
+
+  @override
+  TtsProviderCategory get category => TtsProviderCategory.system;
+
+  @override
+  String get tagline => '设备自带离线语音 · 零配置即用';
+
+  @override
+  bool get isConfigured => true;
 
   @override
   String getLabel(BuildContext context) =>

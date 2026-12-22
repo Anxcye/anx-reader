@@ -228,6 +228,17 @@ class ListIterator {
     get index() {
         return this.#index
     }
+    get knownLength() {
+        return this.#arr.length
+    }
+    materializeAll(limit = 2000) {
+        while (this.#arr.length < limit) {
+            const { done, value } = this.#iter.next()
+            if (done) break
+            this.#arr.push(value)
+        }
+        return this.#arr.map(x => this.#f(x))
+    }
     current() {
         if (this.#arr[this.#index]) return this.#f(this.#arr[this.#index])
     }
@@ -380,6 +391,7 @@ export class TTS {
             prevText: prevEntry ? this.#getText(prevEntry[0]) : '',
             nextText: nextEntry ? this.#getText(nextEntry[0]) : '',
             sentenceIndex: this.#list.index,
+            totalSentences: this.#list.knownLength,
         }
     }
 
@@ -507,5 +519,31 @@ export class TTS {
         })
         if (!entry) return null
         return this.#resultFrom(entry, { highlight: true })
+    }
+
+    getChapterSentences(limit = 2000) {
+        const entries = this.#list.materializeAll(limit)
+        const sentences = []
+        for (let i = 0; i < entries.length; i++) {
+            const [text, range] = entries[i] ?? []
+            if (!text || !range) continue
+            const plain = this.#getText(text).trim()
+            if (!plain) continue
+            let cfi = null
+            try {
+                if (this.#getCfi && range.cloneRange) {
+                    cfi = this.#getCfi(range.cloneRange())
+                }
+            } catch (_) {}
+            sentences.push({
+                index: i,
+                text: plain,
+                cfi,
+            })
+        }
+        return {
+            currentIndex: Math.max(0, this.#list.index),
+            sentences,
+        }
     }
 }

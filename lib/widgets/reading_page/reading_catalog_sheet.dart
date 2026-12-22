@@ -7,8 +7,10 @@ import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/page/book_player/epub_player.dart';
 import 'package:anx_reader/providers/book_notes.dart';
 import 'package:anx_reader/providers/toc_search.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/widgets/book_notes/book_note_tile.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
+import 'package:anx_reader/widgets/common/progressive_sheet.dart';
 import 'package:anx_reader/widgets/reading_page/reading_workspace_host.dart';
 import 'package:anx_reader/widgets/reading_page/widgets/book_toc.dart';
 import 'package:anx_reader/widgets/reading_page/widgets/bookmark.dart';
@@ -31,7 +33,8 @@ Future<void> showReadingCatalogSheet({
   String? initialSearchQuery,
   ValueChanged<String>? onNavigateCfi,
 }) {
-  final isWide = ReadingWorkspaceHost.usesSplit(MediaQuery.sizeOf(context).width);
+  final isWide =
+      ReadingWorkspaceHost.usesSplit(MediaQuery.sizeOf(context).width);
   final isEInk = Prefs().eInkMode;
 
   if (isWide) {
@@ -39,19 +42,17 @@ Future<void> showReadingCatalogSheet({
       context: context,
       barrierDismissible: true,
       barrierLabel: L10n.of(context).readingBarContents,
-      barrierColor: isEInk
-          ? Colors.transparent
-          : Colors.black.withValues(alpha: 0.32),
-      transitionDuration: isEInk
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
+      barrierColor:
+          isEInk ? Colors.transparent : Colors.black.withValues(alpha: 0.32),
+      transitionDuration:
+          isEInk ? Duration.zero : const Duration(milliseconds: 220),
       pageBuilder: (dialogContext, _, __) => Align(
         alignment: Alignment.centerLeft,
         child: PointerInterceptor(
           child: Material(
             color: isEInk
                 ? Colors.white
-                : Theme.of(dialogContext).colorScheme.surface,
+                : AnxEditorialTokens.of(dialogContext).bgSurface,
             surfaceTintColor: isEInk ? Colors.transparent : null,
             elevation: isEInk ? 0 : 8,
             shape: isEInk
@@ -60,7 +61,8 @@ Future<void> showReadingCatalogSheet({
                   )
                 : null,
             child: SizedBox(
-              width: math.min(MediaQuery.sizeOf(dialogContext).width * 0.45, 420),
+              width:
+                  math.min(MediaQuery.sizeOf(dialogContext).width * 0.45, 420),
               height: double.infinity,
               child: SafeArea(
                 child: ReadingCatalogSheet(
@@ -92,59 +94,30 @@ Future<void> showReadingCatalogSheet({
     );
   }
 
-  return showModalBottomSheet<void>(
+  final sheetController = ProgressiveSheetController(
+    initialDetent: SheetDetent.half,
+  );
+  return showProgressiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
+    controller: sheetController,
+    initialDetent: SheetDetent.half,
+    halfFraction: 0.56,
+    fullFraction: 0.94,
+    expandOnKeyboard: true,
+    showBuiltInChrome: false,
     builder: (sheetContext) => PointerInterceptor(
-      child: FractionallySizedBox(
-        heightFactor: 0.80,
-        child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(sheetContext).colorScheme.surface,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(isEInk ? 0 : 20),
-            ),
-            border: isEInk
-                ? const Border(top: BorderSide(color: Colors.black, width: 1.5))
-                : null,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              if (!isEInk)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Theme.of(sheetContext)
-                          .colorScheme
-                          .onSurfaceVariant
-                          .withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: ReadingCatalogSheet(
-                  book: book,
-                  epubPlayerKey: epubPlayerKey,
-                  hideAppBarAndBottomBar: hideAppBarAndBottomBar,
-                  initialTab: initialTab,
-                  initialSearchQuery: initialSearchQuery,
-                  onNavigateCfi: onNavigateCfi,
-                  onClose: () => Navigator.of(sheetContext).pop(),
-                ),
-              ),
-            ],
-          ),
-        ),
+      child: ReadingCatalogSheet(
+        book: book,
+        epubPlayerKey: epubPlayerKey,
+        hideAppBarAndBottomBar: hideAppBarAndBottomBar,
+        initialTab: initialTab,
+        initialSearchQuery: initialSearchQuery,
+        onNavigateCfi: onNavigateCfi,
+        sheetController: sheetController,
+        onClose: () => Navigator.of(sheetContext).pop(),
       ),
     ),
-  );
+  ).whenComplete(sheetController.dispose);
 }
 
 class ReadingCatalogSheet extends ConsumerStatefulWidget {
@@ -157,6 +130,7 @@ class ReadingCatalogSheet extends ConsumerStatefulWidget {
     this.initialTab = ReadingCatalogTab.toc,
     this.initialSearchQuery,
     this.onNavigateCfi,
+    this.sheetController,
   });
 
   final Book book;
@@ -166,6 +140,7 @@ class ReadingCatalogSheet extends ConsumerStatefulWidget {
   final ReadingCatalogTab initialTab;
   final String? initialSearchQuery;
   final ValueChanged<String>? onNavigateCfi;
+  final ProgressiveSheetController? sheetController;
 
   @override
   ConsumerState<ReadingCatalogSheet> createState() =>
@@ -186,8 +161,9 @@ class _ReadingCatalogSheetState extends ConsumerState<ReadingCatalogSheet>
       vsync: this,
       initialIndex: widget.initialTab.index,
     );
-    final initialQuery =
-        widget.initialSearchQuery?.trim() ?? ref.read(tocSearchProvider).query ?? '';
+    final initialQuery = widget.initialSearchQuery?.trim() ??
+        ref.read(tocSearchProvider).query ??
+        '';
     _searchController = TextEditingController(text: initialQuery);
     if (widget.initialSearchQuery != null &&
         widget.initialSearchQuery!.trim().isNotEmpty) {
@@ -221,7 +197,9 @@ class _ReadingCatalogSheetState extends ConsumerState<ReadingCatalogSheet>
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     final theme = Theme.of(context);
-    final isEInk = Prefs().eInkMode;
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = Prefs().eInkMode || tokens.isEInk;
+    final minTap = tokens.minTapTarget;
     final progress = ((widget.epubPlayerKey.currentState?.percentage ??
                 widget.book.readingPercentage) *
             100)
@@ -268,8 +246,39 @@ class _ReadingCatalogSheetState extends ConsumerState<ReadingCatalogSheet>
                   ],
                 ),
               ),
+              if (widget.sheetController != null &&
+                  !ProgressiveSheetHost.usesSplit(
+                    MediaQuery.sizeOf(context).width,
+                  ))
+                ListenableBuilder(
+                  listenable: widget.sheetController!,
+                  builder: (context, _) {
+                    final isFull = widget.sheetController!.isFull;
+                    return IconButton(
+                      key: const ValueKey('catalog-sheet-toggle-btn'),
+                      constraints: BoxConstraints(
+                        minWidth: minTap,
+                        minHeight: minTap,
+                      ),
+                      tooltip: isFull
+                          ? L10n.of(context).readerCollapseSheet
+                          : L10n.of(context).readerExpandSheet,
+                      onPressed: () {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        widget.sheetController!.toggleExpanded();
+                      },
+                      icon: Icon(
+                        isFull ? Icons.unfold_less : Icons.unfold_more,
+                      ),
+                    );
+                  },
+                ),
               IconButton(
                 tooltip: l.selectionContinue,
+                constraints: BoxConstraints(
+                  minWidth: minTap,
+                  minHeight: minTap,
+                ),
                 onPressed: widget.onClose,
                 icon: const Icon(Icons.close),
               ),
@@ -289,7 +298,8 @@ class _ReadingCatalogSheetState extends ConsumerState<ReadingCatalogSheet>
             controller: _tabController,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: BookToc(
                   epubPlayerKey: widget.epubPlayerKey,
                   hideAppBarAndBottomBar: widget.hideAppBarAndBottomBar,
@@ -327,16 +337,16 @@ class _ReadingCatalogSheetState extends ConsumerState<ReadingCatalogSheet>
             decoration: InputDecoration(
               hintText: l.readingCatalogSearchTab,
               prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchController.text.isNotEmpty ||
-                      tocSearchState.isActive
-                  ? IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        setState(() => _searchController.clear());
-                        widget.epubPlayerKey.currentState?.clearSearch();
-                      },
-                    )
-                  : null,
+              suffixIcon:
+                  _searchController.text.isNotEmpty || tocSearchState.isActive
+                      ? IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            setState(() => _searchController.clear());
+                            widget.epubPlayerKey.currentState?.clearSearch();
+                          },
+                        )
+                      : null,
               isDense: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(isEInk ? 0 : 24),
@@ -398,12 +408,13 @@ class _ReadingCatalogSheetState extends ConsumerState<ReadingCatalogSheet>
                 ? Center(
                     child: Text(
                       tocSearchState.isActive
-                          ? (isSearching ? l.selectionSaving : l.selectionLookupEmpty)
+                          ? (isSearching
+                              ? l.selectionSaving
+                              : l.selectionLookupEmpty)
                           : l.readingCatalogSearchTab,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
                   )
@@ -514,14 +525,12 @@ class _ReadingCatalogSheetState extends ConsumerState<ReadingCatalogSheet>
                       return Center(
                         child: Text(
                           l.noBookmarks,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                         ),
                       );
                     }

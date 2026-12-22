@@ -1,5 +1,4 @@
-import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/main.dart';
+import 'package:anx_reader/utils/localization/current_l10n.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/dao/reading_note.dart';
@@ -13,6 +12,15 @@ import 'package:anx_reader/utils/toast/common.dart';
 
 enum ExportType { copy, md, txt, csv }
 
+/// Shared by legacy and workspace exports so book titles cannot become paths.
+String notesExportBaseName(String title) {
+  final sanitized = title
+      .replaceAll(RegExp(r'[\x00-\x1f/\\:*?"<>|]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'[. ]+$'), '');
+  return sanitized.isEmpty ? 'notes' : sanitized;
+}
+
 Future<void> exportNotes(
   Book book,
   List<BookNote> notesList,
@@ -25,6 +33,7 @@ Future<void> exportNotes(
   }
 
   final groups = _groupNotesByChapter(exportItems, mergeChapterHeadings);
+  final baseName = notesExportBaseName(book.title);
 
   switch (exportType) {
     case ExportType.copy:
@@ -32,7 +41,7 @@ Future<void> exportNotes(
       notes += groups.map(_formatPlainGroup).join('\n\n');
 
       await Clipboard.setData(ClipboardData(text: notes));
-      AnxToast.show(L10n.of(navigatorKey.currentContext!).notesPageCopied);
+      AnxToast.show(currentL10n.notesPageCopied);
       break;
 
     case ExportType.md:
@@ -41,12 +50,11 @@ Future<void> exportNotes(
 
       String? filePath = await saveFileToDownload(
           bytes: convertStringToUint8List(notes),
-          fileName: '${book.title.replaceAll('\n', ' ')}.md',
+          fileName: '$baseName.md',
           mimeType: 'text/markdown');
 
       if (filePath != null) {
-        AnxToast.show(
-            '${L10n.of(navigatorKey.currentContext!).notesPageExportedTo} $filePath');
+        AnxToast.show('${currentL10n.notesPageExportedTo} $filePath');
       }
       break;
 
@@ -54,51 +62,22 @@ Future<void> exportNotes(
       var notes = groups.map(_formatPlainGroup).join('\n\n');
       String? filePath = await saveFileToDownload(
           bytes: convertStringToUint8List(notes),
-          fileName: '${book.title}.txt',
+          fileName: '$baseName.txt',
           mimeType: 'text/plain');
       if (filePath != null) {
-        AnxToast.show(
-            '${L10n.of(navigatorKey.currentContext!).notesPageExportedTo} $filePath');
+        AnxToast.show('${currentL10n.notesPageExportedTo} $filePath');
       }
       break;
 
     case ExportType.csv:
-      List<List<dynamic>> list = List.from([
-        [
-          'Book',
-          'Author',
-          'Chapter',
-          'Content',
-          'Reader Note',
-          'Type',
-          'Color',
-          'Create Time',
-          'Update Time'
-        ],
-        ...exportItems.map((note) {
-          return List.from([
-            book.title,
-            book.author,
-            note.chapter,
-            note.content,
-            note.readerNote,
-            note.type,
-            '#${note.color}',
-            note.createTime!.toIso8601String(),
-            note.updateTime.toIso8601String(),
-          ]);
-        })
-      ]);
-
-      final string = const ListToCsvConverter().convert(list);
+      final string = formatBookNotesCsv(book, exportItems);
 
       String? filePath = await saveFileToDownload(
           bytes: Uint8List.fromList(gbk.encode(string)),
-          fileName: '${book.title}.csv',
+          fileName: '$baseName.csv',
           mimeType: 'text/csv');
       if (filePath != null) {
-        AnxToast.show(
-            '${L10n.of(navigatorKey.currentContext!).notesPageExportedTo} $filePath');
+        AnxToast.show('${currentL10n.notesPageExportedTo} $filePath');
       }
       break;
   }
@@ -175,38 +154,13 @@ List<_ChapterGroup> _groupNotesByChapter(
     return notes.map((note) => _ChapterGroup(note.chapter, [note])).toList();
   }
 
-  final groups = <_ChapterGroup>[];
-  if (notes.isEmpty) return groups;
-
-  String currentChapter = notes.first.chapter;
-  List<BookNote> currentNotes = [];
-
-  void pushGroup() {
-    groups
-        .add(_ChapterGroup(currentChapter, List<BookNote>.from(currentNotes)));
-  }
-
+  final groups = <String, List<BookNote>>{};
   for (final note in notes) {
-    if (currentNotes.isEmpty) {
-      currentChapter = note.chapter;
-      currentNotes.add(note);
-      continue;
-    }
-
-    if (note.chapter == currentChapter) {
-      currentNotes.add(note);
-    } else {
-      pushGroup();
-      currentChapter = note.chapter;
-      currentNotes = [note];
-    }
+    groups.putIfAbsent(note.chapter, () => []).add(note);
   }
-
-  if (currentNotes.isNotEmpty) {
-    pushGroup();
-  }
-
-  return groups;
+  return groups.entries
+      .map((entry) => _ChapterGroup(entry.key, entry.value))
+      .toList();
 }
 
 String _formatPlainGroup(_ChapterGroup group) {
@@ -273,8 +227,10 @@ String formatReadingNotesPlain(
   return '$header${groups.map(_formatPlainGroup).join('\n\n')}'.trimRight();
 }
 
-String formatReadingNotesCsv(Book book, List<ReadingNoteListItem> items) {
-  final notes = items.map(_itemToExportBookNote).toList();
+String formatReadingNotesCsv(Book book, List<ReadingNoteListItem> items) =>
+    formatBookNotesCsv(book, items.map(_itemToExportBookNote));
+
+String formatBookNotesCsv(Book book, Iterable<BookNote> notes) {
   final rows = <List<dynamic>>[
     [
       'Book',
@@ -311,9 +267,7 @@ Future<void> exportReadingNoteItems(
   bool mergeChapterHeadings = true,
 }) async {
   if (items.isEmpty) return;
-  final sanitizedTitle =
-      book.title.replaceAll(RegExp(r'[\r\n/\\:*?"<>|]+'), ' ').trim();
-  final baseName = sanitizedTitle.isEmpty ? 'notes' : sanitizedTitle;
+  final baseName = notesExportBaseName(book.title);
   switch (exportType) {
     case ExportType.copy:
       final text = formatReadingNotesPlain(
@@ -322,7 +276,7 @@ Future<void> exportReadingNoteItems(
         mergeChapterHeadings: mergeChapterHeadings,
       );
       await Clipboard.setData(ClipboardData(text: text));
-      AnxToast.show(L10n.of(navigatorKey.currentContext!).notesPageCopied);
+      AnxToast.show(currentL10n.notesPageCopied);
       break;
     case ExportType.md:
       final markdown = formatReadingNotesMarkdown(
@@ -337,7 +291,7 @@ Future<void> exportReadingNoteItems(
       );
       if (filePath != null) {
         AnxToast.show(
-          '${L10n.of(navigatorKey.currentContext!).notesPageExportedTo} $filePath',
+          '${currentL10n.notesPageExportedTo} $filePath',
         );
       }
       break;
@@ -354,7 +308,7 @@ Future<void> exportReadingNoteItems(
       );
       if (filePath != null) {
         AnxToast.show(
-          '${L10n.of(navigatorKey.currentContext!).notesPageExportedTo} $filePath',
+          '${currentL10n.notesPageExportedTo} $filePath',
         );
       }
       break;
@@ -367,7 +321,7 @@ Future<void> exportReadingNoteItems(
       );
       if (filePath != null) {
         AnxToast.show(
-          '${L10n.of(navigatorKey.currentContext!).notesPageExportedTo} $filePath',
+          '${currentL10n.notesPageExportedTo} $filePath',
         );
       }
       break;

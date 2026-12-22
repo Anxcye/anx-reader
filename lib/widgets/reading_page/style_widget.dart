@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -9,6 +10,7 @@ import 'package:anx_reader/page/settings_page/subpage/fonts.dart';
 import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/font.dart';
 import 'package:anx_reader/utils/font_parser.dart';
+import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/more_settings.dart';
@@ -23,6 +25,7 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
 enum PageTurn {
   noAnimation,
+  cover,
   slide,
   scroll;
 
@@ -30,6 +33,8 @@ enum PageTurn {
     switch (this) {
       case PageTurn.noAnimation:
         return L10n.of(context).noAnimation;
+      case PageTurn.cover:
+        return L10n.of(context).pageTurnCover;
       case PageTurn.slide:
         return L10n.of(context).slide;
       case PageTurn.scroll:
@@ -139,84 +144,141 @@ class StyleWidgetState extends State<StyleWidget> {
         path: 'system',
       ),
     ];
-    // fontDir.listSync().forEach((element) {
-    //   if (element is File) {
-    //     fontList.add(FontModel(
-    //       label: getFontNameFromFile(element),
-    //       name: 'customFont' + ,
-    //       path:
-    //           'http://127.0.0.1:${Server().port}/fonts/${element.path.split('/').last}',
-    //     ));
-    //   }
-    // });
-    // name = 'customFont' + index
-    for (int i = 0; i < fontDir.listSync().length; i++) {
-      File element = fontDir.listSync()[i] as File;
-      fontList.add(FontModel(
-        label: getFontNameFromFile(element),
-        name: 'customFont$i',
-        path:
-            'http://127.0.0.1:${Server().port}/fonts/${element.path.split(Platform.pathSeparator).last}',
-      ));
+    try {
+      if (!fontDir.existsSync()) return fontList;
+      final files = fontDir.listSync().whereType<File>().toList();
+      for (var i = 0; i < files.length; i++) {
+        final file = files[i];
+        fontList.add(FontModel(
+          label: getFontNameFromFile(file),
+          name: 'customFont$i',
+          path:
+              'http://127.0.0.1:${Server().port}/fonts/${file.path.split(Platform.pathSeparator).last}',
+        ));
+      }
+    } on FileSystemException catch (error, stackTrace) {
+      AnxLog.warning('Unable to list custom fonts', error, stackTrace);
     }
 
     return fontList;
   }
 
   Widget pageTurnSegmented() {
+    final l10n = L10n.of(context);
     final isEInk = Prefs().eInkMode;
-    final current = Prefs().pageTurnStyle;
-    return Row(
+    final current =
+        isEInk ? Prefs().effectivePageTurnStyle : Prefs().pageTurnStyle;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final mode in PageTurn.values) ...[
-          Expanded(
-            child: ChoiceChip(
-              label: Center(
-                child: Text(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in PageTurn.values)
+              ChoiceChip(
+                key: ValueKey('page-turn-chip-${mode.name}'),
+                label: Text(
                   mode.getLabel(context),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                selected: current == mode,
+                showCheckmark: false,
+                color: isEInk
+                    ? WidgetStateProperty.resolveWith((states) =>
+                        states.contains(WidgetState.selected)
+                            ? Colors.black
+                            : Colors.white)
+                    : null,
+                shape: isEInk
+                    ? const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.zero,
+                      )
+                    : null,
+                side: isEInk
+                    ? BorderSide(
+                        color: mode == PageTurn.noAnimation
+                            ? Colors.black
+                            : Colors.black54,
+                        width: mode == PageTurn.noAnimation ? 1.4 : 1.0,
+                      )
+                    : null,
+                labelStyle: isEInk
+                    ? TextStyle(
+                        color: current == mode
+                            ? Colors.white
+                            : (mode == PageTurn.noAnimation
+                                ? Colors.black
+                                : Colors.black54),
+                        fontWeight:
+                            current == mode ? FontWeight.w700 : FontWeight.w500,
+                      )
+                    : null,
+                onSelected: isEInk
+                    ? null
+                    : (_) {
+                        setState(() {
+                          Prefs().pageTurnStyle = mode;
+                          widget.epubPlayerKey.currentState
+                              ?.changePageTurnStyle(mode);
+                        });
+                      },
               ),
-              selected: current == mode,
-              showCheckmark: false,
-              color: isEInk
-                  ? WidgetStateProperty.resolveWith((states) =>
-                      states.contains(WidgetState.selected)
-                          ? Colors.black
-                          : Colors.white)
-                  : null,
-              shape: isEInk
-                  ? const RoundedRectangleBorder(
+          ],
+        ),
+        if (isEInk) ...[
+          const SizedBox(height: 8),
+          Container(
+            key: const ValueKey('eink-page-turn-locked-banner'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: Colors.black, width: 1.2),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.eInkPageTurnLockedTip,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.black,
+                        height: 1.35,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey('style-eink-manual-refresh-btn'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: Colors.black,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.black, width: 1.2),
+                    shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.zero,
-                    )
-                  : null,
-              side: isEInk
-                  ? const BorderSide(color: Colors.black, width: 1.2)
-                  : null,
-              labelStyle: isEInk
-                  ? TextStyle(
-                      color: current == mode ? Colors.white : Colors.black,
-                      fontWeight:
-                          current == mode ? FontWeight.w700 : FontWeight.w500,
-                    )
-                  : null,
-              onSelected: (_) {
-                setState(() {
-                  Prefs().pageTurnStyle = mode;
-                  epubPlayerKey.currentState?.changePageTurnStyle(mode);
-                });
-              },
+                    ),
+                  ),
+                  onPressed: () {
+                    unawaited(
+                      widget.epubPlayerKey.currentState
+                          ?.triggerEInkFullRefresh(manual: true),
+                    );
+                  },
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(l10n.eInkManualFullRefresh),
+                ),
+              ],
             ),
           ),
-          if (mode != PageTurn.values.last) const SizedBox(width: 8),
         ],
       ],
     );
   }
 
   Widget fontSelectorRow() {
-    FontModel font = fonts().firstWhere(
+    final availableFonts = fonts();
+    FontModel font = availableFonts.firstWhere(
         (element) => element.path == Prefs().font.path,
         orElse: () => FontModel(
             label: L10n.of(context).followBook, name: 'book', path: 'book'));
@@ -273,7 +335,7 @@ class StyleWidgetState extends State<StyleWidget> {
             Prefs().font = selected;
           }
         },
-        dropdownMenuEntries: fonts()
+        dropdownMenuEntries: availableFonts
             .map((item) => DropdownMenuEntry(
                   value: item,
                   label: item.label,
@@ -374,7 +436,8 @@ class StyleWidgetState extends State<StyleWidget> {
     return Row(
       children: [
         OutlinedButton(
-          onPressed: enabled ? () => applyFontSize(bookStyle.fontSize - 0.1) : null,
+          onPressed:
+              enabled ? () => applyFontSize(bookStyle.fontSize - 0.1) : null,
           style: stepBtnStyle,
           child: const Text('A-'),
         ),
@@ -389,7 +452,8 @@ class StyleWidgetState extends State<StyleWidget> {
           ),
         ),
         OutlinedButton(
-          onPressed: enabled ? () => applyFontSize(bookStyle.fontSize + 0.1) : null,
+          onPressed:
+              enabled ? () => applyFontSize(bookStyle.fontSize + 0.1) : null,
           style: stepBtnStyle,
           child: const Text('A+'),
         ),
@@ -603,7 +667,8 @@ class _ThemeChangeWidgetState extends State<ThemeChangeWidget> {
             TextButton(
               child: const Text('OK'),
               onPressed: () {
-                Navigator.of(context).pop(pickedColor.value.toRadixString(16));
+                Navigator.of(context)
+                    .pop(pickedColor.toARGB32().toRadixString(16));
               },
             ),
           ],
@@ -611,6 +676,6 @@ class _ThemeChangeWidgetState extends State<ThemeChangeWidget> {
       },
     );
 
-    return pickedColor.value.toRadixString(16);
+    return pickedColor.toARGB32().toRadixString(16);
   }
 }

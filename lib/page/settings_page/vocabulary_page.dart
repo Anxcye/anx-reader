@@ -4,15 +4,15 @@ import 'package:anx_reader/models/vocabulary_item.dart';
 import 'package:anx_reader/providers/vocabulary.dart';
 import 'package:anx_reader/service/dictionary/pronunciation_player.dart';
 import 'package:anx_reader/service/vocabulary_webdav_sync_service.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/utils/toast/common.dart';
-import 'package:anx_reader/widgets/common/container/filled_container.dart';
-import 'package:anx_reader/widgets/settings/settings_section.dart';
-import 'package:anx_reader/widgets/settings/settings_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class VocabularyPage extends ConsumerStatefulWidget {
-  const VocabularyPage({super.key});
+  const VocabularyPage({super.key, this.controller});
+
+  final ScrollController? controller;
 
   @override
   ConsumerState<VocabularyPage> createState() => _VocabularyPageState();
@@ -20,6 +20,9 @@ class VocabularyPage extends ConsumerStatefulWidget {
 
 class _VocabularyPageState extends ConsumerState<VocabularyPage> {
   bool _dueOnly = false;
+  bool _flashcardMode = false;
+  int _flashcardIndex = 0;
+  bool _flashcardRevealed = false;
   bool _isBackingUp = false;
   bool _isSyncing = false;
   final Set<String> _expandedIds = {};
@@ -28,101 +31,241 @@ class _VocabularyPageState extends ConsumerState<VocabularyPage> {
   Widget build(BuildContext context) {
     final vocabularyState = ref.watch(vocabularyProvider);
     final summaryState = ref.watch(vocabularySummaryProvider);
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = tokens.isEInk;
+    final isZh = _isChineseLocale(context);
+    final hasItems = vocabularyState.valueOrNull?.isNotEmpty ?? false;
 
-    return settingsSections(
-      sections: [
-        CustomSettingsSection(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-            child: _VocabularySummary(summaryState: summaryState),
+    return ColoredBox(
+      color: tokens.bgCanvas,
+      child: ListView(
+        controller: widget.controller,
+        physics: isEInk ? const ClampingScrollPhysics() : null,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          _VocabularySummary(
+            summaryState: summaryState,
+            tokens: tokens,
           ),
-        ),
-        CustomSettingsSection(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: _VocabularyWebdavPanel(
-              webdavEnabled: Prefs().webdavStatus,
-              isBackingUp: _isBackingUp,
-              isSyncing: _isSyncing,
-              onBackup: _backupToWebdav,
-              onSync: _syncWithWebdav,
-            ),
+          const SizedBox(height: 12),
+          _VocabularyWebdavPanel(
+            webdavEnabled: Prefs().webdavStatus,
+            isBackingUp: _isBackingUp,
+            isSyncing: _isSyncing,
+            tokens: tokens,
+            onBackup: _backupToWebdav,
+            onSync: _syncWithWebdav,
           ),
-        ),
-        CustomSettingsSection(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  icon: const Icon(Icons.list_alt_outlined),
-                  label: Text(L10n.of(context).vocabularyAllWords),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    icon: const Icon(Icons.list_alt_outlined),
+                    label: Text(L10n.of(context).vocabularyAllWords),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: const Icon(Icons.schedule_outlined),
+                    label: Text(L10n.of(context).vocabularyDueReview),
+                  ),
+                ],
+                selected: {_dueOnly},
+                onSelectionChanged: (selection) {
+                  final dueOnly = selection.first;
+                  setState(() {
+                    _dueOnly = dueOnly;
+                    _flashcardIndex = 0;
+                    _flashcardRevealed = false;
+                    _expandedIds.clear();
+                  });
+                  ref.read(vocabularyProvider.notifier).load(dueOnly: dueOnly);
+                },
+              ),
+              if (hasItems)
+                OutlinedButton.icon(
+                  key: const ValueKey('vocabulary-flashcard-mode-btn'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size(tokens.minTapTarget, tokens.minTapTarget),
+                    foregroundColor:
+                        _flashcardMode ? tokens.accentPrimary : tokens.textPrimary,
+                    backgroundColor: isEInk
+                        ? (_flashcardMode ? Colors.black : Colors.white)
+                        : (_flashcardMode
+                            ? tokens.accentPrimary.withValues(alpha: 0.12)
+                            : tokens.bgSurface),
+                    side: BorderSide(
+                      color: isEInk ? Colors.black : tokens.borderHairline,
+                      width: tokens.borderWidth,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.cardRadius),
+                    ),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _flashcardMode = !_flashcardMode;
+                      _flashcardIndex = 0;
+                      _flashcardRevealed = false;
+                    });
+                  },
+                  icon: Icon(
+                    _flashcardMode
+                        ? Icons.view_agenda_outlined
+                        : Icons.style_outlined,
+                    size: 18,
+                    color: isEInk
+                        ? (_flashcardMode ? Colors.white : Colors.black)
+                        : (_flashcardMode
+                            ? tokens.accentPrimary
+                            : tokens.textPrimary),
+                  ),
+                  label: Text(
+                    _flashcardMode
+                        ? (isZh ? '列表视图' : 'Card List')
+                        : (isZh ? '闪卡速记' : 'Flashcards'),
+                    style: TextStyle(
+                      color: isEInk
+                          ? (_flashcardMode ? Colors.white : Colors.black)
+                          : (_flashcardMode
+                              ? tokens.accentPrimary
+                              : tokens.textPrimary),
+                    ),
+                  ),
                 ),
-                ButtonSegment(
-                  value: true,
-                  icon: const Icon(Icons.schedule_outlined),
-                  label: Text(L10n.of(context).vocabularyDueReview),
-                ),
-              ],
-              selected: {_dueOnly},
-              onSelectionChanged: (selection) {
-                final dueOnly = selection.first;
-                setState(() {
-                  _dueOnly = dueOnly;
-                  _expandedIds.clear();
-                });
-                ref.read(vocabularyProvider.notifier).load(dueOnly: dueOnly);
-              },
-            ),
+            ],
           ),
-        ),
-        CustomSettingsSection(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-            child: vocabularyState.when(
-              data: (items) {
-                if (items.isEmpty) {
-                  return _EmptyVocabulary(dueOnly: _dueOnly);
-                }
+          const SizedBox(height: 12),
+          vocabularyState.when(
+            data: (items) {
+              if (items.isEmpty) {
+                return _EmptyVocabulary(dueOnly: _dueOnly, tokens: tokens);
+              }
 
-                return _VocabularyCardFlow(
+              if (_flashcardMode) {
+                final safeIndex = _flashcardIndex.clamp(0, items.length - 1);
+                return _VocabularyFlashcardDeck(
+                  key: const ValueKey('vocabulary-flashcard-deck'),
                   items: items,
-                  expandedIds: _expandedIds,
-                  onToggle: _toggleExpanded,
-                  onHard: (item) => _review(
+                  index: safeIndex,
+                  revealed: _flashcardRevealed,
+                  tokens: tokens,
+                  isZh: isZh,
+                  onToggleReveal: () => setState(() {
+                    _flashcardRevealed = !_flashcardRevealed;
+                  }),
+                  onPrev: safeIndex > 0
+                      ? () => setState(() {
+                            _flashcardIndex = safeIndex - 1;
+                            _flashcardRevealed = false;
+                          })
+                      : null,
+                  onNext: safeIndex < items.length - 1
+                      ? () => setState(() {
+                            _flashcardIndex = safeIndex + 1;
+                            _flashcardRevealed = false;
+                          })
+                      : null,
+                  onHard: (item) => _reviewFlashcard(
+                    item.id,
+                    safeIndex,
                     () => ref.read(vocabularyProvider.notifier).markHard(item),
                   ),
-                  onFamiliar: (item) => _review(
-                    () => ref
-                        .read(vocabularyProvider.notifier)
-                        .markFamiliar(item),
+                  onFamiliar: (item) => _reviewFlashcard(
+                    item.id,
+                    safeIndex,
+                    () =>
+                        ref.read(vocabularyProvider.notifier).markFamiliar(item),
                   ),
-                  onMastered: (item) => _review(
-                    () => ref
-                        .read(vocabularyProvider.notifier)
-                        .markMastered(item),
+                  onMastered: (item) => _reviewFlashcard(
+                    item.id,
+                    safeIndex,
+                    () =>
+                        ref.read(vocabularyProvider.notifier).markMastered(item),
                     message: L10n.of(context).vocabularyMarkedMastered,
                   ),
-                  onRemove: (item) => _review(
-                    () => ref.read(vocabularyProvider.notifier).remove(item),
-                    message: L10n.of(context).vocabularyRemoved,
-                  ),
                 );
-              },
-              error: (error, stackTrace) => FilledContainer(
-                padding: const EdgeInsets.all(16),
-                child: Text('${L10n.of(context).commonFailed}: $error'),
+              }
+
+              return _VocabularyCardFlow(
+                items: items,
+                expandedIds: _expandedIds,
+                onToggle: _toggleExpanded,
+                onHard: (item) => _review(
+                  () => ref.read(vocabularyProvider.notifier).markHard(item),
+                ),
+                onFamiliar: (item) => _review(
+                  () => ref
+                      .read(vocabularyProvider.notifier)
+                      .markFamiliar(item),
+                ),
+                onMastered: (item) => _review(
+                  () => ref
+                      .read(vocabularyProvider.notifier)
+                      .markMastered(item),
+                  message: L10n.of(context).vocabularyMarkedMastered,
+                ),
+                onRemove: (item) => _review(
+                  () => ref.read(vocabularyProvider.notifier).remove(item),
+                  message: L10n.of(context).vocabularyRemoved,
+                ),
+              );
+            },
+            error: (error, stackTrace) => Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: tokens.bgSurface,
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                border: Border.all(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
+              child: Text('${L10n.of(context).commonFailed}: $error'),
+            ),
+            loading: () => Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: isEInk
+                    ? Text(
+                        isZh ? '加载生词本…' : 'Loading vocabulary…',
+                        style: const TextStyle(color: Colors.black),
+                      )
+                    : const CircularProgressIndicator(),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
+  }
+
+  Future<void> _reviewFlashcard(
+    String reviewedId,
+    int currentIndex,
+    Future<void> Function() action, {
+    String? message,
+  }) async {
+    await _review(action, message: message);
+    if (!mounted) return;
+    final nextItems =
+        ref.read(vocabularyProvider).valueOrNull ?? const <VocabularyItem>[];
+    setState(() {
+      _flashcardRevealed = false;
+      if (nextItems.isEmpty) {
+        _flashcardIndex = 0;
+      } else if (!nextItems.any((e) => e.id == reviewedId)) {
+        _flashcardIndex = currentIndex.clamp(0, nextItems.length - 1);
+      } else {
+        _flashcardIndex = (currentIndex + 1) % nextItems.length;
+      }
+    });
   }
 
   void _toggleExpanded(String id) {
@@ -202,6 +345,7 @@ class _VocabularyWebdavPanel extends StatelessWidget {
     required this.webdavEnabled,
     required this.isBackingUp,
     required this.isSyncing,
+    required this.tokens,
     required this.onBackup,
     required this.onSync,
   });
@@ -209,17 +353,27 @@ class _VocabularyWebdavPanel extends StatelessWidget {
   final bool webdavEnabled;
   final bool isBackingUp;
   final bool isSyncing;
+  final AnxEditorialTokens tokens;
   final VoidCallback onBackup;
   final VoidCallback onSync;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isEInk = tokens.isEInk;
     final busy = isBackingUp || isSyncing;
     final enabled = webdavEnabled && !busy;
 
-    return FilledContainer(
+    return Container(
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tokens.bgSurface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -228,13 +382,14 @@ class _VocabularyWebdavPanel extends StatelessWidget {
               Icon(
                 Icons.cloud_sync_outlined,
                 size: 18,
-                color: theme.colorScheme.primary,
+                color: tokens.accentPrimary,
               ),
               const SizedBox(width: 8),
               Text(
                 _vocabularyWebdavTitle(context),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
+                  color: tokens.textPrimary,
                 ),
               ),
             ],
@@ -245,7 +400,7 @@ class _VocabularyWebdavPanel extends StatelessWidget {
                 ? _vocabularyWebdavEnabledTip(context)
                 : _vocabularyWebdavDisabledTip(context),
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: tokens.textSecondary,
               height: 1.45,
             ),
           ),
@@ -255,13 +410,18 @@ class _VocabularyWebdavPanel extends StatelessWidget {
             runSpacing: 10,
             children: [
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: Size(tokens.minTapTarget, isEInk ? tokens.minTapTarget : 40),
+                ),
                 onPressed: enabled ? onBackup : null,
                 icon: isBackingUp
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? (isEInk
+                        ? const Icon(Icons.hourglass_top_rounded, size: 16)
+                        : const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ))
                     : const Icon(Icons.cloud_upload_outlined),
                 label: Text(
                   isBackingUp
@@ -270,13 +430,18 @@ class _VocabularyWebdavPanel extends StatelessWidget {
                 ),
               ),
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: Size(tokens.minTapTarget, isEInk ? tokens.minTapTarget : 40),
+                ),
                 onPressed: enabled ? onSync : null,
                 icon: isSyncing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? (isEInk
+                        ? const Icon(Icons.hourglass_top_rounded, size: 16)
+                        : const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ))
                     : const Icon(Icons.sync_outlined),
                 label: Text(
                   isSyncing
@@ -293,9 +458,13 @@ class _VocabularyWebdavPanel extends StatelessWidget {
 }
 
 class _VocabularySummary extends StatelessWidget {
-  const _VocabularySummary({required this.summaryState});
+  const _VocabularySummary({
+    required this.summaryState,
+    required this.tokens,
+  });
 
   final AsyncValue<VocabularySummary> summaryState;
+  final AnxEditorialTokens tokens;
 
   @override
   Widget build(BuildContext context) {
@@ -308,6 +477,7 @@ class _VocabularySummary extends StatelessWidget {
                 label: L10n.of(context).vocabularyTotal,
                 value: summary.total.toString(),
                 icon: Icons.menu_book_outlined,
+                tokens: tokens,
               ),
             ),
             const SizedBox(width: 8),
@@ -316,6 +486,7 @@ class _VocabularySummary extends StatelessWidget {
                 label: L10n.of(context).vocabularyDueToday,
                 value: summary.due.toString(),
                 icon: Icons.schedule_outlined,
+                tokens: tokens,
               ),
             ),
             const SizedBox(width: 8),
@@ -324,6 +495,7 @@ class _VocabularySummary extends StatelessWidget {
                 label: L10n.of(context).vocabularyMastered,
                 value: summary.mastered.toString(),
                 icon: Icons.check_circle_outline,
+                tokens: tokens,
               ),
             ),
           ],
@@ -340,28 +512,45 @@ class _SummaryCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
+    required this.tokens,
   });
 
   final String label;
   final String value;
   final IconData icon;
+  final AnxEditorialTokens tokens;
 
   @override
   Widget build(BuildContext context) {
-    return FilledContainer(
+    return Container(
       padding: const EdgeInsets.all(12),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      decoration: BoxDecoration(
+        color: tokens.bgSurface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+          Icon(icon, size: 20, color: tokens.accentPrimary),
           const SizedBox(height: 8),
-          Text(value, style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: tokens.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: tokens.textSecondary,
+                ),
           ),
         ],
       ),
@@ -370,23 +559,250 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _EmptyVocabulary extends StatelessWidget {
-  const _EmptyVocabulary({required this.dueOnly});
+  const _EmptyVocabulary({
+    required this.dueOnly,
+    required this.tokens,
+  });
 
   final bool dueOnly;
+  final AnxEditorialTokens tokens;
 
   @override
   Widget build(BuildContext context) {
-    return FilledContainer(
+    return Container(
       padding: const EdgeInsets.all(24),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      decoration: BoxDecoration(
+        color: tokens.bgSurface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
+      ),
       child: Center(
         child: Text(
           dueOnly
               ? L10n.of(context).vocabularyNoDueWords
               : L10n.of(context).vocabularyEmpty,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: tokens.textSecondary,
+              ),
         ),
+      ),
+    );
+  }
+}
+
+class _VocabularyFlashcardDeck extends StatelessWidget {
+  const _VocabularyFlashcardDeck({
+    super.key,
+    required this.items,
+    required this.index,
+    required this.revealed,
+    required this.tokens,
+    required this.isZh,
+    required this.onToggleReveal,
+    required this.onPrev,
+    required this.onNext,
+    required this.onHard,
+    required this.onFamiliar,
+    required this.onMastered,
+  });
+
+  final List<VocabularyItem> items;
+  final int index;
+  final bool revealed;
+  final AnxEditorialTokens tokens;
+  final bool isZh;
+  final VoidCallback onToggleReveal;
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+  final ValueChanged<VocabularyItem> onHard;
+  final ValueChanged<VocabularyItem> onFamiliar;
+  final ValueChanged<VocabularyItem> onMastered;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = items[index];
+    final definition = _preferredDefinition(context, item);
+    final isEInk = tokens.isEInk;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tokens.bgSurface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(
+          color: isEInk ? Colors.black : tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                '${index + 1} / ${items.length}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: tokens.accentPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _FamiliarityChip(item: item),
+              const Spacer(),
+              IconButton(
+                constraints: BoxConstraints(
+                  minWidth: tokens.minTapTarget,
+                  minHeight: tokens.minTapTarget,
+                ),
+                onPressed: onPrev,
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              IconButton(
+                constraints: BoxConstraints(
+                  minWidth: tokens.minTapTarget,
+                  minHeight: tokens.minTapTarget,
+                ),
+                onPressed: onNext,
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            borderRadius: BorderRadius.circular(tokens.innerCardRadius),
+            splashFactory: isEInk ? NoSplash.splashFactory : null,
+            onTap: onToggleReveal,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.word,
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: tokens.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (_present(item.partOfSpeech)) ...[
+                        const SizedBox(width: 8),
+                        _Pill(label: item.partOfSpeech!),
+                      ],
+                    ],
+                  ),
+                  if (_present(item.phonetic)) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          item.phonetic!,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: tokens.accentPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        _PronunciationButton(item: item),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    item.sourceSentence,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.5,
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (!revealed)
+            FilledButton.tonal(
+              key: const ValueKey('vocabulary-flashcard-reveal-btn'),
+              style: FilledButton.styleFrom(
+                minimumSize: Size(tokens.minTapTarget, tokens.minTapTarget),
+                backgroundColor: isEInk ? Colors.white : null,
+                foregroundColor: isEInk ? Colors.black : null,
+                side: isEInk
+                    ? const BorderSide(color: Colors.black, width: 1.5)
+                    : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.innerCardRadius),
+                ),
+              ),
+              onPressed: onToggleReveal,
+              child: Text(isZh ? '显示释义' : 'Show Answer'),
+            )
+          else ...[
+            Divider(color: tokens.borderHairline, height: 24),
+            Text(
+              definition,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+                color: tokens.textPrimary,
+              ),
+            ),
+            if (_present(item.sourceSentenceTranslation)) ...[
+              const SizedBox(height: 8),
+              Text(
+                item.sourceSentenceTranslation!.trim(),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: tokens.textSecondary,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size(tokens.minTapTarget, tokens.minTapTarget),
+                  ),
+                  onPressed: () => onHard(item),
+                  icon: const Icon(Icons.refresh_outlined),
+                  label: Text(L10n.of(context).vocabularyHard),
+                ),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: Size(tokens.minTapTarget, tokens.minTapTarget),
+                  ),
+                  onPressed: () => onFamiliar(item),
+                  icon: const Icon(Icons.check_outlined),
+                  label: Text(L10n.of(context).vocabularyFamiliar),
+                ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: Size(tokens.minTapTarget, tokens.minTapTarget),
+                  ),
+                  onPressed: () => onMastered(item),
+                  icon: const Icon(Icons.done_all_outlined),
+                  label: Text(L10n.of(context).vocabularyMarkMastered),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -480,21 +896,29 @@ class _VocabularyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = tokens.isEInk;
     final definition = _preferredDefinition(context, item);
 
-    return FilledContainer(
-      padding: EdgeInsets.zero,
-      color: isExpanded
-          ? colorScheme.primaryContainer.withValues(alpha: 0.35)
-          : colorScheme.surfaceContainer,
+    return Container(
+      decoration: BoxDecoration(
+        color: isExpanded && !isEInk
+            ? tokens.accentPrimary.withValues(alpha: 0.08)
+            : tokens.bgSurface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(
+          color: isExpanded ? tokens.accentPrimary : tokens.borderHairline,
+          width: isEInk && isExpanded ? 2.0 : tokens.borderWidth,
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        splashFactory: isEInk ? NoSplash.splashFactory : null,
         onTap: onToggle,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: AnimatedSize(
-            duration: const Duration(milliseconds: 220),
+            duration: isEInk ? Duration.zero : const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: Column(
@@ -737,25 +1161,31 @@ class _DetailBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = AnxEditorialTokens.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: FilledContainer(
+      child: Container(
         padding: const EdgeInsets.all(12),
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+        decoration: BoxDecoration(
+          color: tokens.bgSubtle,
+          borderRadius: BorderRadius.circular(tokens.innerCardRadius),
+          border: tokens.isEInk
+              ? Border.all(color: Colors.black, width: 1.0)
+              : null,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, size: 16, color: colorScheme.primary),
+                Icon(icon, size: 16, color: tokens.accentPrimary),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     title,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: colorScheme.primary,
+                          color: tokens.accentPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                   ),
@@ -1011,8 +1441,8 @@ String _friendlySyncError(BuildContext context, Object error) {
 
   return switch (message) {
     'Vocabulary is disabled' => _isChineseLocale(context)
-        ? '请先在外观设置中开启单词本功能'
-        : 'Enable Vocabulary in Appearance settings first',
+        ? '请先在「首页与书架显示」设置中开启单词本功能'
+        : 'Enable Vocabulary in Home & Bookshelf settings first',
     'WebDAV is not enabled' => l10n.webdavWebdavNotEnabled,
     'Wi-Fi is required' => l10n.webdavOnlyWifi,
     'Please set WebDAV information first' => l10n.webdavSetInfoFirst,

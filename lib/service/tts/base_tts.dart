@@ -29,6 +29,12 @@ abstract class BaseTts {
   FutureOr<bool> Function(TtsSentenceDetail nextChapterFirst)?
       onChapterBoundaryReached;
 
+  /// Optional callback invoked when the engine enters or leaves buffering state.
+  void Function(bool isBuffering)? onBufferingChanged;
+
+  /// Optional callback invoked when synthesis or playback fails visibly.
+  void Function(String message)? onError;
+
   Future<void> init(
       Function getCurrentText, Function getNextText, Function getPrevText);
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/book_player/epub_player.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:flutter/material.dart';
 
 class ProgressWidget extends StatefulWidget {
@@ -21,7 +22,9 @@ class ProgressWidget extends StatefulWidget {
 
 class _ProgressWidgetState extends State<ProgressWidget> {
   Timer? _sliderTimer;
+  Timer? _chapterSyncTimer;
   double _readProgress = 0.0;
+  double? _originPercentage;
 
   @override
   void initState() {
@@ -33,6 +36,7 @@ class _ProgressWidgetState extends State<ProgressWidget> {
   @override
   void dispose() {
     _sliderTimer?.cancel();
+    _chapterSyncTimer?.cancel();
     super.dispose();
   }
 
@@ -40,13 +44,20 @@ class _ProgressWidgetState extends State<ProgressWidget> {
   Widget build(BuildContext context) {
     final player = widget.epubPlayerKey.currentState;
     final theme = Theme.of(context);
-    final isEInk = Prefs().isEInkMode;
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = Prefs().isEInkMode || tokens.isEInk;
     final chapterTitle = player?.chapterTitle ?? '';
     final currentPage = player?.chapterCurrentPage ?? 0;
     final totalPages = player?.chapterTotalPages ?? 0;
+    final isZh = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('zh');
+    final canUndoJump = _originPercentage != null &&
+        (_readProgress - _originPercentage!).abs() > 0.005;
     final navBtnStyle = isEInk
         ? IconButton.styleFrom(
-            minimumSize: const Size(48, 48),
+            minimumSize: Size(tokens.minTapTarget, tokens.minTapTarget),
             foregroundColor: Colors.black,
             backgroundColor: Colors.white,
             side: const BorderSide(color: Colors.black, width: 1.2),
@@ -72,7 +83,7 @@ class _ProgressWidgetState extends State<ProgressWidget> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: isEInk ? Colors.black : null,
+                    color: tokens.textPrimary,
                   ),
                 ),
               ),
@@ -80,7 +91,7 @@ class _ProgressWidgetState extends State<ProgressWidget> {
               Text(
                 '${(_readProgress * 100).toStringAsFixed(1)}%',
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: isEInk ? Colors.black : theme.colorScheme.primary,
+                  color: tokens.accentPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -93,12 +104,15 @@ class _ProgressWidgetState extends State<ProgressWidget> {
                 style: navBtnStyle,
                 icon: const Icon(Icons.chevron_left_rounded),
                 onPressed: () {
+                  _originPercentage ??= _readProgress;
                   player?.prevChapter();
-                  Future.delayed(const Duration(milliseconds: 220), () {
+                  _chapterSyncTimer?.cancel();
+                  _chapterSyncTimer =
+                      Timer(const Duration(milliseconds: 220), () {
                     if (!mounted) return;
                     setState(() {
-                      _readProgress = (player?.percentage ?? _readProgress)
-                          .clamp(0.0, 1.0);
+                      _readProgress =
+                          (player?.percentage ?? _readProgress).clamp(0.0, 1.0);
                     });
                   });
                 },
@@ -107,7 +121,9 @@ class _ProgressWidgetState extends State<ProgressWidget> {
                 child: Slider(
                   value: _readProgress.clamp(0.0, 1.0),
                   onChanged: (value) {
+                    _chapterSyncTimer?.cancel();
                     setState(() {
+                      _originPercentage ??= _readProgress;
                       _readProgress = value;
                     });
                     _sliderTimer?.cancel();
@@ -116,7 +132,9 @@ class _ProgressWidgetState extends State<ProgressWidget> {
                       () async {
                         await player?.goToPercentage(value);
                         if (!mounted) return;
-                        Future.delayed(const Duration(milliseconds: 250), () {
+                        _chapterSyncTimer?.cancel();
+                        _chapterSyncTimer =
+                            Timer(const Duration(milliseconds: 250), () {
                           if (mounted) setState(() {});
                         });
                       },
@@ -128,28 +146,79 @@ class _ProgressWidgetState extends State<ProgressWidget> {
                 style: navBtnStyle,
                 icon: const Icon(Icons.chevron_right_rounded),
                 onPressed: () {
+                  _originPercentage ??= _readProgress;
                   player?.nextChapter();
-                  Future.delayed(const Duration(milliseconds: 220), () {
+                  _chapterSyncTimer?.cancel();
+                  _chapterSyncTimer =
+                      Timer(const Duration(milliseconds: 220), () {
                     if (!mounted) return;
                     setState(() {
-                      _readProgress = (player?.percentage ?? _readProgress)
-                          .clamp(0.0, 1.0);
+                      _readProgress =
+                          (player?.percentage ?? _readProgress).clamp(0.0, 1.0);
                     });
                   });
                 },
               ),
             ],
           ),
+          if (canUndoJump)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 4),
+              child: OutlinedButton.icon(
+                key: const ValueKey('progress-undo-jump-btn'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tokens.accentPrimary,
+                  backgroundColor: isEInk ? Colors.white : tokens.bgSubtle,
+                  side: BorderSide(
+                    color: isEInk ? Colors.black : tokens.borderHairline,
+                    width: isEInk ? 1.2 : tokens.borderWidth,
+                  ),
+                  minimumSize: Size(
+                    tokens.minTapTarget,
+                    isEInk ? tokens.minTapTarget : 36,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(isEInk ? 0 : 999),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                onPressed: () async {
+                  final origin = _originPercentage;
+                  if (origin == null) return;
+                  final target = origin.clamp(0.0, 1.0);
+                  _sliderTimer?.cancel();
+                  _chapterSyncTimer?.cancel();
+                  setState(() {
+                    _readProgress = target;
+                    _originPercentage = null;
+                  });
+                  await player?.goToPercentage(target);
+                },
+                icon: const Icon(Icons.undo_rounded, size: 16),
+                label: Text(
+                  isZh
+                      ? L10n.of(context).readerUndoJump(
+                          ((_originPercentage! * 100).toStringAsFixed(1))
+                              .toString())
+                      : 'Undo jump · ${(_originPercentage! * 100).toStringAsFixed(1)}%',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
           SizedBox(height: isEInk ? 10 : 4),
           Container(
             padding: isEInk ? const EdgeInsets.only(top: 10) : EdgeInsets.zero,
-            decoration: isEInk
-                ? const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Colors.black, width: 1),
-                    ),
-                  )
-                : null,
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: isEInk ? Colors.black : tokens.borderHairline,
+                  width: isEInk ? 1 : tokens.borderWidth,
+                ),
+              ),
+            ),
             child: Row(
               children: [
                 ProgressDisplay(

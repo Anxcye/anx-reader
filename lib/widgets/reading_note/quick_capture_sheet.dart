@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/reading_note.dart';
 import 'package:anx_reader/widgets/reading_note/apple_notes_ui.dart';
 import 'package:anx_reader/widgets/settings/apple_settings_widgets.dart';
@@ -72,7 +73,7 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
                 ),
               ),
             Text(
-              '记笔记',
+              L10n.of(context).notesCapture,
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -83,7 +84,7 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              '点选动作即可快速保存，或补充你的文字想法',
+              L10n.of(context).notesCaptureHint,
               style: TextStyle(fontSize: 13, color: secondary),
             ),
             const SizedBox(height: 14),
@@ -91,21 +92,29 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _choice(Icons.format_quote_rounded, '只保存划线',
+                _choice(
+                    Icons.format_quote_rounded,
+                    L10n.of(context).notesSaveHighlightOnly,
                     ReadingNoteCaptureKind.highlight),
-                _choice(Icons.bolt_rounded, '这是重点',
+                _choice(Icons.bolt_rounded, L10n.of(context).notesMarkKeyPoint,
                     ReadingNoteCaptureKind.keyPoint),
-                _choice(Icons.help_outline_rounded, '我有疑问',
+                _choice(
+                    Icons.help_outline_rounded,
+                    L10n.of(context).notesAskQuestion,
                     ReadingNoteCaptureKind.question),
-                _choice(Icons.balance_outlined, '我不同意',
+                _choice(
+                    Icons.balance_outlined,
+                    L10n.of(context).notesMarkDisagree,
                     ReadingNoteCaptureKind.disagree),
-                _choice(Icons.task_alt_rounded, '可以实践',
+                _choice(
+                    Icons.task_alt_rounded,
+                    L10n.of(context).notesMarkActionable,
                     ReadingNoteCaptureKind.actionable),
-                _choice(Icons.inbox_outlined, '稍后整理',
+                _choice(Icons.inbox_outlined, L10n.of(context).notesLater,
                     ReadingNoteCaptureKind.later),
                 AppleNotesFilterPill(
                   icon: Icons.edit_note_rounded,
-                  label: '补充文字',
+                  label: L10n.of(context).notesAddText,
                   selected: _showInput,
                   onTap: () => setState(() => _showInput = true),
                 ),
@@ -114,14 +123,15 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
             if (_showInput) ...[
               const SizedBox(height: 14),
               AppleNoteSurfaceCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: TextField(
                   controller: _controller,
                   autofocus: true,
                   minLines: 3,
                   maxLines: 6,
-                  decoration: const InputDecoration(
-                    hintText: '记录你的想法…',
+                  decoration: InputDecoration(
+                    hintText: L10n.of(context).notesThoughtHint,
                     border: InputBorder.none,
                   ),
                 ),
@@ -145,7 +155,7 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
                       body: _controller.text.trim(),
                     ),
                   ),
-                  child: const Text('保存笔记'),
+                  child: Text(L10n.of(context).notesSave),
                 ),
               ),
             ],

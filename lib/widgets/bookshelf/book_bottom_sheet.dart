@@ -15,10 +15,12 @@ import 'package:anx_reader/service/convert_to_epub/txt/convert_from_txt.dart';
 import 'package:anx_reader/service/convert_to_epub/markdown/convert_from_markdown.dart';
 import 'package:anx_reader/service/md5_service.dart';
 import 'package:anx_reader/service/book.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/share_file.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
+import 'package:anx_reader/widgets/common/progressive_sheet.dart';
 import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:file_picker/file_picker.dart';
@@ -27,6 +29,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:path/path.dart' as p;
+
+enum _BookSheetOutcome { resume, detail }
+
+Future<void> showBookActionSheet(
+  BuildContext context,
+  Book book, {
+  WidgetRef? ref,
+}) async {
+  final outcome = await showProgressiveSheet<_BookSheetOutcome>(
+    context: context,
+    title: book.title,
+    initialDetent: SheetDetent.half,
+    halfFraction: 0.48,
+    fullFraction: 0.72,
+    showBuiltInChrome: true,
+    builder: (_) => BookBottomSheet(book: book),
+  );
+  if (!context.mounted || outcome == null) return;
+  switch (outcome) {
+    case _BookSheetOutcome.detail:
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BookDetail(book: book),
+        ),
+      );
+    case _BookSheetOutcome.resume:
+      final WidgetRef? effectiveRef =
+          ref ?? (context is WidgetRef ? context as WidgetRef : null);
+      if (effectiveRef != null) {
+        await pushToReadingPage(effectiveRef, context, book);
+      }
+  }
+}
 
 class BookBottomSheet extends ConsumerWidget {
   const BookBottomSheet({
@@ -39,7 +74,7 @@ class BookBottomSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> handleDelete(BuildContext context) async {
-      Navigator.pop(context);
+      final bookListNotifier = ref.read(bookListProvider.notifier);
       await bookDao.updateBook(Book(
         id: book.id,
         title: book.title,
@@ -55,25 +90,30 @@ class BookBottomSheet extends ConsumerWidget {
         createTime: book.createTime,
         updateTime: DateTime.now(),
       ));
-      ref.read(bookListProvider.notifier).refresh();
-      File(book.fileFullPath).delete();
-      File(book.coverFullPath).delete();
+      await bookListNotifier.refresh();
+      final bookFile = File(book.fileFullPath);
+      if (await bookFile.exists()) {
+        await bookFile.delete();
+      }
+      final coverFile = File(book.coverFullPath);
+      if (await coverFile.exists()) {
+        await coverFile.delete();
+      }
+      if (context.mounted) {
+        Navigator.of(context).pop();
+      }
     }
 
     void handleDetail(BuildContext context) {
-      Navigator.pop(context);
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => BookDetail(book: book),
-        ),
-      );
+      Navigator.of(context).pop(_BookSheetOutcome.detail);
     }
 
     void handleUpload(BuildContext context) {
+      final syncNotifier = ref.read(syncProvider.notifier);
+      final syncStatusNotifier = ref.read(syncStatusProvider.notifier);
       Future<void> core() async {
-        await ref.read(syncProvider.notifier).releaseBook(book);
-        ref.read(syncStatusProvider.notifier).refresh();
+        await syncNotifier.releaseBook(book);
+        syncStatusNotifier.refresh();
       }
 
       if (Prefs().shouldShowHint(HintKey.releaseLocalSpace)) {
@@ -120,7 +160,7 @@ class BookBottomSheet extends ConsumerWidget {
           ),
         );
       } else {
-        ref.read(syncProvider.notifier).releaseBook(book);
+        syncNotifier.releaseBook(book);
       }
     }
 
@@ -139,6 +179,8 @@ class BookBottomSheet extends ConsumerWidget {
     }
 
     Future<void> handleReplace(BuildContext context) async {
+      final l10n = L10n.of(context);
+      final bookListNotifier = ref.read(bookListProvider.notifier);
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.any,
         allowMultiple: false,
@@ -149,8 +191,7 @@ class BookBottomSheet extends ConsumerWidget {
       String extension =
           p.extension(newFile.name).replaceAll('.', '').toLowerCase();
       if (!allowBookExtensions.contains(extension)) {
-        AnxToast.show(
-            L10n.of(context).bookBottomSheetUnsupportedFileFormat(extension));
+        AnxToast.show(l10n.bookBottomSheetUnsupportedFileFormat(extension));
         return;
       }
 
@@ -253,92 +294,170 @@ class BookBottomSheet extends ConsumerWidget {
           }
         }
 
-        ref.read(bookListProvider.notifier).refresh();
-        if (context.mounted) Navigator.pop(context);
-
-        if (Prefs().webdavStatus) {
-          ref.read(syncProvider.notifier).syncData(SyncDirection.upload, ref);
+        await bookListNotifier.refresh();
+        if (context.mounted && Prefs().webdavStatus) {
+          ref.read(syncProvider.notifier).syncData(SyncDirection.upload, null);
         }
+        if (context.mounted) Navigator.pop(context);
       } catch (e) {
-        AnxToast.show(
-            L10n.of(context).bookBottomSheetReplaceFailed(e.toString()));
+        AnxToast.show(l10n.bookBottomSheetReplaceFailed(e.toString()));
       }
     }
 
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = tokens.isEInk;
+    final isZh = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('zh');
+    final pct = (book.readingPercentage * 100).clamp(0.0, 100.0);
+
     final actions = [
-      {
-        "icon": EvaIcons.share,
-        "text": L10n.of(context).shareFile,
-        "onTap": () => handleShare()
-      },
-      {
-        "icon": EvaIcons.refresh,
-        "text": L10n.of(context).bookBottomSheetReplaceFile,
-        "onTap": () => handleReplace(context)
-      },
-      {
-        "icon": EvaIcons.cloud_upload,
-        "text": L10n.of(context).bookSyncStatusReleaseSpace,
-        "onTap": () => handleUpload(context)
-      },
-      {
-        "icon": EvaIcons.more_vertical,
-        "text": L10n.of(context).notesPageDetail,
-        "onTap": () => handleDetail(context)
-      },
+      (
+        key: const ValueKey('book-sheet-detail-btn'),
+        icon: EvaIcons.info_outline,
+        text: L10n.of(context).notesPageDetail,
+        onTap: () => handleDetail(context),
+      ),
+      (
+        key: const ValueKey('book-sheet-share-btn'),
+        icon: EvaIcons.share,
+        text: L10n.of(context).shareFile,
+        onTap: () => handleShare(),
+      ),
+      (
+        key: const ValueKey('book-sheet-replace-btn'),
+        icon: EvaIcons.refresh,
+        text: L10n.of(context).bookBottomSheetReplaceFile,
+        onTap: () => handleReplace(context),
+      ),
+      (
+        key: const ValueKey('book-sheet-release-btn'),
+        icon: EvaIcons.cloud_upload,
+        text: L10n.of(context).bookSyncStatusReleaseSpace,
+        onTap: () => handleUpload(context),
+      ),
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      height: 100,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BookCover(book: book, width: 40),
-          const SizedBox(width: 10),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Text(book.title,
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-          ),
-          DeleteConfirm(
-            delete: () {
-              handleDelete(context);
-            },
-            deleteIcon: IconAndText(
-              icon: const Icon(EvaIcons.trash),
-              text: L10n.of(context).commonDelete,
-            ),
-            confirmIcon: IconAndText(
-              icon: const Icon(
-                EvaIcons.checkmark_circle_2,
-                color: Colors.red,
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: tokens.bgSubtle,
+              borderRadius: BorderRadius.circular(tokens.innerCardRadius),
+              border: Border.all(
+                color: isEInk ? Colors.black : tokens.borderHairline,
+                width: tokens.borderWidth,
               ),
-              text: L10n.of(context).commonConfirm,
+            ),
+            child: Row(
+              children: [
+                BookCover(
+                  book: book,
+                  width: 48,
+                  height: 68,
+                  radius: isEInk ? 0 : 6,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        book.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                      if (book.author.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          book.author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '${pct.toStringAsFixed(1)}%',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.accentPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        isEInk ? Colors.black : tokens.accentPrimary,
+                    foregroundColor: isEInk
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onPrimary,
+                    minimumSize: Size(
+                      tokens.minTapTarget,
+                      isEInk ? tokens.minTapTarget : 38,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(tokens.innerCardRadius),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop(_BookSheetOutcome.resume);
+                  },
+                  child: Text(isZh ? '续读' : 'Resume'),
+                ),
+              ],
             ),
           ),
-          PopupMenuButton(
-              itemBuilder: (context) {
-                return actions.map((action) {
-                  return PopupMenuItem(
-                      onTap: () {
-                        (action["onTap"] as Function())();
-                      },
-                      child: Row(
-                        children: [
-                          Icon(action["icon"] as IconData),
-                          const SizedBox(width: 8),
-                          Text(action["text"] as String),
-                        ],
-                      ));
-                }).toList();
+          const SizedBox(height: 8),
+          for (final action in actions)
+            ListTile(
+              key: action.key,
+              minVerticalPadding: isEInk ? 12 : 6,
+              leading: Icon(action.icon, color: tokens.textPrimary),
+              title: Text(action.text),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+              onTap: action.onTap,
+            ),
+          Divider(color: tokens.borderHairline, height: 20),
+          Center(
+            child: DeleteConfirm(
+              delete: () {
+                handleDelete(context);
               },
-              child: IconAndText(
-                icon: const Icon(EvaIcons.more_vertical),
-                text: L10n.of(context).more,
-              ))
+              deleteIcon: IconAndText(
+                icon: Icon(
+                  EvaIcons.trash,
+                  color: isEInk ? Colors.black : Colors.redAccent,
+                ),
+                text: L10n.of(context).commonDelete,
+              ),
+              confirmIcon: IconAndText(
+                icon: Icon(
+                  EvaIcons.checkmark_circle_2,
+                  color: isEInk ? Colors.black : Colors.red,
+                ),
+                text: L10n.of(context).commonConfirm,
+              ),
+            ),
+          ),
         ],
       ),
     );

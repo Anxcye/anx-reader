@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/reading_note.dart';
 import 'package:anx_reader/widgets/reading_note/apple_notes_ui.dart';
 import 'package:anx_reader/widgets/settings/apple_settings_widgets.dart';
@@ -41,12 +42,12 @@ class ReadingNoteCard extends StatelessWidget {
     final secondary = appleSecondaryLabelColor(context);
     final doc = item.document;
     final isFavorite = doc?.note.isFavorite == true;
-    final hasAiBlocks = doc?.blocks
-            .any((block) => block.type == ReadingNoteBlockType.ai) ==
-        true;
+    final hasAiBlocks =
+        doc?.blocks.any((block) => block.type == ReadingNoteBlockType.ai) ==
+            true;
     final tags = doc?.tags ?? const <ReadingNoteTag>[];
     final railColor = noteQuoteRailColor(context, item);
-    final timeText = formatNoteTimestamp(item.updatedAt);
+    final timeText = formatNoteTimestamp(context, item.updatedAt);
 
     final metaParts = <String>[
       if (showBookTitle && item.book.title.trim().isNotEmpty)
@@ -98,7 +99,9 @@ class ReadingNoteCard extends StatelessWidget {
               ],
               Expanded(
                 child: Text(
-                  metaLabel.isEmpty ? '阅读笔记' : metaLabel,
+                  metaLabel.isEmpty
+                      ? L10n.of(context).notesReadingNote
+                      : metaLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -139,7 +142,7 @@ class ReadingNoteCard extends StatelessWidget {
                 PopupMenuButton<String>(
                   padding: EdgeInsets.zero,
                   iconSize: 18,
-                  tooltip: '更多操作',
+                  tooltip: L10n.of(context).notesMoreActions,
                   icon: Icon(
                     Icons.more_horiz_rounded,
                     size: 18,
@@ -164,48 +167,48 @@ class ReadingNoteCard extends StatelessWidget {
                   itemBuilder: (ctx) => [
                     if (onJumpToSource != null &&
                         (item.cfi?.isNotEmpty ?? false))
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'source',
                         child: Row(
                           children: [
                             Icon(Icons.menu_book_outlined, size: 18),
                             SizedBox(width: 10),
-                            Text('回到原文'),
+                            Text(L10n.of(context).notesBackToSource),
                           ],
                         ),
                       ),
                     if (onShareExcerpt != null &&
                         (item.quote.trim().isNotEmpty ||
                             item.body.trim().isNotEmpty))
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'share',
                         child: Row(
                           children: [
                             Icon(Icons.ios_share_rounded, size: 18),
                             SizedBox(width: 10),
-                            Text('生成摘录分享图'),
+                            Text(L10n.of(context).notesShareExcerpt),
                           ],
                         ),
                       ),
                     if (onExport != null)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'export',
                         child: Row(
                           children: [
                             Icon(Icons.download_outlined, size: 18),
                             SizedBox(width: 10),
-                            Text('复制 / 导出本条'),
+                            Text(L10n.of(context).notesCopyExportSingle),
                           ],
                         ),
                       ),
                     if (onTrash != null)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'trash',
                         child: Row(
                           children: [
                             Icon(Icons.delete_outline_rounded, size: 18),
                             SizedBox(width: 10),
-                            Text('移到回收站'),
+                            Text(L10n.of(context).notesMoveTrashAction),
                           ],
                         ),
                       ),
@@ -217,8 +220,9 @@ class ReadingNoteCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               item.chapter.trim().isNotEmpty
-                  ? '书签位置 · ${item.chapter.trim()}'
-                  : '书签位置',
+                  ? L10n.of(context)
+                      .notesBookmarkChapter((item.chapter.trim()).toString())
+                  : L10n.of(context).notesBookmarkLocation,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -238,8 +242,7 @@ class ReadingNoteCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w600,
-                color:
-                    isEInk ? Colors.black : theme.colorScheme.onSurface,
+                color: isEInk ? Colors.black : theme.colorScheme.onSurface,
               ),
             ),
           ],
@@ -282,9 +285,8 @@ class ReadingNoteCard extends StatelessWidget {
                         ? const Color(0xFF2C2C2E)
                         : const Color(0xFFF5F5F7)),
                 borderRadius: BorderRadius.circular(isEInk ? 0 : 8),
-                border: isEInk
-                    ? Border.all(color: Colors.black, width: 1)
-                    : null,
+                border:
+                    isEInk ? Border.all(color: Colors.black, width: 1) : null,
               ),
               child: Text(
                 item.body.trim(),
@@ -308,14 +310,13 @@ class ReadingNoteCard extends StatelessWidget {
               children: [
                 if (hasAiBlocks)
                   _MetaPill(
-                    label: 'AI 已整理',
+                    label: L10n.of(context).notesAiOrganized,
                     icon: Icons.auto_awesome_outlined,
                     highlighted: true,
                   ),
                 for (final tag in tags.take(4))
                   _MetaPill(label: '#${tag.name}'),
-                if (tags.length > 4)
-                  _MetaPill(label: '+${tags.length - 4}'),
+                if (tags.length > 4) _MetaPill(label: '+${tags.length - 4}'),
               ],
             ),
           ],

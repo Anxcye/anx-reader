@@ -1,7 +1,9 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/service/tts/models/tts_session_state.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/widgets/settings/apple_settings_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
@@ -55,7 +57,8 @@ class _TtsMiniPlayerBarState extends State<TtsMiniPlayerBar>
 
   @override
   Widget build(BuildContext context) {
-    final isEInk = isSettingsEInkMode(context);
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = isSettingsEInkMode(context) || tokens.isEInk;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -71,28 +74,33 @@ class _TtsMiniPlayerBarState extends State<TtsMiniPlayerBar>
           return const SizedBox.shrink();
         }
 
-        final surfaceColor = isEInk
-            ? Colors.white
-            : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
-        final borderColor = isEInk
-            ? Colors.black
-            : (isDark
-                ? const Color(0xFF38383A)
-                : Colors.black.withValues(alpha: 0.08));
-        final textColor = isEInk ? Colors.black : theme.colorScheme.onSurface;
+        final surfaceColor = isEInk ? Colors.white : tokens.bgSurface;
+        final borderColor = tokens.borderHairline;
+        final textColor = tokens.textPrimary;
         final secondaryColor = appleSecondaryLabelColor(context);
         final rateLabel = '${session.rate.toStringAsFixed(1)}×';
-        final timerLabel = session.sleepTimerBadgeLabel;
-        final preview = session.currentText.trim().isNotEmpty
-            ? session.currentText.trim()
-            : (session.chapterTitle.trim().isNotEmpty
-                ? session.chapterTitle.trim()
-                : '正在听书');
+        final timerLabel = session
+            .sleepTimerBadgeLabelFor(L10n.of(context).readerTtsChapterEnd);
+        final preview = session.isBuffering
+            ? L10n.of(context).readerTtsSynthesizing
+            : (session.currentText.trim().isNotEmpty
+                ? session.currentText.trim()
+                : (session.chapterTitle.trim().isNotEmpty
+                    ? session.chapterTitle.trim()
+                    : L10n.of(context).readerTtsListening));
 
         return PointerInterceptor(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Contextual error recovery strip when synthesis fails
+              if (session.hasError) ...[
+                _ErrorRecoveryPill(
+                  message: session.errorMessage!,
+                  isEInk: isEInk,
+                ),
+                const SizedBox(height: 8),
+              ],
               // Contextual Free-Browse Return Bar when user manually turned pages
               if (!session.isFollowing) ...[
                 _FreeBrowseBar(isEInk: isEInk),
@@ -144,7 +152,7 @@ class _TtsMiniPlayerBarState extends State<TtsMiniPlayerBar>
                                 : _AnimatedWaveBars(
                                     controller: _waveController,
                                     playing: session.isPlaying,
-                                    color: theme.colorScheme.primary,
+                                    color: tokens.accentPrimary,
                                   ),
                           ),
                         ),
@@ -170,37 +178,44 @@ class _TtsMiniPlayerBarState extends State<TtsMiniPlayerBar>
                                 ),
                               ),
                               const SizedBox(height: 1),
-                              Row(
-                                children: [
-                                  Text(
-                                    '语速 $rateLabel',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: secondaryColor,
-                                    ),
+                              ClipRect(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        L10n.of(context).readerTtsRateBadge(
+                                            (rateLabel).toString()),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: secondaryColor,
+                                        ),
+                                      ),
+                                      if (timerLabel.isNotEmpty) ...[
+                                        Text(
+                                          L10n.of(context).readerTtsTimerBadge(
+                                              (timerLabel).toString()),
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: tokens.accentPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                      if (session.tapToRead) ...[
+                                        Text(
+                                          L10n.of(context).readerTtsTapBadge,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: secondaryColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                  if (timerLabel.isNotEmpty) ...[
-                                    Text(
-                                      ' · 定时 $timerLabel',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: isEInk
-                                            ? Colors.black
-                                            : theme.colorScheme.primary,
-                                      ),
-                                    ),
-                                  ],
-                                  if (session.tapToRead) ...[
-                                    Text(
-                                      ' · 点哪读哪',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: secondaryColor,
-                                      ),
-                                    ),
-                                  ],
-                                ],
+                                ),
                               ),
                             ],
                           ),
@@ -212,7 +227,9 @@ class _TtsMiniPlayerBarState extends State<TtsMiniPlayerBar>
                         height: 42,
                         child: IconButton(
                           padding: EdgeInsets.zero,
-                          tooltip: session.isPlaying ? '暂停' : '继续播放',
+                          tooltip: session.isPlaying
+                              ? L10n.of(context).readerTtsPause
+                              : L10n.of(context).readerTtsResume,
                           onPressed: () {
                             if (session.isPlaying) {
                               audioHandler.pause();
@@ -220,15 +237,28 @@ class _TtsMiniPlayerBarState extends State<TtsMiniPlayerBar>
                               audioHandler.play();
                             }
                           },
-                          icon: Icon(
-                            session.isPlaying
-                                ? Icons.pause_circle_filled_rounded
-                                : Icons.play_circle_filled_rounded,
-                            size: 32,
-                            color: isEInk
-                                ? Colors.black
-                                : theme.colorScheme.primary,
-                          ),
+                          icon: session.isBuffering
+                              ? (isEInk
+                                  ? Icon(
+                                      Icons.hourglass_top_rounded,
+                                      size: 22,
+                                      color: tokens.accentPrimary,
+                                    )
+                                  : SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: tokens.accentPrimary,
+                                      ),
+                                    ))
+                              : Icon(
+                                  session.isPlaying
+                                      ? Icons.pause_circle_filled_rounded
+                                      : Icons.play_circle_filled_rounded,
+                                  size: 32,
+                                  color: tokens.accentPrimary,
+                                ),
                         ),
                       ),
                       // Close / Stop button
@@ -237,7 +267,7 @@ class _TtsMiniPlayerBarState extends State<TtsMiniPlayerBar>
                         height: 42,
                         child: IconButton(
                           padding: EdgeInsets.zero,
-                          tooltip: '停止听书',
+                          tooltip: L10n.of(context).readerTtsStop,
                           onPressed: () => audioHandler.stop(),
                           icon: Icon(
                             Icons.close_rounded,
@@ -281,7 +311,8 @@ class _FreeBrowseBar extends StatelessWidget {
             decoration: BoxDecoration(
               color: isEInk ? Colors.black : theme.colorScheme.primary,
               borderRadius: radius,
-              border: isEInk ? Border.all(color: Colors.black, width: 1.5) : null,
+              border:
+                  isEInk ? Border.all(color: Colors.black, width: 1.5) : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -293,7 +324,7 @@ class _FreeBrowseBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '回到朗读处',
+                  L10n.of(context).readerTtsReturn,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -334,7 +365,7 @@ class _FreeBrowseBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '从当前页朗读',
+                  L10n.of(context).readerTtsReadHere,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -346,6 +377,74 @@ class _FreeBrowseBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ErrorRecoveryPill extends StatelessWidget {
+  const _ErrorRecoveryPill({
+    required this.message,
+    required this.isEInk,
+  });
+
+  final String message;
+  final bool isEInk;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isEInk ? Colors.white : theme.colorScheme.errorContainer,
+          borderRadius: BorderRadius.circular(isEInk ? 0 : 18),
+          border: Border.all(
+            color: isEInk ? Colors.black : theme.colorScheme.error,
+            width: isEInk ? 1.5 : 0.8,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              size: 16,
+              color: isEInk ? Colors.black : theme.colorScheme.onErrorContainer,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                message,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isEInk
+                      ? Colors.black
+                      : theme.colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () => TtsHandler().retryAfterError(),
+              child: Text(L10n.of(context).notesRetry),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () => TtsHandler().fallbackToSystemTts(),
+              child: Text(L10n.of(context).readerTtsSystem),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

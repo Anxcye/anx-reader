@@ -4,6 +4,7 @@ import 'package:anx_reader/enums/selection_menu_action.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/selection_snapshot.dart';
 import 'package:anx_reader/providers/ai_workspace.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:flutter/material.dart';
 
 String selectionActionLabel(
@@ -110,8 +111,9 @@ class ExcerptMenu extends StatelessWidget {
     final selection = controller.selection;
     if (selection == null) return const SizedBox.shrink();
     final l = L10n.of(context);
-    final isEInk = Prefs().eInkMode;
-    final minimum = isEInk ? 56.0 : 48.0;
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = Prefs().eInkMode || tokens.isEInk;
+    final minimum = isEInk ? 56.0 : tokens.minTapTarget;
     final adjusting = controller.selectionToolPage == SelectionToolPage.range;
     final hasIdea = existingIdeaPreview.trim().isNotEmpty;
     final inheritedTheme = Theme.of(context);
@@ -191,13 +193,13 @@ class ExcerptMenu extends StatelessWidget {
       data: theme,
       child: Material(
         color: bubbleBg,
-        elevation: isEInk ? 0 : 8,
+        elevation: isEInk ? 0 : tokens.elevation,
         shadowColor: Colors.black.withValues(alpha: 0.35),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(isEInk ? 0 : 14),
+          borderRadius: BorderRadius.circular(isEInk ? 0 : tokens.bubbleRadius),
           side: BorderSide(
             color: isEInk ? Colors.black : bubbleDivider,
-            width: isEInk ? 1.5 : 1,
+            width: isEInk ? 1.5 : tokens.borderWidth,
           ),
         ),
         clipBehavior: Clip.antiAlias,

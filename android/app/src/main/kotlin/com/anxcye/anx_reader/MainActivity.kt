@@ -48,9 +48,35 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            EINK_REFRESH_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getDeviceInfo" -> {
+                    try {
+                        result.success(EInkRefreshHelper.getDeviceInfo())
+                    } catch (e: Exception) {
+                        result.error("EINK_DEVICE_INFO_ERROR", e.message, null)
+                    }
+                }
+
+                "triggerFullRefresh" -> {
+                    try {
+                        result.success(EInkRefreshHelper.triggerFullRefresh(this))
+                    } catch (e: Exception) {
+                        result.error("EINK_REFRESH_ERROR", e.message, null)
+                    }
+                }
+
+                else -> result.notImplemented()
+            }
+        }
     }
 
     companion object {
         private const val INSTALL_INFO_CHANNEL = "com.anxcye.anx_reader/install_info"
+        private const val EINK_REFRESH_CHANNEL = "com.anxcye.anx_reader/eink_refresh"
     }
 }

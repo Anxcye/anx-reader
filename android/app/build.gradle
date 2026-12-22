@@ -47,6 +47,10 @@ android {
         main.java.srcDirs += 'src/main/kotlin'
     }
 
+    aaptOptions {
+        noCompress "onnx", "bin", "fst", "txt"
+    }
+
     defaultConfig {
         applicationId "com.anxcye.anx_reader"
         // You can update the following values to match your application needs.

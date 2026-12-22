@@ -32,10 +32,11 @@ class ReadingNoteAiReviewPage extends ConsumerWidget {
       ),
       body: SafeArea(
         child: organizer.when(
-          loading: () => const AppleNotesLoadingView(label: '正在加载整理建议…'),
+          loading: () => AppleNotesLoadingView(
+              label: L10n.of(context).notesLoadingAiSuggestions),
           error: (error, _) => AppleNotesEmptyState(
             icon: Icons.error_outline_rounded,
-            title: '加载失败',
+            title: L10n.of(context).notesLoadError,
             subtitle: error.toString(),
           ),
           data: (state) => _body(context, ref, state),
@@ -76,8 +77,8 @@ class ReadingNoteAiReviewPage extends ConsumerWidget {
     if (batch.status == ReadingNoteAiBatchStatus.failed) {
       return AppleNotesEmptyState(
         icon: Icons.error_outline_rounded,
-        title: 'AI 整理失败',
-        subtitle: batch.error ?? '请稍后重试',
+        title: L10n.of(context).notesAiFailed,
+        subtitle: batch.error ?? L10n.of(context).notesTryLater,
         action: SizedBox(
           height: 48,
           child: FilledButton.icon(
@@ -105,8 +106,13 @@ class ReadingNoteAiReviewPage extends ConsumerWidget {
           child: Row(children: [
             Expanded(
               child: Text(
-                '${state.suggestions.length} 条建议'
-                '${batch.remainingCount > 0 ? ' · 还有 ${batch.remainingCount} 条未处理' : ''}',
+                L10n.of(context).notesSuggestionCount(
+                    (state.suggestions.length).toString(),
+                    (batch.remainingCount > 0
+                            ? L10n.of(context).notesRemainingSuffix(
+                                batch.remainingCount.toString())
+                            : '')
+                        .toString()),
               ),
             ),
             if (batch.model?.isNotEmpty == true)
@@ -128,7 +134,7 @@ class ReadingNoteAiReviewPage extends ConsumerWidget {
                   leading: const Icon(Icons.queue_outlined),
                   title: Text(L10n.of(context)
                       .readingNoteAiRemaining(batch.remainingCount)),
-                  subtitle: const Text('本批完成后返回工作台，再次主动选择 AI 整理'),
+                  subtitle: Text(L10n.of(context).notesBatchCompleteHint),
                 ),
               ),
           ],
@@ -194,7 +200,8 @@ class ReadingNoteAiReviewPage extends ConsumerWidget {
           .read(readingNoteAiOrganizerProvider(book.id).notifier)
           .applyAll();
     } catch (error) {
-      if (context.mounted) AnxToast.show('应用失败：$error');
+      if (context.mounted)
+        AnxToast.show(L10n.of(context).notesApplyFailed((error).toString()));
     }
   }
 
@@ -209,7 +216,7 @@ class ReadingNoteAiReviewPage extends ConsumerWidget {
           .read(readingNoteAiOrganizerProvider(book.id).notifier)
           .undoBatch();
     } catch (_) {
-      if (context.mounted) AnxToast.show('部分笔记已被编辑，请从修订历史恢复');
+      if (context.mounted) AnxToast.show(L10n.of(context).notesSomeEdited);
     }
   }
 }
@@ -227,85 +234,85 @@ class _SuggestionCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.auto_awesome, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(suggestion.suggestedTitle.isEmpty
+                ? L10n.of(context).notesUntitledSuggestion
+                : suggestion.suggestedTitle),
+          ),
+          Text(_statusLabel(context, suggestion.status)),
+        ]),
+        if (suggestion.suggestedTitle.isNotEmpty)
+          _field(
+            context,
+            ref,
+            ReadingNoteAiAdoptableField.title,
+            L10n.of(context).readingNoteAiFieldTitle,
+            suggestion.suggestedTitle,
+            pending,
+          ),
+        if (suggestion.suggestedBody.isNotEmpty)
+          _field(
+            context,
+            ref,
+            ReadingNoteAiAdoptableField.aiBlock,
+            L10n.of(context).readingNoteAiFieldBody,
+            suggestion.suggestedBody,
+            pending,
+          ),
+        if (suggestion.suggestedTags.isNotEmpty)
+          _field(
+            context,
+            ref,
+            ReadingNoteAiAdoptableField.tags,
+            L10n.of(context).readingNoteAiFieldTags,
+            suggestion.suggestedTags.join(' · '),
+            pending,
+          ),
+        if (suggestion.existingTopicIds.isNotEmpty ||
+            suggestion.newTopics.isNotEmpty)
+          _field(
+            context,
+            ref,
+            ReadingNoteAiAdoptableField.topics,
+            L10n.of(context).readingNoteAiFieldTopics,
+            [
+              ...suggestion.existingTopicIds,
+              ...suggestion.newTopics.map((item) => item['title'])
+            ].join(' · '),
+            pending,
+          ),
+        const SizedBox(height: 8),
+        if (pending)
           Row(children: [
-            const Icon(Icons.auto_awesome, size: 18),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => notifier.ignore(suggestion),
+                child: Text(L10n.of(context).readingNoteAiIgnore),
+              ),
+            ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(suggestion.suggestedTitle.isEmpty
-                  ? '未命名整理建议'
-                  : suggestion.suggestedTitle),
-            ),
-            Text(_statusLabel(suggestion.status)),
-          ]),
-          if (suggestion.suggestedTitle.isNotEmpty)
-            _field(
-              context,
-              ref,
-              ReadingNoteAiAdoptableField.title,
-              L10n.of(context).readingNoteAiFieldTitle,
-              suggestion.suggestedTitle,
-              pending,
-            ),
-          if (suggestion.suggestedBody.isNotEmpty)
-            _field(
-              context,
-              ref,
-              ReadingNoteAiAdoptableField.aiBlock,
-              L10n.of(context).readingNoteAiFieldBody,
-              suggestion.suggestedBody,
-              pending,
-            ),
-          if (suggestion.suggestedTags.isNotEmpty)
-            _field(
-              context,
-              ref,
-              ReadingNoteAiAdoptableField.tags,
-              L10n.of(context).readingNoteAiFieldTags,
-              suggestion.suggestedTags.join(' · '),
-              pending,
-            ),
-          if (suggestion.existingTopicIds.isNotEmpty ||
-              suggestion.newTopics.isNotEmpty)
-            _field(
-              context,
-              ref,
-              ReadingNoteAiAdoptableField.topics,
-              L10n.of(context).readingNoteAiFieldTopics,
-              [
-                ...suggestion.existingTopicIds,
-                ...suggestion.newTopics.map((item) => item['title'])
-              ].join(' · '),
-              pending,
-            ),
-          const SizedBox(height: 8),
-          if (pending)
-            Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => notifier.ignore(suggestion),
-                  child: Text(L10n.of(context).readingNoteAiIgnore),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => _apply(context, notifier),
-                  child: Text(L10n.of(context).readingNoteAiApply),
-                ),
-              ),
-            ])
-          else if (suggestion.status == ReadingNoteAiSuggestionStatus.adopted)
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: () => _undo(context, notifier),
-                icon: const Icon(Icons.undo),
-                label: Text(L10n.of(context).readingNoteAiUndo),
+              child: FilledButton(
+                onPressed: () => _apply(context, notifier),
+                child: Text(L10n.of(context).readingNoteAiApply),
               ),
             ),
-        ]),
-      );
+          ])
+        else if (suggestion.status == ReadingNoteAiSuggestionStatus.adopted)
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: () => _undo(context, notifier),
+              icon: const Icon(Icons.undo),
+              label: Text(L10n.of(context).readingNoteAiUndo),
+            ),
+          ),
+      ]),
+    );
   }
 
   Widget _field(
@@ -335,7 +342,8 @@ class _SuggestionCard extends ConsumerWidget {
     try {
       await notifier.applyOne(suggestion);
     } catch (error) {
-      if (context.mounted) AnxToast.show('应用失败：$error');
+      if (context.mounted)
+        AnxToast.show(L10n.of(context).notesApplyFailed((error).toString()));
     }
   }
 
@@ -344,14 +352,17 @@ class _SuggestionCard extends ConsumerWidget {
     try {
       await notifier.undo(suggestion);
     } catch (_) {
-      if (context.mounted) AnxToast.show('笔记已被编辑，请从修订历史恢复');
+      if (context.mounted) AnxToast.show(L10n.of(context).notesEdited);
     }
   }
 
-  String _statusLabel(ReadingNoteAiSuggestionStatus status) => switch (status) {
-        ReadingNoteAiSuggestionStatus.pending => '待确认',
-        ReadingNoteAiSuggestionStatus.adopted => '已采用',
-        ReadingNoteAiSuggestionStatus.ignored => '已忽略',
-        ReadingNoteAiSuggestionStatus.archived => '已归档',
+  String _statusLabel(
+          BuildContext context, ReadingNoteAiSuggestionStatus status) =>
+      switch (status) {
+        ReadingNoteAiSuggestionStatus.pending => L10n.of(context).notesPending,
+        ReadingNoteAiSuggestionStatus.adopted => L10n.of(context).notesAdopted,
+        ReadingNoteAiSuggestionStatus.ignored => L10n.of(context).notesIgnored,
+        ReadingNoteAiSuggestionStatus.archived =>
+          L10n.of(context).notesArchived,
       };
 }

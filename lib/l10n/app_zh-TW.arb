@@ -905,5 +905,679 @@
   "readingLineReset": "恢復預設",
   "readingLinePreviewSample1": "山川異域，風月同天。細讀慢品，字裡行間皆風景。",
   "readingLinePreviewSample2": "支援點線、虛線與實線，可隨心調節透明度、粗細與大小。",
-  "readingLineBackToLayout": "排版"
+  "readingLineBackToLayout": "排版",
+  "notesActionable": "實踐",
+  "notesActive": "整理中",
+  "notesActiveReading": "主動閱讀",
+  "notesAdd": "新增",
+  "notesAddTag": "新增標籤",
+  "notesAddText": "補充文字",
+  "notesAdopted": "已採用",
+  "notesAiFailed": "AI 整理失敗",
+  "notesAiOrganize": "AI 整理",
+  "notesAiOrganized": "AI 已整理",
+  "notesAiPending": "AI 待審",
+  "notesAiProvenance": "AI 整理 · {arg0}",
+  "@notesAiProvenance": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesAiSession": "AI 會話",
+  "notesAiStartFailed": "AI 整理啟動失敗：{arg0}",
+  "@notesAiStartFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesAll": "全部",
+  "notesAllNotes": "全部筆記",
+  "notesAnsweredCount": "{arg0} 已回答",
+  "@notesAnsweredCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesApplyFailed": "應用失敗：{arg0}",
+  "@notesApplyFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesArchived": "已歸檔",
+  "notesAskQuestion": "我有疑問",
+  "notesBackToSource": "回到原文",
+  "notesBatchCompleteHint": "本批完成後返回工作臺，再次主動選擇 AI 整理",
+  "notesBatchManage": "批次管理 / 選擇匯出",
+  "notesBodyHint": "寫下你的思考、摘錄心得或待實踐要點…",
+  "notesBookDeleted": "原書已刪除，保留文字筆記",
+  "notesBookEmpty": "這本書還沒有筆記",
+  "notesBookEmptyHint": "在閱讀本書時選中文字，即可快速標重點或記想法",
+  "notesBookNoteCounts": "{arg0} 本書 · 共 {arg1} 條筆記",
+  "@notesBookNoteCounts": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesBookmarkChapter": "書籤位置 · {arg0}",
+  "@notesBookmarkChapter": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesBookmarkLocation": "書籤位置",
+  "notesByBook": "按書整理",
+  "notesByChapter": "按章節",
+  "notesCancel": "取消",
+  "notesCapture": "記筆記",
+  "notesCaptureHint": "點選動作即可快速儲存，或補充你的文字想法",
+  "notesCardCount": "{arg0} 張",
+  "@notesCardCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesChapterCount": "{arg0} 章",
+  "@notesChapterCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesChapterQuiz": "章節自測",
+  "notesChooseBook": "選擇一本書檢視筆記",
+  "notesChooseNote": "選擇一條筆記檢視與編輯",
+  "notesChooseTopic": "選擇知識主題",
+  "notesChooseTopicFirst": "已加入知識整理來源，請在閱讀教練中先保留一個主題",
+  "notesClearTagFilter": "清除標籤篩選",
+  "notesContinueAiReview": "繼續 AI 整理建議",
+  "notesContinueBook": "繼續閱讀本書",
+  "notesConvertThought": "轉為我的想法",
+  "notesCopyClipboard": "複製到剪貼簿",
+  "notesCopyExportSingle": "複製 / 匯出本條",
+  "notesCopyHint": "純文字格式，方便直接貼上",
+  "notesCopyToEdit": "複製編輯",
+  "notesCount": "{arg0} 條筆記",
+  "@notesCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesCountsWithFavorites": "{arg0} 條筆記 · {arg1} 條想法{arg2}",
+  "@notesCountsWithFavorites": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "notesCsvHint": "包含章節、原文、想法與時間戳",
+  "notesDelete": "刪除",
+  "notesDeleteConfirmBody": "永久刪除後無法恢復，原書中的劃線批註將保持不變。",
+  "notesDeleteConfirmTitle": "永久刪除筆記？",
+  "notesDeletePermanently": "永久刪除",
+  "notesDeleted": "已永久刪除",
+  "notesDeselectAll": "取消全選",
+  "notesDetail": "筆記詳情",
+  "notesDifficulty": "難點",
+  "notesDifficultyInbox": "難點暫存箱",
+  "notesDisagree": "異議",
+  "notesDone": "完成",
+  "notesEdited": "筆記已被編輯，請從修訂歷史恢復",
+  "notesEmpty": "還沒有閱讀筆記",
+  "notesEmptyHint": "在閱讀頁長按或滑動選中原文，即可記下劃線與想法",
+  "notesExport": "匯出",
+  "notesExportBook": "匯出本書筆記",
+  "notesExportCsv": "匯出表格 (.csv)",
+  "notesExportMarkdown": "匯出 Markdown (.md)",
+  "notesExportSelected": "匯出已選 {arg0} 條筆記",
+  "@notesExportSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesExportSingle": "匯出本條筆記",
+  "notesExportSummary": "《{arg0}》 · 共 {arg1} 條",
+  "@notesExportSummary": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesExportText": "匯出純文字 (.txt)",
+  "notesExportTitle": "匯出筆記",
+  "notesExportWholeBook": "匯出整書筆記",
+  "notesFavoriteCount": "{arg0} 收藏",
+  "@notesFavoriteCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesFavorited": "已收藏",
+  "notesFavorites": "收藏",
+  "notesFavoritesEmpty": "還沒有收藏的筆記",
+  "notesFavoritesEmptyHint": "點選筆記卡片右上角星標即可快速收藏",
+  "notesFilterTag": "按標籤篩選",
+  "notesFinishSaving": "完成儲存",
+  "notesFourQuestions": "四個主動問題",
+  "notesGenerateCard": "生成知識卡",
+  "notesGenerateExcerpt": "生成摘錄圖",
+  "notesHighlight": "劃線",
+  "notesIgnored": "已忽略",
+  "notesInbox": "未整理",
+  "notesInboxEmpty": "沒有待整理的筆記",
+  "notesInboxEmptyHint": "標記為「稍後整理」的筆記會匯聚在這裡",
+  "notesInspectionGuide": "檢視閱讀嚮導",
+  "notesItemCount": "{arg0} 條",
+  "@notesItemCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesJustNow": "剛剛",
+  "notesKeyPoint": "重點",
+  "notesKnowledgeCard": "知識卡",
+  "notesKnowledgeTopic": "知識主題",
+  "notesLater": "稍後整理",
+  "notesLoadBookFailed": "載入本書筆記失敗",
+  "notesLoadError": "載入失敗",
+  "notesLoadFailed": "載入筆記失敗",
+  "notesLoading": "正在載入筆記…",
+  "notesLoadingAiSuggestions": "正在載入整理建議…",
+  "notesLoadingBook": "正在載入本書筆記…",
+  "notesLoadingGeneric": "正在載入…",
+  "notesLoadingOutcomes": "正在載入主動閱讀成果…",
+  "notesLoadingTopics": "正在載入知識主題…",
+  "notesManageTags": "管理標籤",
+  "notesManual": "隨筆",
+  "notesMarkActionable": "可以實踐",
+  "notesMarkDisagree": "我不同意",
+  "notesMarkKeyPoint": "這是重點",
+  "notesMarkdownHint": "保留引用塊與章節層級，適合 Obsidian / Notion",
+  "notesMergeChapters": "合併同一章節標題",
+  "notesMinutesAgo": "{arg0} 分鐘前",
+  "@notesMinutesAgo": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMonthDay": "{arg0}月{arg1}日",
+  "@notesMonthDay": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMoreActions": "更多操作",
+  "notesMoveToTrash": "移入回收站",
+  "notesMoveTrashAction": "移到回收站",
+  "notesMyThoughts": "我的想法",
+  "notesNewTagHint": "輸入新標籤名…",
+  "notesNoBookMatches": "沒有匹配的書籍或筆記",
+  "notesNoChapterGroups": "暫無章節分組筆記",
+  "notesNoChapterMatches": "沒有匹配的章節筆記",
+  "notesNoMatches": "沒有匹配的筆記",
+  "notesNoSavedTopics": "還沒有已保留主題",
+  "notesNoSavedTopicsHint": "可在 AI 閱讀工作臺的知識整理中建立主題",
+  "notesNoShareQuote": "暫無可分享的摘錄內容",
+  "notesNothingToOrganize": "當前書籍還沒有可整理的筆記",
+  "notesOrganizationStatus": "整理狀態",
+  "notesOrganizeBookAi": "AI 整理本書筆記",
+  "notesOrganizeCurrentList": "整理本書當前列表",
+  "notesOrganizeInbox": "整理本書未整理筆記",
+  "notesOrganizeSelected": "整理已選筆記（{arg0} 條）",
+  "@notesOrganizeSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesOutcomes": "成果",
+  "notesOutcomesLoadFailed": "主動閱讀成果載入失敗",
+  "notesPending": "待確認",
+  "notesQuestion": "疑問",
+  "notesReadingLinks": "主動閱讀關聯",
+  "notesReadingNote": "閱讀筆記",
+  "notesRestore": "恢復筆記",
+  "notesRestored": "已恢復筆記",
+  "notesRetry": "重試",
+  "notesSave": "儲存筆記",
+  "notesSaveFailedRetry": "儲存失敗 · 點選重試",
+  "notesSaveHighlightOnly": "只儲存劃線",
+  "notesSaved": "已儲存",
+  "notesSaving": "正在儲存…",
+  "notesSearchAll": "搜尋書名、章節、劃線或想法…",
+  "notesSearchBook": "搜尋本書劃線、想法或章節…",
+  "notesSelect": "選擇",
+  "notesSelectAll": "全選",
+  "notesSelectedCount": "已選擇 {arg0} 條",
+  "@notesSelectedCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSelectedShort": "已選 {arg0} 條",
+  "@notesSelectedShort": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesShareExcerpt": "生成摘錄分享圖",
+  "notesShareImage": "分享圖",
+  "notesSomeEdited": "部分筆記已被編輯，請從修訂歷史恢復",
+  "notesSourceCount": "{arg0} 條來源",
+  "@notesSourceCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSourceGuide": "檢視嚮導",
+  "notesSourceHighlight": "原文劃線",
+  "notesSourceUnavailable": "原位置不可用",
+  "notesSourceUnavailableSnapshot": "原位置不可用，已保留文字快照",
+  "notesStartHint": "在閱讀頁長按或滑動選中原文即可開始記錄",
+  "notesSuggestionCount": "{arg0} 條建議{arg1}",
+  "@notesSuggestionCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTagSelectionHint": "點選快速選擇或取消",
+  "notesTags": "標籤",
+  "notesTextHint": "通用簡潔文字檔案",
+  "notesThoughtCount": "{arg0} 條想法",
+  "@notesThoughtCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesThoughtHint": "記錄你的想法…",
+  "notesTimeline": "時間流",
+  "notesTitle": "筆記",
+  "notesTitleHint": "新增標題（可選）",
+  "notesTodayTime": "今天 {arg0}:{arg1}",
+  "@notesTodayTime": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTopicSelected": "已選擇“{arg0}”，請在閱讀教練中確認生成",
+  "@notesTopicSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTopics": "主題",
+  "notesTopicsLoadFailed": "主題載入失敗",
+  "notesTotalCount": "共 {arg0} 條筆記",
+  "@notesTotalCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTrash": "回收站",
+  "notesTrashEmpty": "回收站為空",
+  "notesTrashEmptyHint": "移入回收站的筆記會暫存在這裡，支援隨時恢復",
+  "notesTrashed": "已移入回收站",
+  "notesTrashedCount": "已將 {arg0} 條筆記移入回收站",
+  "@notesTrashedCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTryFilters": "試試更換關鍵詞或切換篩選條件",
+  "notesTryKeywords": "試試更換關鍵詞",
+  "notesTryLater": "請稍後重試",
+  "notesTrySearch": "試試更換搜尋關鍵詞",
+  "notesUnchaptered": "未分章節",
+  "notesUntitledSuggestion": "未命名整理建議",
+  "readerTtsAdjust": "調節",
+  "readerTtsAmbient": "氛圍白噪音",
+  "readerTtsAmbientVolume": "氛圍音量",
+  "readerTtsBackToSentence": "回到當前句",
+  "readerTtsBackToText": "回到正文",
+  "readerTtsBackgroundHighlight": "柔和底色高亮",
+  "readerTtsBackgroundListening": "後臺聽書中",
+  "readerTtsChapterFinished": "本章已朗讀完畢，已自動停止",
+  "readerTtsChapterProgress": "本章進度 {arg0} / {arg1} 句",
+  "@readerTtsChapterProgress": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsClose": "關閉",
+  "readerTtsCloseAudiobook": "關閉聽書",
+  "readerTtsContents": "章節目錄",
+  "readerTtsContentsCount": "章節目錄 ({arg0})",
+  "@readerTtsContentsCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsContinue": "繼續",
+  "readerTtsEnd": "結束聽書",
+  "readerTtsFineTune": "微調",
+  "readerTtsImmersive": "專注聽書",
+  "readerTtsListening": "正在聽書",
+  "readerTtsMinutes": "{arg0} 分鐘",
+  "@readerTtsMinutes": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsMore": "更多",
+  "readerTtsNextChapter": "下一章",
+  "readerTtsNextSentence": "下一句",
+  "readerTtsNoContents": "當前書籍暫無可用目錄",
+  "readerTtsOff": "不開啟",
+  "readerTtsPause": "暫停",
+  "readerTtsPlaybackFailed": "音訊播放失敗：{arg0}",
+  "@readerTtsPlaybackFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsPreparing": "正在準備原文朗讀…",
+  "readerTtsPrevChapter": "上一章",
+  "readerTtsPrevSentence": "上一句",
+  "readerTtsRate": "語速",
+  "readerTtsRateBadge": "語速 {arg0}",
+  "@readerTtsRateBadge": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsRateValue": "{arg0}× 語速",
+  "@readerTtsRateValue": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsReadHere": "從當前頁朗讀",
+  "readerTtsReadToChapterEnd": "讀完本章",
+  "readerTtsReadingRate": "朗讀語速 · {arg0}×",
+  "@readerTtsReadingRate": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsResume": "繼續播放",
+  "readerTtsReturn": "回到朗讀處",
+  "readerTtsSentencePreview": "第 {arg0} 句：{arg1}",
+  "@readerTtsSentencePreview": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsSleepTimer": "定時關閉",
+  "readerTtsStop": "停止聽書",
+  "readerTtsSwitchSystem": "切系統語音",
+  "readerTtsSynthesisFailed": "語音合成失敗",
+  "readerTtsSynthesizing": "正在合成語音…",
+  "readerTtsSystem": "系統",
+  "readerTtsSystemError": "系統朗讀異常：{arg0}",
+  "@readerTtsSystemError": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsSystemVoice": "系統語音",
+  "readerTtsTapBadge": " · 點哪讀哪",
+  "readerTtsTapRead": "點按正文跳轉朗讀",
+  "readerTtsTapReadHint": "開啟後聽書期間單擊任意句子即可從該句起讀",
+  "readerTtsTimeout": "語音合成超時，請檢查網路或服務狀態",
+  "readerTtsTimer": "定時",
+  "readerTtsTimerBadge": " · 定時 {arg0}",
+  "@readerTtsTimerBadge": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsTimerFinished": "定時關閉時間已到，已停止聽書",
+  "readerTtsTimerValue": "定時 {arg0}",
+  "@readerTtsTimerValue": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsUnderlineHighlight": "簡潔底部下劃線",
+  "readerTtsVoice": "聲音",
+  "readerTtsVolume": "音量",
+  "readerTtsWaiting": "等待朗讀開始…",
+  "readerTtsWordHighlight": "逐詞跟讀高亮",
+  "readingBarContents": "目錄",
+  "readingBarLayout": "排版",
+  "readingBarListen": "聽書",
+  "readingBarProgress": "進度",
+  "readingBarTheme": "主題",
+  "readingBrightnessLabel": "螢幕柔光",
+  "readingCatalogFilterAll": "全部",
+  "readingCatalogFilterBookmarks": "書籤",
+  "readingCatalogFilterHighlights": "劃線",
+  "readingCatalogFilterIdeas": "想法",
+  "readingCatalogNotesTab": "筆記與書籤",
+  "readingCatalogSearchTab": "搜本書",
+  "readingPageSwipeToTurnPageHint": "預設關閉：在文字上滑動選句，點選或使用音量鍵翻頁。連續滾動模式保留縱向滾動；開啟後恢復滑動翻頁。",
+  "readingQueryBackReturn": "返回原位",
+  "readingQuickAiContext": "聯絡全書",
+  "readingQuickAiExplain": "精講此段",
+  "readingQuickAiFactCheck": "核查背景",
+  "readingQuickAiToIdea": "轉為想法",
+  "readingThemeDayQuick": "日間模式",
+  "readingThemeNightQuick": "夜間模式",
+  "selectionAdjustShort": "微調",
+  "selectionAskAi": "問 AI",
+  "selectionDeleteHighlightAndIdea": "刪除劃線與想法",
+  "selectionDeleteIdeaOnly": "僅清空想法",
+  "selectionEditIdea": "改想法",
+  "selectionHighlighterStyle": "熒光筆",
+  "selectionIdeaPreviewLabel": "我的想法",
+  "selectionMenuSettingsTips": "選擇需要的功能並調整順序。當前場景可用的前五項直接顯示在氣泡工具條中，其餘收進“更多”。",
+  "selectionQuickTagTitle": "速記標籤（可選）",
+  "selectionRemoveHighlight": "取消劃線",
+  "selectionSearchInBook": "搜本書",
+  "selectionSquigglyStyle": "波浪線",
+  "selectionStraightUnderline": "直線",
+  "selectionWriteIdea": "寫想法",
+  "settingsAboutCommunity": "社群與連結",
+  "settingsAboutLegalAndDocs": "文件與協議",
+  "settingsAboutSupport": "更新與支援",
+  "settingsAdvancedHelpAndReset": "幫助與重置",
+  "settingsAdvancedNetworkAndRuntime": "網路與執行環境",
+  "settingsAiAssistant": "AI 與閱讀助手",
+  "settingsAiSectionChatAndAgent": "對話與閱讀智慧體",
+  "settingsAiSectionDeepAndWeb": "深度閱讀與聯網來源",
+  "settingsAiSectionPromptsAndCache": "提示詞、工具與快取",
+  "settingsDisplayAndAppearance": "顯示與外觀",
+  "settingsGeneralAndAdvanced": "通用與高階",
+  "settingsGroupAiAndLanguage": "智慧與語言",
+  "settingsGroupSyncAndData": "同步與資料",
+  "settingsGroupSystemAndAbout": "系統與關於",
+  "settingsGroupVisualAndReading": "視覺與閱讀",
+  "settingsNarrateAndListen": "聽書與朗讀",
+  "settingsReadingAndLayout": "閱讀與排版",
+  "settingsSearchNoResults": "未找到匹配的設定項",
+  "settingsSearchPlaceholder": "搜尋設定",
+  "settingsStatusDisabled": "未開啟",
+  "settingsStatusEnabled": "已開啟",
+  "settingsStatusRunning": "執行中",
+  "settingsStorageAndFiles": "儲存與檔案",
+  "settingsSyncAndBackup": "雲同步與備份",
+  "settingsTranslateAndDictionary": "翻譯與詞典",
+  "readerTtsChapterEnd": "本章末",
+  "notesBooksView": "按書",
+  "notesFavoriteSuffix": " · {arg0} 收藏",
+  "@notesFavoriteSuffix": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesRemainingSuffix": " · 還有 {arg0} 條未處理",
+  "@notesRemainingSuffix": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsRefreshManual": "手動",
+  "settingsClassicTurn": "經典翻頁",
+  "settingsPrecisionSelect": "精讀劃句",
+  "settingsVisualDisplay": "視覺與顯示",
+  "settingsReadingInteraction": "閱讀與互動",
+  "settingsAppearanceAndTheme": "外觀與主題",
+  "settingsDeviceEink": "顯示裝置與 E-INK",
+  "settingsHomeBookshelf": "首頁與書架顯示",
+  "settingsInteractionGestures": "互動與手勢",
+  "settingsTypographyRules": "排版與電子書規則",
+  "notesReadingAnnotation": "閱讀批註",
+  "notesFilter": "篩選",
+  "notesFiltered": "已篩選",
+  "readerUndoJump": "撤銷跳轉 · 回到 {arg0}%",
+  "@readerUndoJump": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerCollapseSheet": "收起半框",
+  "readerExpandSheet": "展開全框",
+  "readerEinkEnabled": "墨水屏高對比模式已啟用",
+  "readerEinkEnabledHint": "已鎖定純白底與純黑字，彩色主題、螢幕調光及背景圖已自動停用；切換回普通螢幕模式後將恢復原有配色。",
+  "readerExitEink": "切換回普通螢幕模式",
+  "eInkDriverNativeDetected": "已檢測到原生墨水屏驅動（{driver}）",
+  "@eInkDriverNativeDetected": {
+    "placeholders": {
+      "driver": {
+        "type": "String"
+      }
+    }
+  },
+  "eInkDriverSoftFallback": "當前使用通用軟全刷（黑→白閃幀清殘影）",
+  "eInkManualFullRefresh": "立即全刷",
+  "eInkManualFullRefreshTooltip": "全屏重新整理以清除墨水屏殘影",
+  "eInkPageTurnLockedTip": "墨水屏模式下已自動鎖定為無動畫以消除殘影；切回普通螢幕後恢復原設定。",
+  "eInkPreferNativeRefresh": "優先使用原生墨水屏重新整理",
+  "eInkPreferNativeRefreshTip": "支援廠商 EPD 驅動時優先呼叫硬體全刷，否則自動回退至通用黑閃軟全刷",
+  "eInkRefreshAfterImage": "翻離插圖頁自動全刷",
+  "eInkRefreshAfterImageTip": "離開包含大圖的頁面時自動清除圖片殘影",
+  "eInkRefreshInterval": "自動全刷間隔",
+  "eInkRefreshIntervalOff": "關閉",
+  "eInkRefreshIntervalPages": "每 {count} 頁",
+  "@eInkRefreshIntervalPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eInkRefreshOnChapterChange": "切章時自動全刷",
+  "eInkRefreshOnChapterChangeTip": "切換新章節時自動執行一次清殘影重新整理",
+  "eInkRefreshSettingsTitle": "水墨屏全刷與清殘影",
+  "eInkSoftRefreshDeep": "深清 (120ms)",
+  "eInkSoftRefreshDuration": "軟全刷黑閃時長",
+  "eInkSoftRefreshShort": "快速 (60ms)",
+  "eInkSoftRefreshStandard": "標準 (80ms)",
+  "eInkSwipeDiscreteHint": "墨水屏模式下滑動翻頁不跟手拖動，鬆手直接整頁切換以消除拖影",
+  "eInkTestFullRefresh": "測試全刷效果",
+  "pageTurnCover": "覆蓋翻頁",
+  "eInkSettingDisabledTip": "墨水屏顯示模式下暫不生效"
 }

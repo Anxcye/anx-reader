@@ -49,16 +49,14 @@ class _ThemeBrightnessWidgetState extends State<ThemeBrightnessWidget> {
   }
 
   void _toggleDayNight() {
-    final nextMode = Prefs().themeMode == ThemeMode.dark
-        ? ThemeMode.light
-        : ThemeMode.dark;
+    final nextMode =
+        Prefs().themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     Prefs().saveThemeModeToPrefs(
       nextMode == ThemeMode.dark ? 'dark' : 'light',
     );
     if (widget.themes.length >= 2) {
-      final target = nextMode == ThemeMode.dark
-          ? widget.themes[1]
-          : widget.themes[0];
+      final target =
+          nextMode == ThemeMode.dark ? widget.themes[1] : widget.themes[0];
       _applyTheme(target);
     } else {
       setState(() {});
@@ -96,7 +94,7 @@ class _ThemeBrightnessWidgetState extends State<ThemeBrightnessWidget> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '墨水屏高对比模式已启用',
+                          L10n.of(context).readerEinkEnabled,
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: Colors.black,
                             fontWeight: FontWeight.w700,
@@ -107,7 +105,7 @@ class _ThemeBrightnessWidgetState extends State<ThemeBrightnessWidget> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '已锁定纯白底与纯黑字，彩色主题、屏幕调光及背景图已自动停用；切换回普通屏幕模式后将恢复原有配色。',
+                    L10n.of(context).readerEinkEnabledHint,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: const Color(0xFF222222),
                       height: 1.4,
@@ -130,7 +128,7 @@ class _ThemeBrightnessWidgetState extends State<ThemeBrightnessWidget> {
                       setState(() {});
                     },
                     icon: const Icon(Icons.palette_outlined, size: 18),
-                    label: const Text('切换回普通屏幕模式'),
+                    label: Text(L10n.of(context).readerExitEink),
                   ),
                 ],
               ),

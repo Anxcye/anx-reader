@@ -3,7 +3,9 @@ import 'dart:math';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/models/storege_info_model.dart';
 import 'package:anx_reader/providers/storage_info.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/get_path/storage_migration.dart';
@@ -162,10 +164,21 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
   @override
   Widget build(BuildContext context) {
     final storageInfoAsync = ref.watch(storageInfoProvider);
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = tokens.isEInk;
+    final isZh = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('zh');
 
     Widget fileSizeTriling(String? size) {
+      if (storageInfoAsync.hasError) {
+        return const Text('--');
+      }
       if (size == null) {
-        return const CircularProgressIndicator.adaptive();
+        return isEInk
+            ? const Text('…', style: TextStyle(color: Colors.black))
+            : const CircularProgressIndicator.adaptive();
       }
       return Text(
         size,
@@ -174,8 +187,13 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
     }
 
     Widget cacheSizeTriling(String? size) {
+      if (storageInfoAsync.hasError) {
+        return const Text('--');
+      }
       if (size == null) {
-        return const CircularProgressIndicator.adaptive();
+        return isEInk
+            ? const Text('…', style: TextStyle(color: Colors.black))
+            : const CircularProgressIndicator.adaptive();
       }
       return ElevatedButton(
         onPressed: () async {
@@ -186,6 +204,11 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
       );
     }
 
+    final storageInfo = storageInfoAsync.whenOrNull(data: (value) => value);
+    final loadingIndicator = isEInk
+        ? const Center(child: Text('…', style: TextStyle(color: Colors.black)))
+        : const Center(child: CircularProgressIndicator.adaptive());
+
     return settingsSections(sections: [
       SettingsSection(
         title: Text(L10n.of(context).storageInfo),
@@ -193,31 +216,50 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
           CustomSettingsTile(
             child: Column(
               children: [
+                _StorageDistributionBar(
+                  key: const ValueKey('storage-distribution-bar'),
+                  storageInfoAsync: storageInfoAsync,
+                  onRetry: () => ref.invalidate(storageInfoProvider),
+                  tokens: tokens,
+                  isZh: isZh,
+                ),
                 ListTile(
                   title: Text(L10n.of(context).storageTotalSize),
-                  trailing:
-                      fileSizeTriling(storageInfoAsync.value?.totalSizeStr),
+                  trailing: fileSizeTriling(storageInfo?.totalSizeStr),
                 ),
                 ListTile(
                   title: Text(L10n.of(context).storageDatabaseFile),
-                  trailing:
-                      fileSizeTriling(storageInfoAsync.value?.databaseSizeStr),
+                  trailing: fileSizeTriling(storageInfo?.databaseSizeStr),
                 ),
                 ListTile(
                   title: Text(L10n.of(context).storageLogFile),
-                  trailing: fileSizeTriling(storageInfoAsync.value?.logSizeStr),
+                  trailing: fileSizeTriling(storageInfo?.logSizeStr),
                 ),
                 ListTile(
                   title: Text(L10n.of(context).storageCacheFile),
-                  trailing:
-                      cacheSizeTriling(storageInfoAsync.value?.cacheSizeStr),
+                  trailing: cacheSizeTriling(storageInfo?.cacheSizeStr),
+                ),
+                Padding(
+                  key: const ValueKey('storage-cache-safety-tip'),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      isZh
+                          ? '仅清理临时缓存，绝不删除已导入书籍、笔记与生词本。'
+                          : 'Clears temporary cache only — books, notes, and vocabulary are never deleted.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                  ),
                 ),
                 Column(
                   children: [
                     ListTile(
                       title: Text(L10n.of(context).storageDataFile),
-                      trailing: fileSizeTriling(
-                          storageInfoAsync.value?.dataFilesSizeStr),
+                      trailing: fileSizeTriling(storageInfo?.dataFilesSizeStr),
                     ),
                     Padding(
                       padding: const EdgeInsets.only(left: 20.0),
@@ -225,18 +267,16 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
                         children: [
                           ListTile(
                             title: Text(L10n.of(context).storageBookFile),
-                            trailing: fileSizeTriling(
-                                storageInfoAsync.value?.booksSizeStr),
+                            trailing: fileSizeTriling(storageInfo?.booksSizeStr),
                           ),
                           ListTile(
                             title: Text(L10n.of(context).storageCoverFile),
-                            trailing: fileSizeTriling(
-                                storageInfoAsync.value?.coverSizeStr),
+                            trailing:
+                                fileSizeTriling(storageInfo?.coverSizeStr),
                           ),
                           ListTile(
                             title: Text(L10n.of(context).storageFontFile),
-                            trailing: fileSizeTriling(
-                                storageInfoAsync.value?.fontSizeStr),
+                            trailing: fileSizeTriling(storageInfo?.fontSizeStr),
                           ),
                         ],
                       ),
@@ -395,8 +435,7 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
                               showDelete: false,
                               ref: ref,
                             ),
-                            loading: () => const Center(
-                                child: CircularProgressIndicator.adaptive()),
+                            loading: () => loadingIndicator,
                             error: (_, __) => Center(
                                 child: Text(L10n.of(context).commonError)),
                           ),
@@ -411,8 +450,7 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
                               showDelete: false,
                               ref: ref,
                             ),
-                            loading: () => const Center(
-                                child: CircularProgressIndicator.adaptive()),
+                            loading: () => loadingIndicator,
                             error: (_, __) => Center(
                                 child: Text(L10n.of(context).commonError)),
                           ),
@@ -427,8 +465,7 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
                               showDelete: true,
                               ref: ref,
                             ),
-                            loading: () => const Center(
-                                child: CircularProgressIndicator.adaptive()),
+                            loading: () => loadingIndicator,
                             error: (_, __) => Center(
                                 child: Text(L10n.of(context).commonError)),
                           ),
@@ -515,11 +552,182 @@ class DataFilesDetailTab extends StatelessWidget {
                   },
                 );
               }
-              return const Center(child: CircularProgressIndicator.adaptive());
+              if (snapshot.hasError) {
+                return Center(child: Text(L10n.of(context).commonFailed));
+              }
+              return Prefs().eInkMode
+                  ? const Center(
+                      child: Text('…', style: TextStyle(color: Colors.black)),
+                    )
+                  : const Center(child: CircularProgressIndicator.adaptive());
             },
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StorageDistributionBar extends StatelessWidget {
+  const _StorageDistributionBar({
+    super.key,
+    required this.storageInfoAsync,
+    required this.onRetry,
+    required this.tokens,
+    required this.isZh,
+  });
+
+  final AsyncValue<StorageInfoModel> storageInfoAsync;
+  final VoidCallback onRetry;
+  final AnxEditorialTokens tokens;
+  final bool isZh;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEInk = tokens.isEInk;
+    return storageInfoAsync.when(
+      loading: () => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text(
+          isZh ? '正在统计存储占用…' : 'Calculating storage usage…',
+          style: TextStyle(
+            fontSize: 12.5,
+            color: isEInk ? Colors.black : tokens.textSecondary,
+          ),
+        ),
+      ),
+      error: (_, __) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Row(
+          key: const ValueKey('storage-distribution-error'),
+          children: [
+            Expanded(
+              child: Text(
+                isZh ? '存储统计读取失败' : 'Failed to load storage info',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: isEInk ? Colors.black : tokens.accentPrimary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(isZh ? '重试' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+      data: (model) {
+        final segments = <(String, int, Color)>[
+          (
+            L10n.of(context).storageBookFile,
+            model.booksSize,
+            isEInk ? Colors.black : tokens.accentPrimary,
+          ),
+          (
+            L10n.of(context).storageFontFile,
+            model.fontSize,
+            isEInk ? Colors.white : tokens.accentWarm,
+          ),
+          (
+            L10n.of(context).storageCoverFile,
+            model.coverSize,
+            isEInk ? Colors.white : tokens.statusSuccess,
+          ),
+          (
+            L10n.of(context).storageDatabaseFile,
+            model.databaseSize,
+            isEInk ? Colors.white : tokens.statusWarning,
+          ),
+          (
+            isZh ? '缓存与日志' : 'Cache & Logs',
+            model.cacheSize + model.logSize,
+            isEInk ? Colors.white : tokens.textSecondary,
+          ),
+        ];
+        final total = segments.fold<int>(0, (sum, s) => sum + s.$2);
+        final active = segments.where((s) => s.$2 > 0).toList(growable: false);
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(isEInk ? 0 : 999),
+                child: Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: isEInk ? Colors.white : tokens.bgSubtle,
+                    border: isEInk
+                        ? Border.all(color: Colors.black, width: 1.2)
+                        : null,
+                  ),
+                  child: total <= 0
+                      ? const SizedBox.expand()
+                      : Row(
+                          children: [
+                            for (var i = 0; i < active.length; i++)
+                              Expanded(
+                                flex: max(1, (active[i].$2 * 1000) ~/ total),
+                                child: DecoratedBox(
+                                  position: DecorationPosition.foreground,
+                                  decoration: BoxDecoration(
+                                    border: isEInk && i > 0
+                                        ? const Border(
+                                            left: BorderSide(
+                                              color: Colors.black,
+                                              width: 1.2,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                  child: ColoredBox(
+                                    color: active[i].$3,
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 4,
+                children: [
+                  for (final seg in segments)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: seg.$3,
+                            border: isEInk
+                                ? Border.all(color: Colors.black, width: 0.8)
+                                : null,
+                            borderRadius: BorderRadius.circular(isEInk ? 0 : 2),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${seg.$1} ${model.formatSize(seg.$2)}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: isEInk ? Colors.black : tokens.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

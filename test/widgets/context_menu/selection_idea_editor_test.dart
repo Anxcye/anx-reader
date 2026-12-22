@@ -203,4 +203,38 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     expect(saved, 1);
   });
+
+  testWidgets(
+      'short thought stays calm in Half mode on tap and auto-expands only on long note',
+      (tester) async {
+    final controller = AiWorkspaceController(bookId: 3);
+    addTearDown(controller.dispose);
+    final sel = _sampleSelection();
+    controller.updateSelection(sel);
+    controller.openSelectionPanel(SelectionPanelPage.note);
+    expect(controller.sheetExpanded, isFalse);
+
+    await tester.pumpWidget(_wrap(SelectionIdeaEditor(
+      controller: controller,
+      target: sel,
+      chapterTitle: '第一章',
+      editorUnavailable: false,
+      onSave: () {},
+    )));
+    await tester.pumpAndSettle();
+
+    final field = find.byType(TextFormField);
+    await tester.tap(field);
+    await tester.pump();
+    expect(controller.sheetExpanded, isFalse);
+
+    await tester.enterText(field, '简短记录一下灵感');
+    await tester.pump();
+    expect(controller.sheetExpanded, isFalse);
+
+    final longText = List.filled(36, '深度思考这段话的论证结构。').join();
+    await tester.enterText(field, longText);
+    await tester.pump();
+    expect(controller.sheetExpanded, isTrue);
+  });
 }

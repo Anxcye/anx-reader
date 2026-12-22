@@ -2,12 +2,20 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/device_display_profile.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/settings/eink_refresh_settings.dart';
 import 'package:flutter/material.dart';
 
 class DeviceDisplayProfileCard extends StatefulWidget {
-  const DeviceDisplayProfileCard({super.key, this.compact = false});
+  const DeviceDisplayProfileCard({
+    super.key,
+    this.compact = false,
+    this.showRefreshSettings = true,
+    this.showCardFrame = true,
+  });
 
   final bool compact;
+  final bool showRefreshSettings;
+  final bool showCardFrame;
 
   @override
   State<DeviceDisplayProfileCard> createState() =>
@@ -98,21 +106,26 @@ class _DeviceDisplayProfileCardState extends State<DeviceDisplayProfileCard> {
               ),
             ],
           ),
+          if (isEInk && widget.showRefreshSettings)
+            const EInkRefreshSettingsSection(),
         ],
       ],
     );
 
     if (widget.compact) return content;
+    final body = Padding(
+      padding: const EdgeInsets.all(16),
+      child: content,
+    );
     return Semantics(
       container: true,
       label: l10n.settingsDeviceDisplayProfile,
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: content,
-        ),
-      ),
+      child: widget.showCardFrame
+          ? Card(
+              margin: EdgeInsets.zero,
+              child: body,
+            )
+          : body,
     );
   }
 }

@@ -1380,5 +1380,619 @@
   "readingLineReset": "恢复默认",
   "readingLinePreviewSample1": "山川异域，风月同天。细读慢品，字里行间皆风景。",
   "readingLinePreviewSample2": "支持点线、虚线与实线，可随心调节透明度、粗细与大小。",
-  "readingLineBackToLayout": "排版"
+  "readingLineBackToLayout": "排版",
+  "pageTurnCover": "覆盖翻页",
+  "eInkPageTurnLockedTip": "墨水屏模式下已自动锁定为无动画以消除残影；切回普通屏幕后恢复原设置。",
+  "eInkRefreshSettingsTitle": "水墨屏全刷与清残影",
+  "eInkRefreshInterval": "自动全刷间隔",
+  "eInkRefreshIntervalOff": "关闭",
+  "eInkRefreshIntervalPages": "每 {count} 页",
+  "@eInkRefreshIntervalPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eInkRefreshOnChapterChange": "切章时自动全刷",
+  "eInkRefreshOnChapterChangeTip": "切换新章节时自动执行一次清残影刷新",
+  "eInkRefreshAfterImage": "翻离插图页自动全刷",
+  "eInkRefreshAfterImageTip": "离开包含大图的页面时自动清除图片残影",
+  "eInkPreferNativeRefresh": "优先使用原生墨水屏刷新",
+  "eInkPreferNativeRefreshTip": "支持厂商 EPD 驱动时优先调用硬件全刷，否则自动回退至通用黑闪软全刷",
+  "eInkSoftRefreshDuration": "软全刷黑闪时长",
+  "eInkSoftRefreshShort": "快速 (60ms)",
+  "eInkSoftRefreshStandard": "标准 (80ms)",
+  "eInkSoftRefreshDeep": "深清 (120ms)",
+  "eInkManualFullRefresh": "立即全刷",
+  "eInkManualFullRefreshTooltip": "全屏刷新以清除墨水屏残影",
+  "eInkTestFullRefresh": "测试全刷效果",
+  "eInkSwipeDiscreteHint": "墨水屏模式下滑动翻页不跟手拖动，松手直接整页切换以消除拖影",
+  "eInkDriverNativeDetected": "已检测到原生墨水屏驱动（{driver}）",
+  "@eInkDriverNativeDetected": {
+    "placeholders": {
+      "driver": {
+        "type": "String"
+      }
+    }
+  },
+  "eInkDriverSoftFallback": "当前使用通用软全刷（黑→白闪帧清残影）",
+  "notesLoadingBook": "正在加载本书笔记…",
+  "notesLoadBookFailed": "加载本书笔记失败",
+  "notesSelectedCount": "已选择 {arg0} 条",
+  "@notesSelectedCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesDeselectAll": "取消全选",
+  "notesSelectAll": "全选",
+  "notesDone": "完成",
+  "notesExportBook": "导出本书笔记",
+  "notesExportWholeBook": "导出整书笔记",
+  "notesMoreActions": "更多操作",
+  "notesBookDeleted": "原书已删除，保留文本笔记",
+  "notesContinueAiReview": "继续 AI 整理建议",
+  "notesOrganizeBookAi": "AI 整理本书笔记",
+  "notesBatchManage": "批量管理 / 选择导出",
+  "notesContinueBook": "继续阅读本书",
+  "notesTimeline": "时间流",
+  "notesByChapter": "按章节",
+  "notesTopics": "主题",
+  "notesOutcomes": "成果",
+  "notesCountsWithFavorites": "{arg0} 条笔记 · {arg1} 条想法{arg2}",
+  "@notesCountsWithFavorites": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "notesAiPending": "AI 待审",
+  "notesSearchBook": "搜索本书划线、想法或章节…",
+  "notesNoMatches": "没有匹配的笔记",
+  "notesBookEmpty": "这本书还没有笔记",
+  "notesTryKeywords": "试试更换关键词",
+  "notesBookEmptyHint": "在阅读本书时选中文字，即可快速标重点或记想法",
+  "notesNoChapterMatches": "没有匹配的章节笔记",
+  "notesNoChapterGroups": "暂无章节分组笔记",
+  "notesUnchaptered": "未分章节",
+  "notesItemCount": "{arg0} 条",
+  "@notesItemCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesExportSingle": "导出本条笔记",
+  "notesTrashed": "已移入回收站",
+  "notesExportSelected": "导出已选 {arg0} 条笔记",
+  "@notesExportSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesExport": "导出",
+  "notesAiOrganize": "AI 整理",
+  "notesTrashedCount": "已将 {arg0} 条笔记移入回收站",
+  "@notesTrashedCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTrash": "回收站",
+  "notesDetail": "笔记详情",
+  "notesSourceUnavailableSnapshot": "原位置不可用，已保留文本快照",
+  "notesNoShareQuote": "暂无可分享的摘录内容",
+  "notesNothingToOrganize": "当前书籍还没有可整理的笔记",
+  "notesOrganizeSelected": "整理已选笔记（{arg0} 条）",
+  "@notesOrganizeSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesOrganizeInbox": "整理本书未整理笔记",
+  "notesOrganizeCurrentList": "整理本书当前列表",
+  "notesTotalCount": "共 {arg0} 条笔记",
+  "@notesTotalCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesAiStartFailed": "AI 整理启动失败：{arg0}",
+  "@notesAiStartFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesLoadingTopics": "正在加载知识主题…",
+  "notesTopicsLoadFailed": "主题加载失败",
+  "notesNoSavedTopics": "还没有已保留主题",
+  "notesNoSavedTopicsHint": "可在 AI 阅读工作台的知识整理中创建主题",
+  "notesSourceCount": "{arg0} 条来源",
+  "@notesSourceCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesLoadingOutcomes": "正在加载主动阅读成果…",
+  "notesOutcomesLoadFailed": "主动阅读成果加载失败",
+  "notesInspectionGuide": "检视阅读向导",
+  "notesFourQuestions": "四个主动问题",
+  "notesAnsweredCount": "{arg0} 已回答",
+  "@notesAnsweredCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesChapterQuiz": "章节自测",
+  "notesChapterCount": "{arg0} 章",
+  "@notesChapterCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesDifficultyInbox": "难点暂存箱",
+  "notesKnowledgeCard": "知识卡",
+  "notesCardCount": "{arg0} 张",
+  "@notesCardCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesLoading": "正在加载笔记…",
+  "notesLoadFailed": "加载笔记失败",
+  "notesRetry": "重试",
+  "notesChooseBook": "选择一本书查看笔记",
+  "notesChooseNote": "选择一条笔记查看与编辑",
+  "notesSearchAll": "搜索书名、章节、划线或想法…",
+  "notesAll": "全部",
+  "notesBooksView": "按书",
+  "notesSelect": "选择",
+  "notesTitle": "笔记",
+  "notesBookNoteCounts": "{arg0} 本书 · 共 {arg1} 条笔记",
+  "@notesBookNoteCounts": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesByBook": "按书整理",
+  "notesAllNotes": "全部笔记",
+  "notesFavorites": "收藏",
+  "notesInbox": "未整理",
+  "notesDifficulty": "难点",
+  "notesActiveReading": "主动阅读",
+  "notesTags": "标签",
+  "notesNoBookMatches": "没有匹配的书籍或笔记",
+  "notesEmpty": "还没有阅读笔记",
+  "notesTrySearch": "试试更换搜索关键词",
+  "notesEmptyHint": "在阅读页长按或滑动选中原文，即可记下划线与想法",
+  "notesTrashEmpty": "回收站为空",
+  "notesTrashEmptyHint": "移入回收站的笔记会暂存在这里，支持随时恢复",
+  "notesFavoritesEmpty": "还没有收藏的笔记",
+  "notesFavoritesEmptyHint": "点击笔记卡片右上角星标即可快速收藏",
+  "notesInboxEmpty": "没有待整理的笔记",
+  "notesInboxEmptyHint": "标记为「稍后整理」的笔记会汇聚在这里",
+  "notesTryFilters": "试试更换关键词或切换筛选条件",
+  "notesStartHint": "在阅读页长按或滑动选中原文即可开始记录",
+  "notesSelectedShort": "已选 {arg0} 条",
+  "@notesSelectedShort": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMoveToTrash": "移入回收站",
+  "notesFilterTag": "按标签筛选",
+  "notesClearTagFilter": "清除标签筛选",
+  "notesLoadingGeneric": "正在加载…",
+  "notesExportTitle": "导出笔记",
+  "notesExportSummary": "《{arg0}》 · 共 {arg1} 条",
+  "@notesExportSummary": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMergeChapters": "合并同一章节标题",
+  "notesCopyClipboard": "复制到剪贴板",
+  "notesCopyHint": "纯文本格式，方便直接粘贴",
+  "notesExportMarkdown": "导出 Markdown (.md)",
+  "notesMarkdownHint": "保留引用块与章节层级，适合 Obsidian / Notion",
+  "notesExportText": "导出纯文本 (.txt)",
+  "notesTextHint": "通用简洁文本文件",
+  "notesExportCsv": "导出表格 (.csv)",
+  "notesCsvHint": "包含章节、原文、想法与时间戳",
+  "notesJustNow": "刚刚",
+  "notesMinutesAgo": "{arg0} 分钟前",
+  "@notesMinutesAgo": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTodayTime": "今天 {arg0}:{arg1}",
+  "@notesTodayTime": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMonthDay": "{arg0}月{arg1}日",
+  "@notesMonthDay": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesKeyPoint": "重点",
+  "notesQuestion": "疑问",
+  "notesDisagree": "异议",
+  "notesActionable": "实践",
+  "notesLater": "稍后整理",
+  "notesManual": "随笔",
+  "notesHighlight": "划线",
+  "notesCount": "{arg0} 条笔记",
+  "@notesCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesThoughtCount": "{arg0} 条想法",
+  "@notesThoughtCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesFavoriteCount": "{arg0} 收藏",
+  "@notesFavoriteCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesCapture": "记笔记",
+  "notesCaptureHint": "点选动作即可快速保存，或补充你的文字想法",
+  "notesSaveHighlightOnly": "只保存划线",
+  "notesMarkKeyPoint": "这是重点",
+  "notesAskQuestion": "我有疑问",
+  "notesMarkDisagree": "我不同意",
+  "notesMarkActionable": "可以实践",
+  "notesAddText": "补充文字",
+  "notesThoughtHint": "记录你的想法…",
+  "notesSave": "保存笔记",
+  "notesReadingNote": "阅读笔记",
+  "notesBackToSource": "回到原文",
+  "notesShareExcerpt": "生成摘录分享图",
+  "notesCopyExportSingle": "复制 / 导出本条",
+  "notesMoveTrashAction": "移到回收站",
+  "notesBookmarkChapter": "书签位置 · {arg0}",
+  "@notesBookmarkChapter": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesBookmarkLocation": "书签位置",
+  "notesAiOrganized": "AI 已整理",
+  "notesSourceUnavailable": "原位置不可用",
+  "notesGenerateExcerpt": "生成摘录图",
+  "notesMyThoughts": "我的想法",
+  "notesTitleHint": "添加标题（可选）",
+  "notesBodyHint": "写下你的思考、摘录心得或待实践要点…",
+  "notesAddTag": "添加标签",
+  "notesOrganizationStatus": "整理状态",
+  "notesActive": "整理中",
+  "notesArchived": "已归档",
+  "notesReadingLinks": "主动阅读关联",
+  "notesGenerateCard": "生成知识卡",
+  "notesSaveFailedRetry": "保存失败 · 点击重试",
+  "notesSaving": "正在保存…",
+  "notesFinishSaving": "完成保存",
+  "notesSaved": "已保存",
+  "notesRestore": "恢复笔记",
+  "notesDeletePermanently": "永久删除",
+  "notesShareImage": "分享图",
+  "notesFavorited": "已收藏",
+  "notesAiProvenance": "AI 整理 · {arg0}",
+  "@notesAiProvenance": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesCopyToEdit": "复制编辑",
+  "notesConvertThought": "转为我的想法",
+  "notesDelete": "删除",
+  "notesManageTags": "管理标签",
+  "notesNewTagHint": "输入新标签名…",
+  "notesAdd": "添加",
+  "notesTagSelectionHint": "点击快速选择或取消",
+  "notesRestored": "已恢复笔记",
+  "notesDeleteConfirmTitle": "永久删除笔记？",
+  "notesDeleteConfirmBody": "永久删除后无法恢复，原书中的划线批注将保持不变。",
+  "notesCancel": "取消",
+  "notesDeleted": "已永久删除",
+  "notesChooseTopicFirst": "已加入知识整理来源，请在阅读教练中先保留一个主题",
+  "notesChooseTopic": "选择知识主题",
+  "notesTopicSelected": "已选择“{arg0}”，请在阅读教练中确认生成",
+  "@notesTopicSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSourceHighlight": "原文划线",
+  "notesAiSession": "AI 会话",
+  "notesKnowledgeTopic": "知识主题",
+  "notesSourceGuide": "检视向导",
+  "notesLoadingAiSuggestions": "正在加载整理建议…",
+  "notesLoadError": "加载失败",
+  "notesAiFailed": "AI 整理失败",
+  "notesTryLater": "请稍后重试",
+  "notesSuggestionCount": "{arg0} 条建议{arg1}",
+  "@notesSuggestionCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesBatchCompleteHint": "本批完成后返回工作台，再次主动选择 AI 整理",
+  "notesApplyFailed": "应用失败：{arg0}",
+  "@notesApplyFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSomeEdited": "部分笔记已被编辑，请从修订历史恢复",
+  "notesUntitledSuggestion": "未命名整理建议",
+  "notesEdited": "笔记已被编辑，请从修订历史恢复",
+  "notesPending": "待确认",
+  "notesAdopted": "已采用",
+  "notesIgnored": "已忽略",
+  "readerTtsSystemVoice": "系统语音",
+  "readerTtsBackToText": "回到正文",
+  "readerTtsTimerValue": "定时 {arg0}",
+  "@readerTtsTimerValue": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsContents": "章节目录",
+  "readerTtsAmbient": "氛围白噪音",
+  "readerTtsChapterProgress": "本章进度 {arg0} / {arg1} 句",
+  "@readerTtsChapterProgress": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsSentencePreview": "第 {arg0} 句：{arg1}",
+  "@readerTtsSentencePreview": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsPrevChapter": "上一章",
+  "readerTtsPrevSentence": "上一句",
+  "readerTtsNextSentence": "下一句",
+  "readerTtsNextChapter": "下一章",
+  "readerTtsRateValue": "{arg0}× 语速",
+  "@readerTtsRateValue": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsSleepTimer": "定时关闭",
+  "readerTtsEnd": "结束听书",
+  "readerTtsBackToSentence": "回到当前句",
+  "readerTtsWaiting": "等待朗读开始…",
+  "readerTtsContentsCount": "章节目录 ({arg0})",
+  "@readerTtsContentsCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsNoContents": "当前书籍暂无可用目录",
+  "readerTtsVolume": "音量",
+  "readerTtsReadingRate": "朗读语速 · {arg0}×",
+  "@readerTtsReadingRate": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsOff": "不开启",
+  "readerTtsMinutes": "{arg0} 分钟",
+  "@readerTtsMinutes": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsReadToChapterEnd": "读完本章",
+  "readerTtsPreparing": "正在准备原文朗读…",
+  "readerTtsImmersive": "专注听书",
+  "readerTtsSwitchSystem": "切系统语音",
+  "readerTtsReturn": "回到朗读处",
+  "readerTtsReadHere": "从当前页朗读",
+  "readerTtsRate": "语速",
+  "readerTtsClose": "关闭",
+  "readerTtsTimer": "定时",
+  "readerTtsVoice": "声音",
+  "readerTtsAdjust": "调节",
+  "readerTtsMore": "更多",
+  "readerTtsFineTune": "微调",
+  "readerTtsTapRead": "点按正文跳转朗读",
+  "readerTtsTapReadHint": "开启后听书期间单击任意句子即可从该句起读",
+  "readerTtsWordHighlight": "逐词跟读高亮",
+  "readerTtsBackgroundHighlight": "柔和底色高亮",
+  "readerTtsUnderlineHighlight": "简洁底部下划线",
+  "readerTtsAmbientVolume": "氛围音量",
+  "readerTtsStop": "停止听书",
+  "readerTtsSynthesizing": "正在合成语音…",
+  "readerTtsListening": "正在听书",
+  "readerTtsRateBadge": "语速 {arg0}",
+  "@readerTtsRateBadge": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsTimerBadge": " · 定时 {arg0}",
+  "@readerTtsTimerBadge": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsTapBadge": " · 点哪读哪",
+  "readerTtsPause": "暂停",
+  "readerTtsResume": "继续播放",
+  "readerTtsSystem": "系统",
+  "readerTtsBackgroundListening": "后台听书中",
+  "readerTtsContinue": "继续",
+  "readerTtsCloseAudiobook": "关闭听书",
+  "readerTtsSystemError": "系统朗读异常：{arg0}",
+  "@readerTtsSystemError": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsTimeout": "语音合成超时，请检查网络或服务状态",
+  "readerTtsSynthesisFailed": "语音合成失败",
+  "readerTtsPlaybackFailed": "音频播放失败：{arg0}",
+  "@readerTtsPlaybackFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsChapterFinished": "本章已朗读完毕，已自动停止",
+  "readerTtsTimerFinished": "定时关闭时间已到，已停止听书",
+  "readerTtsChapterEnd": "本章末",
+  "notesFavoriteSuffix": " · {arg0} 收藏",
+  "@notesFavoriteSuffix": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesRemainingSuffix": " · 还有 {arg0} 条未处理",
+  "@notesRemainingSuffix": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsRefreshManual": "手动",
+  "settingsClassicTurn": "经典翻页",
+  "settingsPrecisionSelect": "精读划句",
+  "settingsVisualDisplay": "视觉与显示",
+  "settingsReadingInteraction": "阅读与交互",
+  "settingsAppearanceAndTheme": "外观与主题",
+  "settingsDeviceEink": "显示设备与 E-INK",
+  "settingsHomeBookshelf": "首页与书架显示",
+  "settingsInteractionGestures": "交互与手势",
+  "settingsTypographyRules": "排版与电子书规则",
+  "notesReadingAnnotation": "阅读批注",
+  "notesFilter": "筛选",
+  "notesFiltered": "已筛选",
+  "readerUndoJump": "撤销跳转 · 回到 {arg0}%",
+  "@readerUndoJump": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerCollapseSheet": "收起半框",
+  "readerExpandSheet": "展开全框",
+  "readerEinkEnabled": "墨水屏高对比模式已启用",
+  "readerEinkEnabledHint": "已锁定纯白底与纯黑字，彩色主题、屏幕调光及背景图已自动停用；切换回普通屏幕模式后将恢复原有配色。",
+  "readerExitEink": "切换回普通屏幕模式"
 }

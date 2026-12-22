@@ -1524,5 +1524,619 @@
   "readingLineReset": "Reset",
   "readingLinePreviewSample1": "Subtle guide lines beneath each line help your eyes glide smoothly.",
   "readingLinePreviewSample2": "Switch dotted, dashed, or solid and tune opacity, thickness & size.",
-  "readingLineBackToLayout": "Layout"
+  "readingLineBackToLayout": "Layout",
+  "pageTurnCover": "Cover",
+  "eInkPageTurnLockedTip": "Locked to No Animation in E-ink mode to prevent ghosting. Restores automatically on standard display.",
+  "eInkRefreshSettingsTitle": "E-ink Anti-Ghosting Refresh",
+  "eInkRefreshInterval": "Auto Full Refresh Interval",
+  "eInkRefreshIntervalOff": "Off",
+  "eInkRefreshIntervalPages": "{count} pages",
+  "@eInkRefreshIntervalPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eInkRefreshOnChapterChange": "Full Refresh on Chapter Change",
+  "eInkRefreshOnChapterChangeTip": "Automatically clear ghosting when entering a new chapter",
+  "eInkRefreshAfterImage": "Full Refresh After Images",
+  "eInkRefreshAfterImageTip": "Automatically clear ghosting after leaving a page with large illustrations",
+  "eInkPreferNativeRefresh": "Prefer Native E-ink Driver",
+  "eInkPreferNativeRefreshTip": "Use hardware EPD full refresh when supported; otherwise fall back to soft black-flash refresh",
+  "eInkSoftRefreshDuration": "Soft Refresh Flash Duration",
+  "eInkSoftRefreshShort": "Fast (60ms)",
+  "eInkSoftRefreshStandard": "Standard (80ms)",
+  "eInkSoftRefreshDeep": "Deep (120ms)",
+  "eInkManualFullRefresh": "Full Refresh",
+  "eInkManualFullRefreshTooltip": "Full screen refresh to clear E-ink ghosting",
+  "eInkTestFullRefresh": "Test Full Refresh",
+  "eInkSwipeDiscreteHint": "In E-ink mode, swiping turns pages directly without drag animation to avoid ghosting",
+  "eInkDriverNativeDetected": "Native E-ink driver detected ({driver})",
+  "@eInkDriverNativeDetected": {
+    "placeholders": {
+      "driver": {
+        "type": "String"
+      }
+    }
+  },
+  "eInkDriverSoftFallback": "Using universal soft full-refresh (black-white flash)",
+  "notesLoadingBook": "Loading book notes…",
+  "notesLoadBookFailed": "Unable to load book notes",
+  "notesSelectedCount": "{arg0} selected",
+  "@notesSelectedCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesDeselectAll": "Deselect all",
+  "notesSelectAll": "Select all",
+  "notesDone": "Done",
+  "notesExportBook": "Export book notes",
+  "notesExportWholeBook": "Export all book notes",
+  "notesMoreActions": "More actions",
+  "notesBookDeleted": "The original book was deleted; text notes are preserved",
+  "notesContinueAiReview": "Continue reviewing AI suggestions",
+  "notesOrganizeBookAi": "Organize this book's notes with AI",
+  "notesBatchManage": "Manage / export selected notes",
+  "notesContinueBook": "Continue reading this book",
+  "notesTimeline": "Timeline",
+  "notesByChapter": "By chapter",
+  "notesTopics": "Topics",
+  "notesOutcomes": "Outcomes",
+  "notesCountsWithFavorites": "{arg0} notes · {arg1} thoughts{arg2}",
+  "@notesCountsWithFavorites": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "notesAiPending": "AI review pending",
+  "notesSearchBook": "Search highlights, thoughts, or chapters…",
+  "notesNoMatches": "No matching notes",
+  "notesBookEmpty": "This book has no notes yet",
+  "notesTryKeywords": "Try different keywords",
+  "notesBookEmptyHint": "Select text while reading to highlight key points or record thoughts",
+  "notesNoChapterMatches": "No matching chapter notes",
+  "notesNoChapterGroups": "No chapter groups yet",
+  "notesUnchaptered": "Unassigned chapter",
+  "notesItemCount": "{arg0} items",
+  "@notesItemCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesExportSingle": "Export this note",
+  "notesTrashed": "Moved to trash",
+  "notesExportSelected": "Export {arg0} selected notes",
+  "@notesExportSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesExport": "Export",
+  "notesAiOrganize": "AI organize",
+  "notesTrashedCount": "Moved {arg0} notes to trash",
+  "@notesTrashedCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTrash": "Trash",
+  "notesDetail": "Note details",
+  "notesSourceUnavailableSnapshot": "Original location unavailable; text snapshot preserved",
+  "notesNoShareQuote": "No excerpt available to share",
+  "notesNothingToOrganize": "This book has no notes to organize yet",
+  "notesOrganizeSelected": "Organize selected notes ({arg0})",
+  "@notesOrganizeSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesOrganizeInbox": "Organize this book's unsorted notes",
+  "notesOrganizeCurrentList": "Organize the current list",
+  "notesTotalCount": "{arg0} notes in total",
+  "@notesTotalCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesAiStartFailed": "Unable to start AI organization: {arg0}",
+  "@notesAiStartFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesLoadingTopics": "Loading knowledge topics…",
+  "notesTopicsLoadFailed": "Unable to load topics",
+  "notesNoSavedTopics": "No saved topics yet",
+  "notesNoSavedTopicsHint": "Create topics in the AI reading workspace",
+  "notesSourceCount": "{arg0} sources",
+  "@notesSourceCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesLoadingOutcomes": "Loading active reading outcomes…",
+  "notesOutcomesLoadFailed": "Unable to load active reading outcomes",
+  "notesInspectionGuide": "Inspectional reading guide",
+  "notesFourQuestions": "Four active reading questions",
+  "notesAnsweredCount": "{arg0} answered",
+  "@notesAnsweredCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesChapterQuiz": "Chapter quiz",
+  "notesChapterCount": "{arg0} chapters",
+  "@notesChapterCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesDifficultyInbox": "Difficulty inbox",
+  "notesKnowledgeCard": "Knowledge card",
+  "notesCardCount": "{arg0} cards",
+  "@notesCardCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesLoading": "Loading notes…",
+  "notesLoadFailed": "Unable to load notes",
+  "notesRetry": "Retry",
+  "notesChooseBook": "Choose a book to view its notes",
+  "notesChooseNote": "Choose a note to view and edit",
+  "notesSearchAll": "Search books, chapters, highlights, or thoughts…",
+  "notesAll": "All",
+  "notesBooksView": "Books",
+  "notesSelect": "Select",
+  "notesTitle": "Notes",
+  "notesBookNoteCounts": "{arg0} books · {arg1} notes",
+  "@notesBookNoteCounts": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesByBook": "By book",
+  "notesAllNotes": "All notes",
+  "notesFavorites": "Favorites",
+  "notesInbox": "Unsorted",
+  "notesDifficulty": "Difficulty",
+  "notesActiveReading": "Active reading",
+  "notesTags": "Tags",
+  "notesNoBookMatches": "No matching books or notes",
+  "notesEmpty": "No reading notes yet",
+  "notesTrySearch": "Try a different search term",
+  "notesEmptyHint": "Long-press or swipe to select text while reading, then add highlights and thoughts",
+  "notesTrashEmpty": "Trash is empty",
+  "notesTrashEmptyHint": "Trashed notes are kept here and can be restored",
+  "notesFavoritesEmpty": "No favorite notes yet",
+  "notesFavoritesEmptyHint": "Tap the star on a note card to add it to favorites",
+  "notesInboxEmpty": "No notes waiting to be organized",
+  "notesInboxEmptyHint": "Notes marked “Organize later” appear here",
+  "notesTryFilters": "Try different keywords or filters",
+  "notesStartHint": "Long-press or swipe to select text while reading to start taking notes",
+  "notesSelectedShort": "{arg0} selected",
+  "@notesSelectedShort": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMoveToTrash": "Move to trash",
+  "notesFilterTag": "Filter by tag",
+  "notesClearTagFilter": "Clear tag filter",
+  "notesLoadingGeneric": "Loading…",
+  "notesExportTitle": "Export notes",
+  "notesExportSummary": "“{arg0}” · {arg1} items",
+  "@notesExportSummary": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMergeChapters": "Merge matching chapter headings",
+  "notesCopyClipboard": "Copy to clipboard",
+  "notesCopyHint": "Plain text, ready to paste",
+  "notesExportMarkdown": "Export Markdown (.md)",
+  "notesMarkdownHint": "Preserves quotes and chapter headings for Obsidian / Notion",
+  "notesExportText": "Export plain text (.txt)",
+  "notesTextHint": "Simple, portable text file",
+  "notesExportCsv": "Export spreadsheet (.csv)",
+  "notesCsvHint": "Includes chapters, excerpts, thoughts, and timestamps",
+  "notesJustNow": "Just now",
+  "notesMinutesAgo": "{arg0} minutes ago",
+  "@notesMinutesAgo": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTodayTime": "Today {arg0}:{arg1}",
+  "@notesTodayTime": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMonthDay": "{arg0}/{arg1}",
+  "@notesMonthDay": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesKeyPoint": "Key point",
+  "notesQuestion": "Question",
+  "notesDisagree": "Disagreement",
+  "notesActionable": "Actionable",
+  "notesLater": "Organize later",
+  "notesManual": "Reflection",
+  "notesHighlight": "Highlight",
+  "notesCount": "{arg0} notes",
+  "@notesCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesThoughtCount": "{arg0} thoughts",
+  "@notesThoughtCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesFavoriteCount": "{arg0} favorites",
+  "@notesFavoriteCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesCapture": "Take a note",
+  "notesCaptureHint": "Choose an action to save quickly, or add your own thoughts",
+  "notesSaveHighlightOnly": "Save highlight only",
+  "notesMarkKeyPoint": "This is important",
+  "notesAskQuestion": "I have a question",
+  "notesMarkDisagree": "I disagree",
+  "notesMarkActionable": "Put into practice",
+  "notesAddText": "Add text",
+  "notesThoughtHint": "Record your thoughts…",
+  "notesSave": "Save note",
+  "notesReadingNote": "Reading note",
+  "notesBackToSource": "Back to source",
+  "notesShareExcerpt": "Create excerpt image",
+  "notesCopyExportSingle": "Copy / export this note",
+  "notesMoveTrashAction": "Move to trash",
+  "notesBookmarkChapter": "Bookmark location · {arg0}",
+  "@notesBookmarkChapter": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesBookmarkLocation": "Bookmark location",
+  "notesAiOrganized": "AI organized",
+  "notesSourceUnavailable": "Original location unavailable",
+  "notesGenerateExcerpt": "Create excerpt image",
+  "notesMyThoughts": "My thoughts",
+  "notesTitleHint": "Add a title (optional)",
+  "notesBodyHint": "Write your thoughts, reflections, or action points…",
+  "notesAddTag": "Add tag",
+  "notesOrganizationStatus": "Organization status",
+  "notesActive": "In progress",
+  "notesArchived": "Archived",
+  "notesReadingLinks": "Active reading links",
+  "notesGenerateCard": "Create knowledge card",
+  "notesSaveFailedRetry": "Save failed · Tap to retry",
+  "notesSaving": "Saving…",
+  "notesFinishSaving": "Finish saving",
+  "notesSaved": "Saved",
+  "notesRestore": "Restore note",
+  "notesDeletePermanently": "Delete permanently",
+  "notesShareImage": "Share image",
+  "notesFavorited": "Favorited",
+  "notesAiProvenance": "AI organized · {arg0}",
+  "@notesAiProvenance": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesCopyToEdit": "Copy to edit",
+  "notesConvertThought": "Convert to my thoughts",
+  "notesDelete": "Delete",
+  "notesManageTags": "Manage tags",
+  "notesNewTagHint": "Enter a new tag name…",
+  "notesAdd": "Add",
+  "notesTagSelectionHint": "Tap to select or deselect",
+  "notesRestored": "Note restored",
+  "notesDeleteConfirmTitle": "Permanently delete this note?",
+  "notesDeleteConfirmBody": "This cannot be undone. Highlights in the original book will remain unchanged.",
+  "notesCancel": "Cancel",
+  "notesDeleted": "Permanently deleted",
+  "notesChooseTopicFirst": "Added as a knowledge source. Save a topic in the reading coach first.",
+  "notesChooseTopic": "Choose a knowledge topic",
+  "notesTopicSelected": "Selected “{arg0}”. Confirm generation in the reading coach.",
+  "@notesTopicSelected": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSourceHighlight": "Original highlight",
+  "notesAiSession": "AI session",
+  "notesKnowledgeTopic": "Knowledge topic",
+  "notesSourceGuide": "Inspection guide",
+  "notesLoadingAiSuggestions": "Loading organization suggestions…",
+  "notesLoadError": "Loading failed",
+  "notesAiFailed": "AI organization failed",
+  "notesTryLater": "Please try again later",
+  "notesSuggestionCount": "{arg0} suggestions{arg1}",
+  "@notesSuggestionCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "notesBatchCompleteHint": "Return to the workspace after this batch and choose AI organize again",
+  "notesApplyFailed": "Unable to apply: {arg0}",
+  "@notesApplyFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSomeEdited": "Some notes were edited. Restore them from revision history.",
+  "notesUntitledSuggestion": "Untitled suggestion",
+  "notesEdited": "This note was edited. Restore it from revision history.",
+  "notesPending": "Pending confirmation",
+  "notesAdopted": "Adopted",
+  "notesIgnored": "Ignored",
+  "readerTtsSystemVoice": "System voice",
+  "readerTtsBackToText": "Back to text",
+  "readerTtsTimerValue": "Timer {arg0}",
+  "@readerTtsTimerValue": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsContents": "Table of contents",
+  "readerTtsAmbient": "Ambient sound",
+  "readerTtsChapterProgress": "Chapter progress {arg0} / {arg1} sentences",
+  "@readerTtsChapterProgress": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsSentencePreview": "Sentence {arg0}: {arg1}",
+  "@readerTtsSentencePreview": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsPrevChapter": "Previous chapter",
+  "readerTtsPrevSentence": "Previous sentence",
+  "readerTtsNextSentence": "Next sentence",
+  "readerTtsNextChapter": "Next chapter",
+  "readerTtsRateValue": "{arg0}× speed",
+  "@readerTtsRateValue": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsSleepTimer": "Sleep timer",
+  "readerTtsEnd": "End audiobook",
+  "readerTtsBackToSentence": "Back to current sentence",
+  "readerTtsWaiting": "Waiting for reading to start…",
+  "readerTtsContentsCount": "Table of contents ({arg0})",
+  "@readerTtsContentsCount": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsNoContents": "This book has no table of contents",
+  "readerTtsVolume": "Volume",
+  "readerTtsReadingRate": "Reading speed · {arg0}×",
+  "@readerTtsReadingRate": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsOff": "Off",
+  "readerTtsMinutes": "{arg0} minutes",
+  "@readerTtsMinutes": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsReadToChapterEnd": "Stop at end of chapter",
+  "readerTtsPreparing": "Preparing to read…",
+  "readerTtsImmersive": "Immersive listening",
+  "readerTtsSwitchSystem": "Switch to system voice",
+  "readerTtsReturn": "Back to reading position",
+  "readerTtsReadHere": "Read from this page",
+  "readerTtsRate": "Speed",
+  "readerTtsClose": "Close",
+  "readerTtsTimer": "Timer",
+  "readerTtsVoice": "Voice",
+  "readerTtsAdjust": "Adjust",
+  "readerTtsMore": "More",
+  "readerTtsFineTune": "Fine-tune",
+  "readerTtsTapRead": "Tap text to read from there",
+  "readerTtsTapReadHint": "While listening, tap any sentence to start reading from it",
+  "readerTtsWordHighlight": "Word-by-word highlighting",
+  "readerTtsBackgroundHighlight": "Soft background highlight",
+  "readerTtsUnderlineHighlight": "Simple underline",
+  "readerTtsAmbientVolume": "Ambient volume",
+  "readerTtsStop": "Stop audiobook",
+  "readerTtsSynthesizing": "Synthesizing speech…",
+  "readerTtsListening": "Listening",
+  "readerTtsRateBadge": "Speed {arg0}",
+  "@readerTtsRateBadge": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsTimerBadge": " · Timer {arg0}",
+  "@readerTtsTimerBadge": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsTapBadge": " · Tap to read",
+  "readerTtsPause": "Pause",
+  "readerTtsResume": "Resume playback",
+  "readerTtsSystem": "System",
+  "readerTtsBackgroundListening": "Listening in background",
+  "readerTtsContinue": "Resume",
+  "readerTtsCloseAudiobook": "Close audiobook",
+  "readerTtsSystemError": "System speech error: {arg0}",
+  "@readerTtsSystemError": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsTimeout": "Speech synthesis timed out. Check your network or service status.",
+  "readerTtsSynthesisFailed": "Speech synthesis failed",
+  "readerTtsPlaybackFailed": "Audio playback failed: {arg0}",
+  "@readerTtsPlaybackFailed": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTtsChapterFinished": "Chapter finished. Reading stopped automatically.",
+  "readerTtsTimerFinished": "Sleep timer ended. Audiobook stopped.",
+  "readerTtsChapterEnd": "End of chapter",
+  "notesFavoriteSuffix": " · {arg0} favorites",
+  "@notesFavoriteSuffix": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "notesRemainingSuffix": " · {arg0} remaining",
+  "@notesRemainingSuffix": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsRefreshManual": "Manual",
+  "settingsClassicTurn": "Classic Turn",
+  "settingsPrecisionSelect": "Precision Select",
+  "settingsVisualDisplay": "Visual & Display",
+  "settingsReadingInteraction": "Reading & Interaction",
+  "settingsAppearanceAndTheme": "Appearance & Theme",
+  "settingsDeviceEink": "Display Device & E-INK",
+  "settingsHomeBookshelf": "Home & Bookshelf",
+  "settingsInteractionGestures": "Interaction & Gestures",
+  "settingsTypographyRules": "Typography & Ebook Rules",
+  "notesReadingAnnotation": "Reading annotation",
+  "notesFilter": "Filter",
+  "notesFiltered": "Filtered",
+  "readerUndoJump": "Undo jump · Return to {arg0}%",
+  "@readerUndoJump": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "readerCollapseSheet": "Collapse sheet",
+  "readerExpandSheet": "Expand sheet",
+  "readerEinkEnabled": "E-ink high-contrast mode enabled",
+  "readerEinkEnabledHint": "White background and black text are locked. Color themes, dimming, and background images are disabled. Switch back to a standard display to restore your colors.",
+  "readerExitEink": "Switch to standard display"
 }

@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/reading_note/reading_note_repository.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/reading_note/apple_notes_ui.dart';
@@ -22,7 +23,7 @@ class NoteBookSummaryCard extends StatelessWidget {
     final isEInk = isSettingsEInkMode(context);
     final theme = Theme.of(context);
     final secondary = appleSecondaryLabelColor(context);
-    final timeText = formatNoteTimestamp(summary.latestUpdatedAt);
+    final timeText = formatNoteTimestamp(context, summary.latestUpdatedAt);
 
     return AppleNoteSurfaceCard(
       margin: const EdgeInsets.only(bottom: 10),
@@ -100,14 +101,18 @@ class NoteBookSummaryCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     _StatBadge(
-                      label: '${summary.totalCount} 条笔记',
+                      label: L10n.of(context)
+                          .notesCount((summary.totalCount).toString()),
                       emphasized: true,
                     ),
                     if (summary.thoughtCount > 0)
-                      _StatBadge(label: '${summary.thoughtCount} 条想法'),
+                      _StatBadge(
+                          label: L10n.of(context).notesThoughtCount(
+                              (summary.thoughtCount).toString())),
                     if (summary.favoriteCount > 0)
                       _StatBadge(
-                        label: '${summary.favoriteCount} 收藏',
+                        label: L10n.of(context).notesFavoriteCount(
+                            (summary.favoriteCount).toString()),
                         icon: Icons.star_rounded,
                       ),
                   ],

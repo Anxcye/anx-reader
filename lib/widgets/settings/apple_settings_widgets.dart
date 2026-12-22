@@ -1,4 +1,5 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -14,44 +15,26 @@ bool isSettingsEInkMode(BuildContext context) {
       scheme.surface == Colors.white;
 }
 
-/// iOS grouped canvas color (`#F2F2F7` light, `#000000` / `#1C1C1E` dark,
+/// Editorial grouped canvas color (`#F6F4EF` light, `#121417`/`#000000` dark,
 /// pure `#FFFFFF` on E-INK).
-Color appleGroupedBackgroundColor(BuildContext context) {
-  if (isSettingsEInkMode(context)) return Colors.white;
-  final theme = Theme.of(context);
-  return theme.scaffoldBackgroundColor;
-}
+Color appleGroupedBackgroundColor(BuildContext context) =>
+    AnxEditorialTokens.of(context).bgCanvas;
 
-/// iOS inset grouped card fill color (`#FFFFFF` light, elevated dark card on
-/// dark/OLED, pure `#FFFFFF` on E-INK).
-Color appleGroupedCardColor(BuildContext context) {
-  if (isSettingsEInkMode(context)) return Colors.white;
-  final theme = Theme.of(context);
-  if (theme.brightness == Brightness.dark) {
-    return const Color(0xFF1C1C1E);
-  }
-  return Colors.white;
-}
+/// Editorial inset grouped card fill color (`#FFFFFF` light, elevated dark card
+/// on dark/OLED, pure `#FFFFFF` on E-INK).
+Color appleGroupedCardColor(BuildContext context) =>
+    AnxEditorialTokens.of(context).bgSurface;
 
-/// iOS subtle hairline divider color inside grouped cards.
-Color appleGroupedDividerColor(BuildContext context) {
-  if (isSettingsEInkMode(context)) return Colors.black;
-  final theme = Theme.of(context);
-  if (theme.brightness == Brightness.dark) {
-    return const Color(0xFF38383A);
-  }
-  return const Color(0xFFC6C6C8).withValues(alpha: 0.7);
-}
+/// Editorial subtle hairline divider color inside grouped cards.
+Color appleGroupedDividerColor(BuildContext context) =>
+    AnxEditorialTokens.of(context).borderHairline;
 
-/// iOS muted secondary label color for section headers, footers, and trailing
-/// setting values.
+/// Editorial muted secondary label color for section headers, footers, and
+/// trailing setting values.
 Color appleSecondaryLabelColor(BuildContext context) {
-  if (isSettingsEInkMode(context)) return const Color(0xFF222222);
-  final theme = Theme.of(context);
-  if (theme.brightness == Brightness.dark) {
-    return const Color(0xFF98989F);
-  }
-  return const Color(0xFF6D6D72);
+  final tokens = AnxEditorialTokens.of(context);
+  if (tokens.isEInk) return const Color(0xFF222222);
+  return tokens.textSecondary;
 }
 
 /// Classic iOS Settings 28×28 colorful Squircle icon badge.

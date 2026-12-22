@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/reading_note.dart';
@@ -155,6 +156,9 @@ void main() {
           ),
         ],
         child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: NotesPage(),
         ),
       ),
@@ -208,6 +212,9 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           theme: einkTheme,
           home: Scaffold(
             body: ReadingNoteDetail(item: item),
@@ -234,13 +241,16 @@ void main() {
     // E-INK loading view must also have zero CircularProgressIndicator.
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         theme: einkTheme,
         home: const Scaffold(
           body: AppleNotesLoadingView(label: '正在加载笔记…'),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('正在加载笔记…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });

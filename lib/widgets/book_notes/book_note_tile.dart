@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/constants/note_annotations.dart';
 import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/utils/time_to_human.dart';
@@ -51,7 +52,8 @@ class BookNoteTile extends StatelessWidget {
     final theme = Theme.of(context);
     final secondary = appleSecondaryLabelColor(context);
     final railColor = _resolveRailColor(context, isEInk);
-    final hasIdea = note.readerNote != null && note.readerNote!.trim().isNotEmpty;
+    final hasIdea =
+        note.readerNote != null && note.readerNote!.trim().isNotEmpty;
 
     return GestureDetector(
       onSecondaryTap: onLongPress,
@@ -70,7 +72,9 @@ class BookNoteTile extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    note.chapter.trim().isEmpty ? '阅读批注' : note.chapter.trim(),
+                    note.chapter.trim().isEmpty
+                        ? L10n.of(context).notesReadingAnnotation
+                        : note.chapter.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -129,9 +133,8 @@ class BookNoteTile extends StatelessWidget {
                           ? const Color(0xFF2C2C2E)
                           : const Color(0xFFF5F5F7)),
                   borderRadius: BorderRadius.circular(isEInk ? 0 : 8),
-                  border: isEInk
-                      ? Border.all(color: Colors.black, width: 1)
-                      : null,
+                  border:
+                      isEInk ? Border.all(color: Colors.black, width: 1) : null,
                 ),
                 child: Text(
                   note.readerNote!.trim(),

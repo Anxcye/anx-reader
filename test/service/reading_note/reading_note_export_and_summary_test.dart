@@ -118,6 +118,63 @@ void main() {
     return note;
   }
 
+  test('export filenames remove separators, control characters and empty names',
+      () {
+    expect(notesExportBaseName('Book/Part\\Chapter:One?'),
+        'Book Part Chapter One');
+    expect(notesExportBaseName('  title\nwith\tcontrols.  '),
+        'title with controls');
+    expect(notesExportBaseName(' /\\:*?"<>|... '), 'notes');
+    expect(notesExportBaseName('读书笔记'), '读书笔记');
+  });
+
+  test('legacy CSV handles missing creation time and preserves update time',
+      () async {
+    final book =
+        await BookDao(databaseProvider: () async => database).selectBookById(1);
+    final updated = DateTime(2026, 3, 1);
+    final note = BookNote(
+      bookId: 1,
+      content: 'Legacy note',
+      cfi: '',
+      chapter: 'Chapter 1',
+      type: 'highlight',
+      color: '',
+      updateTime: updated,
+    );
+    final csv = formatBookNotesCsv(book, [note]);
+    expect(csv, contains('Legacy note'));
+    expect(csv,
+        contains('${updated.toIso8601String()},${updated.toIso8601String()}'));
+  });
+
+  test('merged export coalesces non-adjacent chapters in first-seen order',
+      () async {
+    final book =
+        await BookDao(databaseProvider: () async => database).selectBookById(1);
+    ReadingNoteListItem item(String chapter, String text) =>
+        ReadingNoteListItem(
+          book: book,
+          legacyAnnotation: BookNote(
+            bookId: 1,
+            content: text,
+            cfi: '',
+            chapter: chapter,
+            type: 'highlight',
+            color: '',
+            updateTime: DateTime(2026),
+          ),
+        );
+    final items = [item('A', 'first'), item('B', 'second'), item('A', 'third')];
+    final merged = formatReadingNotesMarkdown(book, items);
+    expect(RegExp(r'^## A$', multiLine: true).allMatches(merged), hasLength(1));
+    expect(merged.indexOf('third'), lessThan(merged.indexOf('## B')));
+    final separate =
+        formatReadingNotesMarkdown(book, items, mergeChapterHeadings: false);
+    expect(
+        RegExp(r'^## A$', multiLine: true).allMatches(separate), hasLength(2));
+  });
+
   test('bookSummaries excludes books without notes and aggregates counts',
       () async {
     await addAnnotation(

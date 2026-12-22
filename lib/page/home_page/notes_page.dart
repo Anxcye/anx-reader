@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'dart:async';
 
 import 'package:anx_reader/config/feature_flags.dart';
@@ -6,6 +7,7 @@ import 'package:anx_reader/models/reading_note.dart';
 import 'package:anx_reader/page/book_reading_notes_page.dart';
 import 'package:anx_reader/providers/reading_note_workspace.dart';
 import 'package:anx_reader/service/book.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_service.dart';
 import 'package:anx_reader/widgets/reading_note/apple_notes_ui.dart';
@@ -22,9 +24,14 @@ export 'package:anx_reader/widgets/reading_note/reading_note_detail.dart'
 /// Apple-style dual-view Notes home page (`按书整理` ↔ `全部笔记`) with full
 /// Light, Dark, and E-INK monochrome print support.
 class NotesPage extends ConsumerStatefulWidget {
-  const NotesPage({super.key, this.controller});
+  const NotesPage({
+    super.key,
+    this.controller,
+    this.embeddedInHub = false,
+  });
 
   final ScrollController? controller;
+  final bool embeddedInHub;
 
   @override
   ConsumerState<NotesPage> createState() => _NotesPageState();
@@ -60,17 +67,19 @@ class _NotesPageState extends ConsumerState<NotesPage> {
     return Scaffold(
       backgroundColor: appleGroupedBackgroundColor(context),
       body: SafeArea(
+        top: !widget.embeddedInHub,
         bottom: false,
         child: workspace.when(
-          loading: () => const AppleNotesLoadingView(label: '正在加载笔记…'),
+          loading: () =>
+              AppleNotesLoadingView(label: L10n.of(context).notesLoading),
           error: (error, _) => AppleNotesEmptyState(
             icon: Icons.error_outline_rounded,
-            title: '加载笔记失败',
+            title: L10n.of(context).notesLoadFailed,
             subtitle: error.toString(),
             action: FilledButton(
               onPressed: () =>
                   ref.read(readingNoteWorkspaceProvider.notifier).refresh(),
-              child: const Text('重试'),
+              child: Text(L10n.of(context).notesRetry),
             ),
           ),
           data: (state) => isWide
@@ -111,13 +120,13 @@ class _NotesPageState extends ConsumerState<NotesPage> {
     Widget rightPane;
     if (state.homeMode == ReadingNoteHomeMode.byBook) {
       final selectedSummary = state.bookSummaries
-          .where((s) => s.book.id == _tabletSelectedBookId)
-          .firstOrNull ??
+              .where((s) => s.book.id == _tabletSelectedBookId)
+              .firstOrNull ??
           state.bookSummaries.firstOrNull;
       rightPane = selectedSummary == null
-          ? const AppleNotesEmptyState(
+          ? AppleNotesEmptyState(
               icon: Icons.library_books_outlined,
-              title: '选择一本书查看笔记',
+              title: L10n.of(context).notesChooseBook,
             )
           : BookReadingNotesPage(
               key: ValueKey('book-pane-${selectedSummary.book.id}'),
@@ -127,9 +136,9 @@ class _NotesPageState extends ConsumerState<NotesPage> {
     } else {
       final selectedItem = state.selected ?? state.items.firstOrNull;
       rightPane = selectedItem == null
-          ? const AppleNotesEmptyState(
+          ? AppleNotesEmptyState(
               icon: Icons.format_quote_rounded,
-              title: '选择一条笔记查看与编辑',
+              title: L10n.of(context).notesChooseNote,
             )
           : ReadingNoteDetail(
               key: ValueKey('detail-pane-${selectedItem.identity}'),
@@ -181,6 +190,100 @@ class _NotesPageState extends ConsumerState<NotesPage> {
       (sum, item) => sum + item.totalCount,
     );
 
+    void toggleMode(ReadingNoteHomeMode next) {
+      if (_selectionMode) {
+        setState(() {
+          _selectionMode = false;
+          _selectedIds.clear();
+        });
+      }
+      ref.read(readingNoteWorkspaceProvider.notifier).setHomeMode(next);
+    }
+
+    if (widget.embeddedInHub) {
+      final isAllNotes = state.homeMode == ReadingNoteHomeMode.allNotes;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppleSettingsSearchBar(
+                controller: _searchController,
+                placeholder: L10n.of(context).notesSearchAll,
+                onChanged: _onSearchChanged,
+                onClear: () {
+                  _searchDebounce?.cancel();
+                  ref.read(readingNoteWorkspaceProvider.notifier).setSearch('');
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: isEInk ? 46 : 40,
+              child: OutlinedButton.icon(
+                key: const ValueKey('notes-embedded-mode-toggle'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor:
+                      isEInk ? Colors.black : theme.colorScheme.onSurface,
+                  backgroundColor:
+                      isEInk ? Colors.white : appleGroupedCardColor(context),
+                  side: BorderSide(
+                    color: isEInk
+                        ? Colors.black
+                        : appleGroupedDividerColor(context),
+                    width: isEInk ? 1.2 : 0.8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(isEInk ? 0 : 10),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed: () => toggleMode(
+                  isAllNotes
+                      ? ReadingNoteHomeMode.byBook
+                      : ReadingNoteHomeMode.allNotes,
+                ),
+                icon: Icon(
+                  isAllNotes
+                      ? Icons.menu_book_outlined
+                      : Icons.view_agenda_outlined,
+                  size: 16,
+                ),
+                label: Text(
+                  isAllNotes
+                      ? L10n.of(context).notesAll
+                      : L10n.of(context).notesBooksView,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            if (isAllNotes && state.items.isNotEmpty) ...[
+              const SizedBox(width: 4),
+              TextButton(
+                onPressed: () => setState(() {
+                  _selectionMode = !_selectionMode;
+                  _selectedIds.clear();
+                }),
+                child: Text(
+                  _selectionMode
+                      ? L10n.of(context).notesDone
+                      : L10n.of(context).notesSelect,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AnxEditorialTokens.of(context).accentPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Column(
@@ -194,19 +297,19 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '笔记',
+                      L10n.of(context).notesTitle,
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.5,
-                        color: isEInk
-                            ? Colors.black
-                            : theme.colorScheme.onSurface,
+                        color:
+                            isEInk ? Colors.black : theme.colorScheme.onSurface,
                       ),
                     ),
                     if (totalNotes > 0)
                       Text(
-                        '$totalBooks 本书 · 共 $totalNotes 条笔记',
+                        L10n.of(context).notesBookNoteCounts(
+                            (totalBooks).toString(), (totalNotes).toString()),
                         style: TextStyle(
                           fontSize: 12.5,
                           color: secondary,
@@ -223,13 +326,13 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                     _selectedIds.clear();
                   }),
                   child: Text(
-                    _selectionMode ? '完成' : '选择',
+                    _selectionMode
+                        ? L10n.of(context).notesDone
+                        : L10n.of(context).notesSelect,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: isEInk
-                          ? Colors.black
-                          : theme.colorScheme.primary,
+                      color: isEInk ? Colors.black : theme.colorScheme.primary,
                     ),
                   ),
                 ),
@@ -238,7 +341,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
           const SizedBox(height: 10),
           AppleSettingsSearchBar(
             controller: _searchController,
-            placeholder: '搜索书名、章节、划线或想法…',
+            placeholder: L10n.of(context).notesSearchAll,
             onChanged: _onSearchChanged,
             onClear: () {
               _searchDebounce?.cancel();
@@ -247,9 +350,9 @@ class _NotesPageState extends ConsumerState<NotesPage> {
           ),
           const SizedBox(height: 10),
           AppleNotesSegmentedControl<ReadingNoteHomeMode>(
-            segments: const [
-              (ReadingNoteHomeMode.byBook, '按书整理'),
-              (ReadingNoteHomeMode.allNotes, '全部笔记'),
+            segments: [
+              (ReadingNoteHomeMode.byBook, L10n.of(context).notesByBook),
+              (ReadingNoteHomeMode.allNotes, L10n.of(context).notesAllNotes),
             ],
             selected: state.homeMode,
             onChanged: (mode) {
@@ -259,9 +362,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                   _selectedIds.clear();
                 });
               }
-              ref
-                  .read(readingNoteWorkspaceProvider.notifier)
-                  .setHomeMode(mode);
+              ref.read(readingNoteWorkspaceProvider.notifier).setHomeMode(mode);
             },
           ),
         ],
@@ -285,14 +386,14 @@ class _NotesPageState extends ConsumerState<NotesPage> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         children: [
           AppleNotesFilterPill(
-            label: '全部',
+            label: L10n.of(context).notesAll,
             selected: state.collection == ReadingNoteCollection.recent ||
                 state.collection == ReadingNoteCollection.allBooks,
             onTap: () => notifier.setCollection(ReadingNoteCollection.recent),
           ),
           const SizedBox(width: 8),
           AppleNotesFilterPill(
-            label: '收藏',
+            label: L10n.of(context).notesFavorites,
             icon: Icons.star_outline_rounded,
             selected: state.collection == ReadingNoteCollection.favorites,
             onTap: () =>
@@ -300,14 +401,14 @@ class _NotesPageState extends ConsumerState<NotesPage> {
           ),
           const SizedBox(width: 8),
           AppleNotesFilterPill(
-            label: '未整理',
+            label: L10n.of(context).notesInbox,
             icon: Icons.inbox_outlined,
             selected: state.collection == ReadingNoteCollection.inbox,
             onTap: () => notifier.setCollection(ReadingNoteCollection.inbox),
           ),
           const SizedBox(width: 8),
           AppleNotesFilterPill(
-            label: '难点',
+            label: L10n.of(context).notesDifficulty,
             icon: Icons.help_outline_rounded,
             selected: state.collection == ReadingNoteCollection.questions,
             onTap: () =>
@@ -316,10 +417,9 @@ class _NotesPageState extends ConsumerState<NotesPage> {
           if (FeatureFlags.readingCoach) ...[
             const SizedBox(width: 8),
             AppleNotesFilterPill(
-              label: '主动阅读',
+              label: L10n.of(context).notesActiveReading,
               icon: Icons.auto_awesome_outlined,
-              selected:
-                  state.collection == ReadingNoteCollection.activeReading,
+              selected: state.collection == ReadingNoteCollection.activeReading,
               onTap: () =>
                   notifier.setCollection(ReadingNoteCollection.activeReading),
             ),
@@ -327,7 +427,9 @@ class _NotesPageState extends ConsumerState<NotesPage> {
           if (state.tags.isNotEmpty) ...[
             const SizedBox(width: 8),
             AppleNotesFilterPill(
-              label: activeTag != null ? '#${activeTag.name}' : '标签',
+              label: activeTag != null
+                  ? '#${activeTag.name}'
+                  : L10n.of(context).notesTags,
               icon: Icons.sell_outlined,
               trailingIcon: Icons.keyboard_arrow_down_rounded,
               selected: state.collection == ReadingNoteCollection.tag,
@@ -336,7 +438,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
           ],
           const SizedBox(width: 8),
           AppleNotesFilterPill(
-            label: '回收站',
+            label: L10n.of(context).notesTrash,
             icon: Icons.delete_outline_rounded,
             selected: state.collection == ReadingNoteCollection.trash,
             onTap: () => notifier.setCollection(ReadingNoteCollection.trash),
@@ -355,10 +457,12 @@ class _NotesPageState extends ConsumerState<NotesPage> {
     if (summaries.isEmpty) {
       return AppleNotesEmptyState(
         icon: Icons.auto_stories_outlined,
-        title: state.search.isNotEmpty ? '没有匹配的书籍或笔记' : '还没有阅读笔记',
+        title: state.search.isNotEmpty
+            ? L10n.of(context).notesNoBookMatches
+            : L10n.of(context).notesEmpty,
         subtitle: state.search.isNotEmpty
-            ? '试试更换搜索关键词'
-            : '在阅读页长按或滑动选中原文，即可记下划线与想法',
+            ? L10n.of(context).notesTrySearch
+            : L10n.of(context).notesEmptyHint,
       );
     }
 
@@ -393,25 +497,27 @@ class _NotesPageState extends ConsumerState<NotesPage> {
       final (icon, title, subtitle) = switch (state.collection) {
         ReadingNoteCollection.trash => (
             Icons.delete_outline_rounded,
-            '回收站为空',
-            '移入回收站的笔记会暂存在这里，支持随时恢复',
+            L10n.of(context).notesTrashEmpty,
+            L10n.of(context).notesTrashEmptyHint,
           ),
         ReadingNoteCollection.favorites => (
             Icons.star_outline_rounded,
-            '还没有收藏的笔记',
-            '点击笔记卡片右上角星标即可快速收藏',
+            L10n.of(context).notesFavoritesEmpty,
+            L10n.of(context).notesFavoritesEmptyHint,
           ),
         ReadingNoteCollection.inbox => (
             Icons.inbox_outlined,
-            '没有待整理的笔记',
-            '标记为「稍后整理」的笔记会汇聚在这里',
+            L10n.of(context).notesInboxEmpty,
+            L10n.of(context).notesInboxEmptyHint,
           ),
         _ => (
             Icons.format_quote_rounded,
-            state.search.isNotEmpty ? '没有匹配的笔记' : '还没有阅读笔记',
             state.search.isNotEmpty
-                ? '试试更换关键词或切换筛选条件'
-                : '在阅读页长按或滑动选中原文即可开始记录',
+                ? L10n.of(context).notesNoMatches
+                : L10n.of(context).notesEmpty,
+            state.search.isNotEmpty
+                ? L10n.of(context).notesTryFilters
+                : L10n.of(context).notesStartHint,
           ),
       };
       return AppleNotesEmptyState(
@@ -461,15 +567,16 @@ class _NotesPageState extends ConsumerState<NotesPage> {
               context: context,
               book: item.book,
               items: [item],
-              title: '导出本条笔记',
+              title: L10n.of(context).notesExportSingle,
             ),
             onTrash: isTrash
                 ? null
                 : () async {
+                    final message = L10n.of(context).notesTrashed;
                     await ref
                         .read(readingNoteWorkspaceProvider.notifier)
                         .trashItem(item);
-                    if (mounted) AnxToast.show('已移入回收站');
+                    if (mounted) AnxToast.show(message);
                   },
           );
         },
@@ -505,7 +612,8 @@ class _NotesPageState extends ConsumerState<NotesPage> {
           child: Row(
             children: [
               Text(
-                '已选 ${selectedItems.length} 条',
+                L10n.of(context)
+                    .notesSelectedShort((selectedItems.length).toString()),
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
@@ -521,10 +629,11 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                       context: context,
                       book: selectedItems.first.book,
                       items: selectedItems,
-                      title: '导出已选 ${selectedItems.length} 条笔记',
+                      title: L10n.of(context).notesExportSelected(
+                          (selectedItems.length).toString()),
                     ),
                     icon: const Icon(Icons.ios_share_rounded, size: 17),
-                    label: const Text('导出'),
+                    label: Text(L10n.of(context).notesExport),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -548,6 +657,8 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                     onPressed: selectedItems.isEmpty
                         ? null
                         : () async {
+                            final message = L10n.of(context).notesTrashedCount(
+                                selectedItems.length.toString());
                             await ref
                                 .read(readingNoteWorkspaceProvider.notifier)
                                 .batchTrash(selectedItems);
@@ -556,12 +667,11 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                                 _selectionMode = false;
                                 _selectedIds.clear();
                               });
-                              AnxToast.show(
-                                  '已将 ${selectedItems.length} 条笔记移入回收站');
+                              AnxToast.show(message);
                             }
                           },
                     icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                    label: const Text('移入回收站'),
+                    label: Text(L10n.of(context).notesMoveToTrash),
                   ),
                 ),
             ],
@@ -611,7 +721,9 @@ class _NotesPageState extends ConsumerState<NotesPage> {
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             title: Text(
-              item.title.trim().isEmpty ? '笔记详情' : item.title.trim(),
+              item.title.trim().isEmpty
+                  ? L10n.of(context).notesDetail
+                  : item.title.trim(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
@@ -663,7 +775,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
               Row(
                 children: [
                   Text(
-                    '按标签筛选',
+                    L10n.of(context).notesFilterTag,
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -681,7 +793,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                             .read(readingNoteWorkspaceProvider.notifier)
                             .setCollection(ReadingNoteCollection.recent);
                       },
-                      child: const Text('清除标签筛选'),
+                      child: Text(L10n.of(context).notesClearTagFilter),
                     ),
                 ],
               ),
@@ -717,7 +829,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
   Future<void> _jumpToSource(ReadingNoteListItem item) async {
     final cfi = item.cfi;
     if (item.book.isDeleted || cfi == null || cfi.isEmpty) {
-      AnxToast.show('原位置不可用，已保留文本快照');
+      AnxToast.show(L10n.of(context).notesSourceUnavailableSnapshot);
       return;
     }
     await pushToReadingPage(ref, context, item.book, cfi: cfi);
@@ -727,7 +839,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
     final excerpt =
         item.quote.trim().isNotEmpty ? item.quote.trim() : item.body.trim();
     if (excerpt.isEmpty) {
-      AnxToast.show('暂无可分享的摘录内容');
+      AnxToast.show(L10n.of(context).notesNoShareQuote);
       return;
     }
     await ExcerptShareService.showShareExcerpt(

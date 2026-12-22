@@ -50,7 +50,8 @@ void main() {
       sleepTimerMode: TtsSleepTimerMode.endOfChapter,
       sleepTimerMinutes: 0,
     );
-    expect(endOfChapter.sleepTimerBadgeLabel, '本章末');
+    expect(endOfChapter.sleepTimerBadgeLabel, 'End of chapter');
+    expect(endOfChapter.sleepTimerBadgeLabelFor('本章末'), '本章末');
     expect(endOfChapter.sleepTimerMinutes, 0);
   });
 

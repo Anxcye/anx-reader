@@ -22,6 +22,20 @@ class AzureTtsProvider extends TtsServiceProvider {
   TtsService get service => TtsService.azure;
 
   @override
+  TtsProviderCategory get category => TtsProviderCategory.cloud;
+
+  @override
+  String get tagline => '微软官方神经语音 · 极稳高清晰';
+
+  @override
+  bool get isConfigured {
+    final config = getConfig();
+    final key = config['key']?.toString().trim() ?? '';
+    final region = config['region']?.toString().trim() ?? '';
+    return key.isNotEmpty && region.isNotEmpty;
+  }
+
+  @override
   String getLabel(BuildContext context) =>
       L10n.of(context).settingsNarrateAzureTts;
 
@@ -120,11 +134,18 @@ class AzureTtsProvider extends TtsServiceProvider {
     int pitchPercent = ((pitch - 1.0) * 100).toInt();
     String pitchStr = pitchPercent >= 0 ? "+$pitchPercent%" : "$pitchPercent%";
 
+    final escapedText = text
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&apos;');
+
     return '''
 <speak version='1.0' xml:lang='en-US'>
 <voice xml:lang='en-US' xml:gender='Female' name='$voice'>
 <prosody rate='$rateStr' pitch='$pitchStr'>
-$text
+$escapedText
 </prosody>
 </voice>
 </speak>

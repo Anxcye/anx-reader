@@ -21,6 +21,7 @@ import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/sync_test_helper.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/utils/webdav/test_webdav.dart';
 import 'package:anx_reader/widgets/settings/settings_title.dart';
 import 'package:anx_reader/widgets/settings/webdav_switch.dart';
@@ -45,11 +46,104 @@ class SyncSetting extends ConsumerStatefulWidget {
 }
 
 class _SyncSettingState extends ConsumerState<SyncSetting> {
+  bool _isSyncingCloudBase = false;
+  bool _isSyncingSelfHosted = false;
+
   @override
   Widget build(BuildContext context) {
     final isSyncing = ref.watch(syncProvider).isSyncing;
+    final tokens = AnxEditorialTokens.of(context);
+    final isZh = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('zh');
+
+    Widget buildChannelRow(String title, String scope, bool enabled) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            enabled ? Icons.check_circle_outline : Icons.radio_button_unchecked,
+            size: 16,
+            color: enabled ? tokens.accentPrimary : tokens.textSecondary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                Text(
+                  scope,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: tokens.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            enabled
+                ? L10n.of(context).settingsStatusEnabled
+                : L10n.of(context).settingsStatusDisabled,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: enabled ? tokens.accentPrimary : tokens.textSecondary,
+            ),
+          ),
+        ],
+      );
+    }
+
     return settingsSections(
       sections: [
+        SettingsSection(
+          title: Text(isZh ? '多路同步边界' : 'Sync Channels Overview'),
+          tiles: [
+            CustomSettingsTile(
+              key: const ValueKey('sync-scope-comparison-card'),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    buildChannelRow(
+                      'WebDAV',
+                      isZh ? '全库书籍、笔记与偏好设置完整同步' : 'Full library, books & preferences',
+                      Prefs().webdavStatus,
+                    ),
+                    Divider(color: tokens.borderHairline, height: 16),
+                    buildChannelRow(
+                      'CloudBase',
+                      isZh
+                          ? '账号级 Reading Agent 与笔记增量同步'
+                          : 'Account-level Reading Agent & notes incremental sync',
+                      Prefs().cloudBaseSyncEnabled,
+                    ),
+                    Divider(color: tokens.borderHairline, height: 16),
+                    buildChannelRow(
+                      isZh ? '自托管进度' : 'Self-Hosted Progress',
+                      isZh
+                          ? '仅同步阅读进度与位置（不上传书籍、笔记或密钥）'
+                          : 'Progress & position only (never uploads books, notes, or keys)',
+                      Prefs().selfHostedProgressSyncEnabled,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
         SettingsSection(
           title: Text(L10n.of(context).settingsSyncWebdav),
           tiles: [
@@ -57,11 +151,17 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
             SettingsTile.navigation(
                 title: Text(L10n.of(context).settingsSyncWebdav),
                 leading: const Icon(Icons.cloud),
-                value: Text(Prefs().getSyncInfo(SyncProtocol.webdav)['url'] ??
-                    'Not set'),
+                value: Text(
+                  (Prefs().getSyncInfo(SyncProtocol.webdav)['url'] ?? '')
+                          .trim()
+                          .isNotEmpty
+                      ? Prefs().getSyncInfo(SyncProtocol.webdav)['url']!
+                      : L10n.of(context).commonNotSet,
+                ),
                 // enabled: Prefs().webdavStatus,
                 onPressed: (context) async {
-                  showWebdavDialog(context);
+                  await showWebdavDialog(context);
+                  if (mounted) setState(() {});
                 }),
             CustomSettingsTile(
               child: Padding(
@@ -160,7 +260,10 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
             SettingsTile.navigation(
               title: Text(L10n.of(context).cloudBaseReadingSyncNow),
               leading: const Icon(Icons.sync),
-              enabled: Prefs().cloudBaseSyncEnabled,
+              value: _isSyncingCloudBase
+                  ? Text(L10n.of(context).webdavSyncing)
+                  : null,
+              enabled: Prefs().cloudBaseSyncEnabled && !_isSyncingCloudBase,
               onPressed: (_) => _syncCloudBase(),
             ),
           ],
@@ -195,7 +298,11 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
             SettingsTile.navigation(
               title: Text(L10n.of(context).selfHostedProgressSyncNow),
               leading: const Icon(Icons.sync),
-              enabled: Prefs().selfHostedProgressSyncEnabled,
+              value: _isSyncingSelfHosted
+                  ? Text(L10n.of(context).webdavSyncing)
+                  : null,
+              enabled: Prefs().selfHostedProgressSyncEnabled &&
+                  !_isSyncingSelfHosted,
               onPressed: (_) => _syncSelfHostedProgress(),
             ),
           ],
@@ -215,6 +322,20 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
                 onPressed: (context) {
                   importData();
                 }),
+            CustomSettingsTile(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Text(
+                  isZh
+                      ? '离线冷备：完整打包导出与恢复本地数据包，与云端自动同步相互独立。'
+                      : 'Offline cold backup: exports/restores full local archives independently of cloud sync.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: tokens.textSecondary,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ],
@@ -222,6 +343,8 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
   }
 
   Future<void> _syncCloudBase() async {
+    if (_isSyncingCloudBase) return;
+    setState(() => _isSyncingCloudBase = true);
     try {
       await const CloudBaseReadingSyncCoordinator().synchronize();
       if (mounted) AnxToast.show(L10n.of(context).cloudBaseReadingSyncComplete);
@@ -229,10 +352,16 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
       if (mounted) {
         AnxToast.show(L10n.of(context).cloudBaseReadingSyncFailed(error));
       }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncingCloudBase = false);
+      }
     }
   }
 
   Future<void> _syncSelfHostedProgress() async {
+    if (_isSyncingSelfHosted) return;
+    setState(() => _isSyncingSelfHosted = true);
     final l10n = L10n.of(context);
     try {
       await ref.read(syncProvider.notifier).syncSelfHostedProgress();
@@ -242,6 +371,10 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
     } catch (error) {
       if (mounted) {
         AnxToast.show(l10n.selfHostedProgressSyncFailed(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncingSelfHosted = false);
       }
     }
   }
@@ -903,7 +1036,7 @@ Future<bool> _restorePrefsFromBackup(String extractPath) async {
   return false;
 }
 
-void showWebdavDialog(BuildContext context) {
+Future<void> showWebdavDialog(BuildContext context) async {
   final title = L10n.of(context).settingsSyncWebdav;
   // final prefs = Prefs().saveWebdavInfo;
   final webdavInfo = Prefs().getSyncInfo(SyncProtocol.webdav);
@@ -928,7 +1061,7 @@ void showWebdavDialog(BuildContext context) {
     );
   }
 
-  showDialog(
+  await showDialog<void>(
     context: context,
     builder: (context) {
       return SimpleDialog(
@@ -974,4 +1107,7 @@ void showWebdavDialog(BuildContext context) {
       );
     },
   );
+  webdavUrlController.dispose();
+  webdavUsernameController.dispose();
+  webdavPasswordController.dispose();
 }

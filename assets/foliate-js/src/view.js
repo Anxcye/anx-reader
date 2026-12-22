@@ -186,7 +186,7 @@ export class View extends HTMLElement {
   #emit(name, detail, cancelable) {
     return this.dispatchEvent(new CustomEvent(name, { detail, cancelable }))
   }
-  #onRelocate({ reason, range, index, fraction, size }) {
+  #onRelocate({ reason, range, index, fraction, size, hasLargeImage }) {
     this.#index = index
     const progress = this.#sectionProgress?.getProgress(index, fraction, size) ?? {}
     const tocItem = this.#tocProgress?.getProgress(index, range)
@@ -203,7 +203,16 @@ export class View extends HTMLElement {
       total: totalPages
     }
 
-    this.lastLocation = { ...progress, tocItem, pageItem, cfi, range, chapterLocation, reason }
+    this.lastLocation = {
+      ...progress,
+      tocItem,
+      pageItem,
+      cfi,
+      range,
+      chapterLocation,
+      reason,
+      hasLargeImage: Boolean(hasLargeImage),
+    }
     if (reason === 'snap' || reason === 'page' || reason === 'scroll')
       this.history.replaceState(cfi)
 

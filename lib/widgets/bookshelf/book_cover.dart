@@ -27,7 +27,7 @@ class BookCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double effectiveRadius = radius ?? 8;
+    final double effectiveRadius = Prefs().eInkMode ? 0 : (radius ?? 8);
     final BorderRadius borderRadius = BorderRadius.circular(effectiveRadius);
     final File file = File(book.coverFullPath);
 

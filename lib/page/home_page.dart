@@ -1,17 +1,15 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:anx_reader/dao/database.dart';
 import 'package:anx_reader/enums/sync_direction.dart';
 import 'package:anx_reader/enums/sync_trigger.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/page/home_page/ai_page.dart';
 import 'package:anx_reader/service/book_player/reader_runtime.dart';
 import 'package:anx_reader/service/initialization_check.dart';
 import 'package:anx_reader/page/home_page/bookshelf_page.dart';
-import 'package:anx_reader/page/home_page/notes_page.dart';
 import 'package:anx_reader/page/home_page/settings_page.dart';
 import 'package:anx_reader/page/home_page/statistics_page.dart';
-import 'package:anx_reader/page/settings_page/vocabulary_page.dart';
 import 'package:anx_reader/service/receive_file/receive_share.dart';
 import 'package:anx_reader/service/vibration_service.dart';
 import 'package:anx_reader/utils/check_update.dart';
@@ -23,12 +21,14 @@ import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/providers/iap.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/utils/toast/common.dart';
-import 'package:anx_reader/widgets/ai/ai_chat_stream.dart';
+import 'package:anx_reader/widgets/ai/global_ai_sheet.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/reading_page/global_tts_mini_bar.dart';
 import 'package:anx_reader/widgets/settings/about.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter_floating_bottom_bar/flutter_floating_bottom_bar.dart';
+import 'package:anx_reader/page/home_page/knowledge_hub_page.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_floating_bottom_bar/flutter_floating_bottom_bar.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -38,7 +38,12 @@ import 'package:url_launcher/url_launcher.dart';
 WebViewEnvironment? webViewEnvironment;
 
 class HomePage extends ConsumerStatefulWidget {
-  const HomePage({super.key});
+  const HomePage({
+    super.key,
+    this.enableStartupChecks = true,
+  });
+
+  final bool enableStartupChecks;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _HomePageState();
@@ -48,11 +53,38 @@ class _HomePageState extends ConsumerState<HomePage> {
   String _currentTab = 'bookshelf';
 
   bool? _expanded;
+  late var _lastPrefsSnapshot = _homePrefsSnapshot();
+
+  (bool, bool, bool, bool, bool) _homePrefsSnapshot() => (
+        Prefs().bottomNavigatorShowNote,
+        Prefs().bottomNavigatorShowStatistics,
+        Prefs().bottomNavigatorShowAI,
+        Prefs().autoHideBottomBar,
+        Prefs().isEInkMode,
+      );
+
+  void _onPrefsChanged() {
+    final next = _homePrefsSnapshot();
+    if (next != _lastPrefsSnapshot && mounted) {
+      setState(() {
+        _lastPrefsSnapshot = next;
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => initAnx());
+    Prefs().addListener(_onPrefsChanged);
+    if (widget.enableStartupChecks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => initAnx());
+    }
+  }
+
+  @override
+  void dispose() {
+    Prefs().removeListener(_onPrefsChanged);
+    super.dispose();
   }
 
   Future<void> _checkWindowsWebview() async {
@@ -128,40 +160,35 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    List<Map<String, dynamic>> navBarItems = [
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = tokens.isEInk;
+    final l10n = L10n.of(context);
+
+    // Strictly converged 4-Tab global navigation skeleton:
+    // Bookshelf | Knowledge Hub (Notes / Vocabulary / Outcomes) | Statistics | Settings.
+    // Global AI is accessed directly from the top bar / wide rail via ProgressiveSheet.
+    final navBarItems = <Map<String, dynamic>>[
       {
         'icon': EvaIcons.book_open,
-        'label': L10n.of(context).navBarBookshelf,
-        'identifier': 'bookshelf'
+        'label': l10n.navBarBookshelf,
+        'identifier': 'bookshelf',
       },
+      if (Prefs().bottomNavigatorShowNote)
+        {
+          'icon': Icons.note_outlined,
+          'label': l10n.navBarNotes,
+          'identifier': 'notes',
+        },
       if (Prefs().bottomNavigatorShowStatistics)
         {
           'icon': Icons.show_chart,
-          'label': L10n.of(context).navBarStatistics,
-          'identifier': 'statistics'
-        },
-      if (Prefs().bottomNavigatorShowVocabulary)
-        {
-          'icon': Icons.menu_book,
-          'label': L10n.of(context).navBarVocabulary,
-          'identifier': 'vocabulary'
-        },
-      if (Prefs().bottomNavigatorShowAI && EnvVar.enableAIFeature)
-        {
-          'icon': Icons.auto_awesome,
-          'label': L10n.of(context).navBarAI,
-          'identifier': 'ai'
-        },
-      if (Prefs().bottomNavigatorShowNote)
-        {
-          'icon': Icons.note,
-          'label': L10n.of(context).navBarNotes,
-          'identifier': 'notes'
+          'label': l10n.navBarStatistics,
+          'identifier': 'statistics',
         },
       {
         'icon': EvaIcons.settings_2,
-        'label': L10n.of(context).navBarSettings,
-        'identifier': 'settings'
+        'label': l10n.navBarSettings,
+        'identifier': 'settings',
       },
     ];
 
@@ -179,12 +206,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     ) {
       final page = [
         BookshelfPage(controller: controller),
+        if (Prefs().bottomNavigatorShowNote)
+          KnowledgeHubPage(controller: controller),
         if (Prefs().bottomNavigatorShowStatistics)
           StatisticPage(controller: controller),
-        if (Prefs().bottomNavigatorShowVocabulary) const VocabularyPage(),
-        if (Prefs().bottomNavigatorShowAI && EnvVar.enableAIFeature)
-          AiChatStream(),
-        if (Prefs().bottomNavigatorShowNote) NotesPage(controller: controller),
         SettingsPage(controller: controller),
       ];
       return page[index];
@@ -192,29 +217,28 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     void onBottomTap(int index, bool fromRail) {
       VibrationService.heavy();
-      if (navBarItems[index]['identifier'] == 'ai' && !fromRail) {
-        showCupertinoSheet(
-            context: context, builder: (context) => const AiPage());
-        return;
-      }
       setState(() {
-        _currentTab = navBarItems[index]['identifier'];
+        _currentTab = navBarItems[index]['identifier'] as String;
       });
     }
 
-    List<NavigationRailDestination> railBarItems = navBarItems.map((item) {
-      return NavigationRailDestination(
-        icon: Icon(item['icon'] as IconData),
-        label: Text(item['label'] as String),
-      );
-    }).toList();
+    final railBarItems = navBarItems
+        .map(
+          (item) => NavigationRailDestination(
+            icon: Icon(item['icon'] as IconData),
+            label: Text(item['label'] as String),
+          ),
+        )
+        .toList(growable: false);
 
-    List<BottomNavigationBarItem> bottomBarItems = navBarItems.map((item) {
-      return BottomNavigationBarItem(
-        icon: Icon(item['icon'] as IconData),
-        label: item['label'] as String,
-      );
-    }).toList();
+    final bottomBarItems = navBarItems
+        .map(
+          (item) => BottomNavigationBarItem(
+            icon: Icon(item['icon'] as IconData),
+            label: item['label'] as String,
+          ),
+        )
+        .toList(growable: false);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -228,12 +252,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   bottom: false,
                   child: FilledContainer(
                     margin: const EdgeInsets.all(16),
-                    color: ElevationOverlay.applySurfaceTint(
-                      Theme.of(context).colorScheme.surface,
-                      Theme.of(context).colorScheme.primary,
-                      3,
-                    ),
-                    radius: 20,
+                    color: isEInk ? Colors.white : tokens.bgSurface,
+                    radius: isEInk ? 0 : tokens.sheetRadius,
                     child: SafeArea(
                       child: NavigationRail(
                         leading: InkWell(
@@ -244,10 +264,26 @@ class _HomePageState extends ConsumerState<HomePage> {
                               width: 32,
                               height: 32,
                               'assets/icon/Anx-logo-tined.png',
-                              color: Theme.of(context).colorScheme.secondary,
+                              color: isEInk
+                                  ? Colors.black
+                                  : Theme.of(context).colorScheme.secondary,
                             ),
                           ),
                         ),
+                        trailing: EnvVar.enableAIFeature &&
+                                Prefs().bottomNavigatorShowAI
+                            ? Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: IconButton(
+                                  key: const ValueKey('rail-global-ai-btn'),
+                                  tooltip: l10n.navBarAI,
+                                  color: tokens.textPrimary,
+                                  icon: const Icon(Icons.auto_awesome_outlined),
+                                  onPressed: () =>
+                                      openGlobalAiProgressiveSheet(context),
+                                ),
+                              )
+                            : null,
                         groupAlignment: 1,
                         extended: false,
                         selectedIndex: currentIndex,
@@ -256,71 +292,126 @@ class _HomePageState extends ConsumerState<HomePage> {
                         destinations: railBarItems,
                         labelType: NavigationRailLabelType.all,
                         backgroundColor: Colors.transparent,
-                        // elevation: 0,
                       ),
                     ),
                   ),
                 ),
-                Expanded(child: pages(currentIndex, constraints, null)),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      pages(currentIndex, constraints, null),
+                      const Positioned(
+                        right: 20,
+                        bottom: 20,
+                        child: GlobalTtsMiniBar(),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           );
-        } else {
-          if (navBarItems[currentIndex]['identifier'] == 'ai') {
-            currentIndex = 0;
-          }
+        }
+
+        final bottomNavWidget = BottomNavigationBar(
+          key: const ValueKey('home-bottom-nav-bar'),
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+          selectedItemColor: tokens.accentPrimary,
+          unselectedItemColor: tokens.textSecondary,
+          enableFeedback: !isEInk,
+          type: BottomNavigationBarType.fixed,
+          landscapeLayout: BottomNavigationBarLandscapeLayout.linear,
+          currentIndex: currentIndex,
+          onTap: (int index) => onBottomTap(index, false),
+          items: bottomBarItems,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+        );
+
+        if (isEInk) {
           return Scaffold(
-            extendBody: true,
-            body: BottomBar(
-              width: 330,
-              body: (_, controller) =>
-                  pages(currentIndex, constraints, controller),
-              hideOnScroll: Prefs().autoHideBottomBar,
-              scrollOpposite: false,
-              curve: Curves.easeIn,
-              barColor: Colors.transparent,
-              iconDecoration: BoxDecoration(
-                color: Prefs().autoHideBottomBar
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(500),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(32),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
-                  child: Container(
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainer
-                          .withAlpha(123),
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outline,
-                        width: 0.5,
+            body: Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      pages(currentIndex, constraints, null),
+                      const Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 12,
+                        child: Center(child: GlobalTtsMiniBar()),
                       ),
+                    ],
+                  ),
+                ),
+                Container(
+                  key: const ValueKey('home-eink-bottom-bar'),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      top: BorderSide(color: Colors.black, width: 1.5),
                     ),
-                    child: BottomNavigationBar(
-                      selectedFontSize: 12,
-                      enableFeedback: true,
-                      type: BottomNavigationBarType.fixed,
-                      landscapeLayout:
-                          BottomNavigationBarLandscapeLayout.linear,
-                      currentIndex: currentIndex,
-                      onTap: (int index) => onBottomTap(index, false),
-                      items: bottomBarItems,
-                      backgroundColor: Colors.transparent,
-                      elevation: 0,
-                      // height: 64,
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: SizedBox(height: 60, child: bottomNavWidget),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          extendBody: true,
+          body: Stack(
+            children: [
+              BottomBar(
+                width: math.min(340, constraints.maxWidth - 32),
+                body: (_, controller) =>
+                    pages(currentIndex, constraints, controller),
+                hideOnScroll: Prefs().autoHideBottomBar,
+                scrollOpposite: false,
+                curve: Curves.easeOutCubic,
+                barColor: Colors.transparent,
+                iconDecoration: BoxDecoration(
+                  color: Prefs().autoHideBottomBar
+                      ? tokens.accentPrimary
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(500),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(tokens.sheetRadius),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
+                    child: Container(
+                      key: const ValueKey('home-floating-bottom-bar'),
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: tokens.bgSheet,
+                        borderRadius: BorderRadius.circular(tokens.sheetRadius),
+                        border: Border.all(
+                          color: tokens.borderHairline,
+                          width: tokens.borderWidth,
+                        ),
+                      ),
+                      child: bottomNavWidget,
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-        }
+              Positioned(
+                key: const ValueKey('home-tts-mini-bar-slot'),
+                left: 16,
+                right: 16,
+                bottom: MediaQuery.paddingOf(context).bottom + 82,
+                child: const Center(child: GlobalTtsMiniBar()),
+              ),
+            ],
+          ),
+        );
       },
     );
   }

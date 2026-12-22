@@ -38,9 +38,9 @@ class BookNotesList extends ConsumerWidget {
     final notesAsync = ref.watch(bookNotesControllerProvider(book));
     return notesAsync.when(
       data: (state) => _buildContent(context, ref, state),
-      loading: () => const Padding(
+      loading: () => Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: AppleNotesLoadingView(label: '正在加载笔记…'),
+        child: AppleNotesLoadingView(label: L10n.of(context).notesLoading),
       ),
       error: (error, stack) => Padding(
         padding: const EdgeInsets.all(16),
@@ -146,7 +146,8 @@ class BookNotesList extends ConsumerWidget {
       child: Row(
         children: [
           Text(
-            '共 ${state.visibleNotes.length} 条笔记',
+            L10n.of(context)
+                .notesTotalCount((state.visibleNotes.length).toString()),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -155,8 +156,11 @@ class BookNotesList extends ConsumerWidget {
           ),
           const Spacer(),
           AppleNotesFilterPill(
-            label: state.showAllNotes ? '筛选' : '已筛选',
-            icon: state.showAllNotes ? EvaIcons.funnel_outline : EvaIcons.funnel,
+            label: state.showAllNotes
+                ? L10n.of(context).notesFilter
+                : L10n.of(context).notesFiltered,
+            icon:
+                state.showAllNotes ? EvaIcons.funnel_outline : EvaIcons.funnel,
             selected: !state.showAllNotes,
             onTap: () => _showFilterSheet(context, ref),
           ),

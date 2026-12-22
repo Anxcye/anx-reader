@@ -12,6 +12,7 @@ import 'package:anx_reader/utils/save_img.dart';
 import 'package:anx_reader/utils/share_file.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_card.dart';
+import 'package:anx_reader/widgets/common/progressive_sheet.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:anx_reader/widgets/show_loading.dart';
 import 'package:flutter/material.dart';
@@ -150,17 +151,16 @@ class _ExcerptShareBottomSheetState
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.85,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: MediaQuery.of(context).size.height * 0.3,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Center(
                 child: FittedBox(
                   fit: BoxFit.contain,
                   child: ExcerptShareCard(
@@ -179,17 +179,14 @@ class _ExcerptShareBottomSheetState
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.4,
-            ),
+          const SizedBox(height: 8),
+          Expanded(
+            flex: 4,
             child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                     Text(
                       L10n.of(context).readingPageShareTemplate,
                       style: _getTitleStyle(context),
@@ -364,29 +361,31 @@ class _ExcerptShareBottomSheetState
                 ),
               ),
             ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconAndText(
-                icon: const Icon(Icons.save_alt),
-                text: L10n.of(context).readingPageShareSave,
-                onTap: _saveAsImage,
-              ),
-              IconAndText(
-                icon: const Icon(Icons.share),
-                text: L10n.of(context).readingPageShareShare,
-                onTap: _shareAsImage,
-              ),
-              IconAndText(
-                icon: const Icon(Icons.copy),
-                text: L10n.of(context).commonCopy,
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: widget.excerpt));
-                  AnxToast.show(L10n.of(context).notesPageCopied);
-                },
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                IconAndText(
+                  icon: const Icon(Icons.save_alt),
+                  text: L10n.of(context).readingPageShareSave,
+                  onTap: _saveAsImage,
+                ),
+                IconAndText(
+                  icon: const Icon(Icons.share),
+                  text: L10n.of(context).readingPageShareShare,
+                  onTap: _shareAsImage,
+                ),
+                IconAndText(
+                  icon: const Icon(Icons.copy),
+                  text: L10n.of(context).commonCopy,
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: widget.excerpt));
+                    AnxToast.show(L10n.of(context).notesPageCopied);
+                  },
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -401,10 +400,13 @@ Future<void> showExcerptShareBottomSheet({
   required String excerpt,
   String? chapter,
 }) async {
-  await showModalBottomSheet(
+  await showProgressiveSheet<void>(
     context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
+    title: L10n.of(context).readingPageShareShare,
+    initialDetent: SheetDetent.half,
+    halfFraction: 0.58,
+    fullFraction: 0.94,
+    showBuiltInChrome: true,
     builder: (context) => PointerInterceptor(
       child: ExcerptShareBottomSheet(
         bookTitle: bookTitle,

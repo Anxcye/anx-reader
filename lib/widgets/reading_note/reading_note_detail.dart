@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'dart:async';
 
 import 'package:anx_reader/config/feature_flags.dart';
@@ -219,7 +220,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                                 Text(
                                   widget.item.chapter.isEmpty
                                       ? readingNoteCaptureLabel(
-                                          note?.captureKind)
+                                          context, note?.captureKind)
                                       : widget.item.chapter,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -233,7 +234,8 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           ),
                           if (widget.item.updatedAt > 0)
                             Text(
-                              formatNoteTimestamp(widget.item.updatedAt),
+                              formatNoteTimestamp(
+                                  context, widget.item.updatedAt),
                               style: TextStyle(fontSize: 12, color: secondary),
                             ),
                         ],
@@ -242,7 +244,8 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                         const SizedBox(height: 12),
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.only(left: 12, top: 2, bottom: 2),
+                          padding: const EdgeInsets.only(
+                              left: 12, top: 2, bottom: 2),
                           decoration: BoxDecoration(
                             border: Border(
                               left: BorderSide(
@@ -275,7 +278,9 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           Expanded(
                             child: _InlineCardAction(
                               icon: Icons.menu_book_outlined,
-                              label: canJumpToSource ? '回到原文' : '原位置不可用',
+                              label: canJumpToSource
+                                  ? L10n.of(context).notesBackToSource
+                                  : L10n.of(context).notesSourceUnavailable,
                               enabled: canJumpToSource,
                               onTap: () => _goToSource(source),
                             ),
@@ -288,7 +293,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           Expanded(
                             child: _InlineCardAction(
                               icon: Icons.ios_share_rounded,
-                              label: '生成摘录图',
+                              label: L10n.of(context).notesGenerateExcerpt,
                               enabled: quote.trim().isNotEmpty ||
                                   _body.text.trim().isNotEmpty,
                               onTap: _shareExcerpt,
@@ -319,7 +324,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '我的想法',
+                            L10n.of(context).notesMyThoughts,
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -342,7 +347,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                               : theme.colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
-                          hintText: '添加标题（可选）',
+                          hintText: L10n.of(context).notesTitleHint,
                           hintStyle: TextStyle(
                             fontWeight: FontWeight.w500,
                             color: secondary.withValues(alpha: 0.7),
@@ -371,7 +376,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                               : theme.colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
-                          hintText: '写下你的思考、摘录心得或待实践要点…',
+                          hintText: L10n.of(context).notesBodyHint,
                           hintStyle: TextStyle(
                             color: secondary.withValues(alpha: 0.7),
                           ),
@@ -400,7 +405,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '标签',
+                            L10n.of(context).notesTags,
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -420,7 +425,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                               onRemove: () => _removeTag(tag),
                             ),
                           AppleNotesFilterPill(
-                            label: '添加标签',
+                            label: L10n.of(context).notesAddTag,
                             icon: Icons.add_rounded,
                             selected: false,
                             onTap: _openAddTagSheet,
@@ -436,7 +441,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '整理状态',
+                          L10n.of(context).notesOrganizationStatus,
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
@@ -445,10 +450,19 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                         ),
                         const SizedBox(height: 10),
                         AppleNotesSegmentedControl<ReadingNoteStatus>(
-                          segments: const [
-                            (ReadingNoteStatus.inbox, '未整理'),
-                            (ReadingNoteStatus.active, '整理中'),
-                            (ReadingNoteStatus.archived, '已归档'),
+                          segments: [
+                            (
+                              ReadingNoteStatus.inbox,
+                              L10n.of(context).notesInbox
+                            ),
+                            (
+                              ReadingNoteStatus.active,
+                              L10n.of(context).notesActive
+                            ),
+                            (
+                              ReadingNoteStatus.archived,
+                              L10n.of(context).notesArchived
+                            ),
                           ],
                           selected: _status,
                           onChanged: _setStatus,
@@ -481,7 +495,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '主动阅读关联',
+                              L10n.of(context).notesReadingLinks,
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
@@ -492,7 +506,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                             TextButton.icon(
                               onPressed: _openKnowledgeCardFlow,
                               icon: const Icon(Icons.style_outlined, size: 16),
-                              label: const Text('生成知识卡'),
+                              label: Text(L10n.of(context).notesGenerateCard),
                               style: TextButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
                               ),
@@ -536,7 +550,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
       return GestureDetector(
         onTap: () => _flush(recordRevision: true),
         child: Text(
-          '保存失败 · 点击重试',
+          L10n.of(context).notesSaveFailedRetry,
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
@@ -548,7 +562,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
     }
     if (_saving) {
       return Text(
-        '正在保存…',
+        L10n.of(context).notesSaving,
         style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w500,
@@ -560,17 +574,18 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
       return GestureDetector(
         onTap: () => _flush(recordRevision: true),
         child: Text(
-          '完成保存',
+          L10n.of(context).notesFinishSaving,
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: isEInk ? Colors.black : Theme.of(context).colorScheme.primary,
+            color:
+                isEInk ? Colors.black : Theme.of(context).colorScheme.primary,
           ),
         ),
       );
     }
     return Text(
-      '已保存',
+      L10n.of(context).notesSaved,
       style: TextStyle(fontSize: 12.5, color: secondary),
     );
   }
@@ -604,7 +619,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                         child: OutlinedButton.icon(
                           onPressed: _restoreNote,
                           icon: const Icon(Icons.restore_rounded, size: 18),
-                          label: const Text('恢复笔记'),
+                          label: Text(L10n.of(context).notesRestore),
                         ),
                       ),
                     ),
@@ -626,7 +641,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           onPressed: _confirmDeletePermanently,
                           icon: const Icon(Icons.delete_forever_rounded,
                               size: 18),
-                          label: const Text('永久删除'),
+                          label: Text(L10n.of(context).notesDeletePermanently),
                         ),
                       ),
                     ),
@@ -637,19 +652,21 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                   children: [
                     _BottomBarButton(
                       icon: Icons.ios_share_rounded,
-                      label: '分享图',
+                      label: L10n.of(context).notesShareImage,
                       onTap: _shareExcerpt,
                     ),
                     _BottomBarButton(
                       icon: Icons.download_outlined,
-                      label: '导出',
+                      label: L10n.of(context).notesExport,
                       onTap: _exportNote,
                     ),
                     _BottomBarButton(
                       icon: _favorite
                           ? Icons.star_rounded
                           : Icons.star_outline_rounded,
-                      label: _favorite ? '已收藏' : '收藏',
+                      label: _favorite
+                          ? L10n.of(context).notesFavorited
+                          : L10n.of(context).notesFavorites,
                       active: _favorite,
                       activeColor:
                           isEInk ? Colors.black : const Color(0xFFFF9500),
@@ -657,7 +674,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                     ),
                     _BottomBarButton(
                       icon: Icons.delete_outline_rounded,
-                      label: '回收站',
+                      label: L10n.of(context).notesTrash,
                       onTap: _trashNote,
                     ),
                   ],
@@ -693,7 +710,10 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  provenance.isEmpty ? 'AI 整理' : 'AI 整理 · $provenance',
+                  provenance.isEmpty
+                      ? L10n.of(context).notesAiOrganize
+                      : L10n.of(context)
+                          .notesAiProvenance((provenance).toString()),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -722,19 +742,19 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
             runSpacing: 8,
             children: [
               AppleNotesFilterPill(
-                label: '复制编辑',
+                label: L10n.of(context).notesCopyToEdit,
                 icon: Icons.copy_outlined,
                 selected: false,
                 onTap: () => _copyAiBlock(block),
               ),
               AppleNotesFilterPill(
-                label: '转为我的想法',
+                label: L10n.of(context).notesConvertThought,
                 icon: Icons.edit_note_rounded,
                 selected: false,
                 onTap: () => _convertAiBlock(block),
               ),
               AppleNotesFilterPill(
-                label: '删除',
+                label: L10n.of(context).notesDelete,
                 icon: Icons.delete_outline_rounded,
                 selected: false,
                 onTap: () => _deleteAiBlock(block),
@@ -815,7 +835,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                   Row(
                     children: [
                       Text(
-                        '管理标签',
+                        L10n.of(context).notesManageTags,
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -830,7 +850,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           addTypedTag();
                           Navigator.pop(ctx);
                         },
-                        child: const Text('完成'),
+                        child: Text(L10n.of(context).notesDone),
                       ),
                     ],
                   ),
@@ -844,7 +864,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => addTypedTag(),
                           decoration: InputDecoration(
-                            hintText: '输入新标签名…',
+                            hintText: L10n.of(context).notesNewTagHint,
                             filled: true,
                             fillColor: isEInk
                                 ? Colors.white
@@ -877,7 +897,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                                 )
                               : null,
                           onPressed: addTypedTag,
-                          child: const Text('添加'),
+                          child: Text(L10n.of(context).notesAdd),
                         ),
                       ),
                     ],
@@ -885,7 +905,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
                   if (existingTags.isNotEmpty || selectedSet.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     Text(
-                      '点击快速选择或取消',
+                      L10n.of(context).notesTagSelectionHint,
                       style: TextStyle(
                         fontSize: 12.5,
                         color: appleSecondaryLabelColor(ctx),
@@ -934,7 +954,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
     final quote = (_document?.quote ?? widget.item.quote).trim();
     final excerpt = quote.isNotEmpty ? quote : _body.text.trim();
     if (excerpt.isEmpty) {
-      AnxToast.show('暂无可分享的摘录内容');
+      AnxToast.show(L10n.of(context).notesNoShareQuote);
       return;
     }
     await ExcerptShareService.showShareExcerpt(
@@ -953,7 +973,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
       context: context,
       book: widget.item.book,
       items: [_currentListItem],
-      title: '导出本条笔记',
+      title: L10n.of(context).notesExportSingle,
     );
   }
 
@@ -963,7 +983,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
           _currentListItem,
         );
     if (!mounted) return;
-    AnxToast.show('已移入回收站');
+    AnxToast.show(L10n.of(context).notesTrashed);
     widget.onDeleted?.call();
   }
 
@@ -974,7 +994,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
         .restore(_document!.note);
     if (!mounted) return;
     setState(() => _status = ReadingNoteStatus.active);
-    AnxToast.show('已恢复笔记');
+    AnxToast.show(L10n.of(context).notesRestored);
   }
 
   Future<void> _confirmDeletePermanently() async {
@@ -983,16 +1003,16 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('永久删除笔记？'),
-        content: const Text('永久删除后无法恢复，原书中的划线批注将保持不变。'),
+        title: Text(L10n.of(context).notesDeleteConfirmTitle),
+        content: Text(L10n.of(context).notesDeleteConfirmBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(L10n.of(context).notesCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('永久删除'),
+            child: Text(L10n.of(context).notesDeletePermanently),
           ),
         ],
       ),
@@ -1002,7 +1022,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
         .read(readingNoteWorkspaceProvider.notifier)
         .deletePermanently(note.id);
     if (!mounted) return;
-    AnxToast.show('已永久删除');
+    AnxToast.show(L10n.of(context).notesDeleted);
     widget.onDeleted?.call();
   }
 
@@ -1039,7 +1059,7 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
         source?.isAvailable == false ||
         cfi == null ||
         cfi.isEmpty) {
-      AnxToast.show('原位置不可用，已保留文本快照');
+      AnxToast.show(L10n.of(context).notesSourceUnavailableSnapshot);
       return;
     }
     await _flush();
@@ -1061,12 +1081,12 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
           .read(readingMemoryProvider(widget.item.book.id).notifier)
           .collect();
       if (!mounted) return;
-      AnxToast.show('已加入知识整理来源，请在阅读教练中先保留一个主题');
+      AnxToast.show(L10n.of(context).notesChooseTopicFirst);
     } else {
       final selected = await showDialog<ReadingMemoryTopic>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('选择知识主题'),
+          title: Text(L10n.of(context).notesChooseTopic),
           content: SizedBox(
             width: 420,
             child: ListView(
@@ -1089,13 +1109,14 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text(L10n.of(context).notesCancel),
             ),
           ],
         ),
       );
       if (selected == null || !mounted) return;
-      AnxToast.show('已选择“${selected.title}”，请在阅读教练中确认生成');
+      AnxToast.show(
+          L10n.of(context).notesTopicSelected((selected.title).toString()));
     }
     if (!mounted) return;
     await pushToReadingPage(
@@ -1108,13 +1129,16 @@ class _ReadingNoteDetailState extends ConsumerState<ReadingNoteDetail>
   }
 
   String _sourceLabel(ReadingNoteSourceType type) => switch (type) {
-        ReadingNoteSourceType.annotation => '原文划线',
-        ReadingNoteSourceType.difficulty => '难点',
-        ReadingNoteSourceType.aiSession => 'AI 会话',
-        ReadingNoteSourceType.memoryTopic => '知识主题',
-        ReadingNoteSourceType.knowledgeCard => '知识卡',
-        ReadingNoteSourceType.guide => '检视向导',
-        ReadingNoteSourceType.quiz => '章节自测',
+        ReadingNoteSourceType.annotation =>
+          L10n.of(context).notesSourceHighlight,
+        ReadingNoteSourceType.difficulty => L10n.of(context).notesDifficulty,
+        ReadingNoteSourceType.aiSession => L10n.of(context).notesAiSession,
+        ReadingNoteSourceType.memoryTopic =>
+          L10n.of(context).notesKnowledgeTopic,
+        ReadingNoteSourceType.knowledgeCard =>
+          L10n.of(context).notesKnowledgeCard,
+        ReadingNoteSourceType.guide => L10n.of(context).notesSourceGuide,
+        ReadingNoteSourceType.quiz => L10n.of(context).notesChapterQuiz,
       };
 }
 

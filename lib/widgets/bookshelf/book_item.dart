@@ -20,11 +20,7 @@ class BookItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> handleLongPress(BuildContext context) async {
-      showModalBottomSheet(
-          context: context,
-          builder: (BuildContext context) {
-            return BookBottomSheet(book: book);
-          });
+      await showBookActionSheet(context, book, ref: ref);
     }
 
     BookSyncStatusEnum bookSyncStatus =

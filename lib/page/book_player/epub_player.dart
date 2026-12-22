@@ -37,6 +37,7 @@ import 'package:anx_reader/providers/current_reading.dart';
 import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/ai/reading_device_identity.dart';
 import 'package:anx_reader/service/dictionary/chinese_dictionary.dart';
+import 'package:anx_reader/service/eink/eink_refresh_controller.dart';
 import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/providers/toc_search.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
@@ -56,6 +57,7 @@ import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/context_menu/context_menu.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/diagram.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/types_and_icons.dart';
+import 'package:anx_reader/widgets/reading_page/eink_refresh_overlay.dart';
 import 'package:anx_reader/widgets/reading_page/query_back_capsule.dart';
 import 'package:anx_reader/widgets/reading_page/reading_workspace_host.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
@@ -192,11 +194,90 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   bool _webViewReady = false;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   String? _lastSelectionPreferences;
+  String? _lastTapZonePreferences;
   bool _lastOverlayBlocked = false;
   String _lastOverlayReason = 'none';
+  final EInkRefreshController _eInkRefreshController = EInkRefreshController();
+  final EInkSoftRefreshRunner _eInkSoftRefreshRunner = EInkSoftRefreshRunner();
+  Timer? _progressSaveTimer;
+  Timer? _batteryRefreshTimer;
+  int? _cachedBatteryLevel;
 
   String get _selectionPreferences =>
       '${Prefs().longPressSelectionMode.name}:${Prefs().swipeToTurnPage}:${Prefs().eInkMode}';
+
+  String get _tapZonePreferences =>
+      '${Prefs().pageTurnMode}:${Prefs().pageTurningType}:${Prefs().swapPageTurnArea}:${Prefs().customPageTurnConfig.join(',')}:${Prefs().keyboardShortcutTurnPage}';
+
+  List<String> _resolveTapZoneActions() {
+    final pageTurnMode = PageTurnMode.fromCode(Prefs().pageTurnMode);
+    return List<String>.generate(9, (part) {
+      PageTurningType action;
+      if (pageTurnMode == PageTurnMode.simple) {
+        final types = pageTurningTypes[Prefs().pageTurningType];
+        action = types[part];
+        if (Prefs().swapPageTurnArea) {
+          if (action == PageTurningType.prev) {
+            action = PageTurningType.next;
+          } else if (action == PageTurningType.next) {
+            action = PageTurningType.prev;
+          }
+        }
+      } else {
+        final customConfig = Prefs().customPageTurnConfig;
+        action = PageTurningType.values[customConfig[part]];
+      }
+      return action.name;
+    });
+  }
+
+  Future<void> configureTapZones() async {
+    if (!_webViewReady) return;
+    _lastTapZonePreferences = _tapZonePreferences;
+    final enabled = !Prefs().keyboardShortcutTurnPage;
+    final actions = _resolveTapZoneActions();
+    await webViewController.evaluateJavascript(source: '''
+      window.configureTapZones && window.configureTapZones({
+        enabled: $enabled,
+        actions: ${jsonEncode(actions)}
+      });
+    ''');
+  }
+
+  Future<void> triggerEInkFullRefresh({bool manual = true}) async {
+    if (!mounted) return;
+    if (manual) {
+      _eInkRefreshController.recordManualRefresh();
+    }
+    if (AnxPlatform.isAndroid && Prefs().eInkPreferNativeRefresh) {
+      final handled = await EInkPlatformChannel.tryNativeFullRefresh();
+      if (handled) return;
+    }
+    if (!mounted) return;
+    await _eInkSoftRefreshRunner.trigger(
+      blackDuration: Duration(milliseconds: Prefs().eInkSoftRefreshDurationMs),
+    );
+  }
+
+  Future<void> _refreshBatteryLevel() async {
+    try {
+      final level = await Battery().batteryLevel;
+      if (!mounted || level == _cachedBatteryLevel) return;
+      setState(() {
+        _cachedBatteryLevel = level;
+      });
+    } catch (_) {
+      // Ignore platforms without battery telemetry.
+    }
+  }
+
+  void _scheduleSaveReadingProgress() {
+    _progressSaveTimer?.cancel();
+    _progressSaveTimer = Timer(
+      const Duration(milliseconds: 1200),
+      () => unawaited(saveReadingProgress(refreshBookList: false)),
+    );
+  }
 
   Future<void> setReaderOverlayState({
     required bool blocked,
@@ -230,6 +311,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
         reason: ${jsonEncode(_lastOverlayReason)}
       });
     ''');
+    await configureTapZones();
   }
 
   Future<void> changeSelectionRange(SelectionRangeType type) async {
@@ -418,10 +500,13 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   void _handleTranslationPrefsChanged() {
     if (_lastSelectionPreferences != _selectionPreferences) {
       unawaited(configureSelection());
+    } else if (_lastTapZonePreferences != _tapZonePreferences) {
+      unawaited(configureTapZones());
     }
     final nextEInkMode = Prefs().isEInkMode;
     if (nextEInkMode != _lastEInkMode) {
       _lastEInkMode = nextEInkMode;
+      _eInkRefreshController.reset();
       if (_webViewReady) {
         getThemeColor();
         changeTheme(Prefs().effectiveReadTheme);
@@ -440,6 +525,9 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   }
 
   void _scheduleTranslationSettingsRefresh() {
+    _progressSaveTimer?.cancel();
+    _batteryRefreshTimer?.cancel();
+    _eInkSoftRefreshRunner.dispose();
     _translationSettingsRefreshTimer?.cancel();
     _translationSettingsRefreshTimer = Timer(
       const Duration(milliseconds: 250),
@@ -448,6 +536,9 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   }
 
   Future<void> _refreshTranslationForSettingsChange() async {
+    _progressSaveTimer?.cancel();
+    _batteryRefreshTimer?.cancel();
+    _eInkSoftRefreshRunner.dispose();
     _translationSettingsRefreshTimer?.cancel();
     _translationSettingsRefreshTimer = null;
 
@@ -946,6 +1037,29 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     return TtsSentenceDetail.fromDynamic(result?.value);
   }
 
+  Future<({int currentIndex, List<TtsChapterSentence> sentences})>
+      ttsGetChapterSentences() async {
+    try {
+      final result = await webViewController.callAsyncJavaScript(
+        functionBody: 'return window.ttsGetChapterSentences?.()',
+      );
+      final raw = result?.value;
+      if (raw is Map) {
+        final currentIndex = (raw['currentIndex'] as num?)?.toInt() ?? 0;
+        final rawList = raw['sentences'];
+        final sentences = <TtsChapterSentence>[];
+        if (rawList is List) {
+          for (final item in rawList) {
+            final parsed = TtsChapterSentence.fromDynamic(item);
+            if (parsed != null) sentences.add(parsed);
+          }
+        }
+        return (currentIndex: currentIndex, sentences: sentences);
+      }
+    } catch (_) {}
+    return (currentIndex: 0, sentences: const <TtsChapterSentence>[]);
+  }
+
   Future<bool> isFootNoteOpen() async => (await webViewController
       .evaluateJavascript(source: "window.isFootNoteOpen()"));
 
@@ -1329,14 +1443,35 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
             chapterProgress: nextProgress,
           );
           widget.updateParent();
-          saveReadingProgress();
+          _scheduleSaveReadingProgress();
           readingPageKey.currentState?.resetAwakeTimer();
+
+          if (Prefs().isEInkMode) {
+            final hasLargeImage = location['hasLargeImage'] == true;
+            final refreshReason = _eInkRefreshController.recordPageTurn(
+              chapterHref: nextHref,
+              hasLargeImage: hasLargeImage,
+              interval: Prefs().eInkFullRefreshInterval,
+              refreshOnChapterChange: Prefs().eInkRefreshOnChapterChange,
+              refreshAfterImage: Prefs().eInkRefreshAfterImage,
+            );
+            if (refreshReason != null) {
+              unawaited(triggerEInkFullRefresh(manual: false));
+            }
+          }
 
           // Auto-translate visible elements on page/chapter change if translation mode is enabled
           final currentMode = Prefs().getBookTranslationMode(widget.book.id);
           if (currentMode != TranslationModeEnum.off) {
             _scheduleCurrentPageTranslation(expectedCfi: cfi);
           }
+        });
+    controller.addJavaScriptHandler(
+        handlerName: 'onPageTurnTap',
+        callback: (args) {
+          readingPageKey.currentState?.resetAwakeTimer();
+          readingPageKey.currentState?.aiWorkspaceController
+              .clearSelectionUndo();
         });
     controller.addJavaScriptHandler(
         handlerName: 'onClick',
@@ -1971,7 +2106,8 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   }
 
   Future<void> _handlePointerEvents(PointerEvent event) async {
-    if (await isFootNoteOpen() || Prefs().pageTurnStyle == PageTurn.scroll) {
+    if (await isFootNoteOpen() ||
+        Prefs().effectivePageTurnStyle == PageTurn.scroll) {
       return;
     }
     // Disable scroll wheel page turning when keyboard shortcuts are enabled
@@ -2006,6 +2142,11 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     _connectivitySubscription = Connectivity()
         .onConnectivityChanged
         .listen((_) => unawaited(configureSelection()));
+    unawaited(_refreshBatteryLevel());
+    _batteryRefreshTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => unawaited(_refreshBatteryLevel()),
+    );
     getThemeColor();
 
     contextMenu = ContextMenu(
@@ -2054,7 +2195,9 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     super.didChangeDependencies();
   }
 
-  Future<void> saveReadingProgress() async {
+  Future<void> saveReadingProgress({bool refreshBookList = true}) async {
+    _progressSaveTimer?.cancel();
+    _progressSaveTimer = null;
     if (cfi == '' || (widget.cfi != null && !_hasMovedFromInitialTarget)) {
       return;
     }
@@ -2082,7 +2225,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       chapterTitle: chapterTitle,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     ));
-    if (mounted) {
+    if (refreshBookList && mounted) {
       ref.read(bookListProvider.notifier).refresh();
     }
   }
@@ -2119,6 +2262,9 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     Prefs().removeListener(_handleTranslationPrefsChanged);
     _connectivitySubscription?.cancel();
     unawaited(_flushTranslationTextCacheNow());
+    _progressSaveTimer?.cancel();
+    _batteryRefreshTimer?.cancel();
+    _eInkSoftRefreshRunner.dispose();
     _translationSettingsRefreshTimer?.cancel();
     _currentPageTranslationTimer?.cancel();
     _scrollDebounceTimer?.cancel();
@@ -2351,8 +2497,11 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       return const SizedBox();
     }
 
-    final readingInfoColor = Color(int.parse('0x$textColor')).withAlpha(150);
-    final iconColor = Color(int.parse('0x$textColor'));
+    final isEInk = Prefs().isEInkMode;
+    final readingInfoColor = isEInk
+        ? Colors.black
+        : Color(int.parse('0x$textColor')).withAlpha(150);
+    final iconColor = isEInk ? Colors.black : Color(int.parse('0x$textColor'));
 
     Widget getWidget(ReadingInfoEnum readingInfoEnum, TextStyle textStyle) {
       final batteryTextStyle = TextStyle(
@@ -2376,29 +2525,23 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
 
       final timeWidget = MinuteClock(textStyle: textStyle);
 
-      final batteryWidget = FutureBuilder(
-          future: Battery().batteryLevel,
-          builder: (context, snapshot) {
-            if (snapshot.hasData) {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                        0, (textStyle.fontSize ?? 10) * 0.08, 2, 0),
-                    child: Text('${snapshot.data}', style: batteryTextStyle),
-                  ),
-                  Icon(
-                    HeroIcons.battery_0,
-                    size: batteryIconSize,
-                    color: iconColor,
-                  ),
-                ],
-              );
-            } else {
-              return const SizedBox();
-            }
-          });
+      final batteryWidget = _cachedBatteryLevel != null
+          ? Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      0, (textStyle.fontSize ?? 10) * 0.08, 2, 0),
+                  child: Text('$_cachedBatteryLevel', style: batteryTextStyle),
+                ),
+                Icon(
+                  HeroIcons.battery_0,
+                  size: batteryIconSize,
+                  color: iconColor,
+                ),
+              ],
+            )
+          : const SizedBox();
 
       Widget batteryAndTimeWidget() => Row(
             mainAxisSize: MainAxisSize.min,
@@ -2626,6 +2769,9 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
                 child: FadeTransition(
                     opacity: _animation!, child: BookCover(book: widget.book)),
               )),
+            EInkRefreshOverlay(
+              phaseListenable: _eInkSoftRefreshRunner.phaseNotifier,
+            ),
           ],
         ),
       ),

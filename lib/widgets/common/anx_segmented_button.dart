@@ -1,3 +1,5 @@
+import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:flutter/material.dart';
 
 /// Defines a single segment item used by [AnxSegmentedButton].
@@ -45,6 +47,28 @@ class AnxSegmentedButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEInk = Prefs().eInkMode || AnxEditorialTokens.of(context).isEInk;
+    final ButtonStyle? effectiveStyle = isEInk
+        ? ButtonStyle(
+            shape: const WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+            ),
+            side: const WidgetStatePropertyAll(
+              BorderSide(color: Colors.black, width: 1.5),
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? Colors.black
+                  : Colors.white,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? Colors.white
+                  : Colors.black,
+            ),
+          ).merge(style)
+        : style;
+
     return SegmentedButton<T>(
       segments: segments
           .map(
@@ -67,7 +91,7 @@ class AnxSegmentedButton<T> extends StatelessWidget {
       multiSelectionEnabled: multiSelectionEnabled,
       emptySelectionAllowed: emptySelectionAllowed,
       showSelectedIcon: showSelectedIcon,
-      style: style,
+      style: effectiveStyle,
     );
   }
 }

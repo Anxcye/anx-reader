@@ -1,4 +1,5 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:chinese_font_library/chinese_font_library.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
@@ -18,16 +19,15 @@ ThemeData colorSchema(
   Color seedColor = prefsNotifier.themeColor;
   final isDark = brightness == Brightness.dark;
   final isEinkMode = prefsNotifier.isEInkMode;
-
-  final lightGropedBackground = const Color(0xFFF2F2F7);
-  final darkGropedBackground = prefsNotifier.effectiveTrueDarkMode
-      ? Color(0xFF000000)
-      : Color(0xFF1C1C1E);
-  final gropedBackgroundColor = isEinkMode
-      ? Colors.white
+  var editorialTokens = isEinkMode
+      ? AnxEditorialTokens.eInk()
       : isDark
-          ? darkGropedBackground
-          : lightGropedBackground;
+          ? AnxEditorialTokens.dark(
+              trueDark: prefsNotifier.effectiveTrueDarkMode,
+            )
+          : AnxEditorialTokens.light();
+
+  final gropedBackgroundColor = editorialTokens.bgCanvas;
 
   final colorScheme = isEinkMode
       ? const ColorScheme.light(
@@ -67,16 +67,22 @@ ThemeData colorSchema(
           Brightness.light => ColorScheme.fromSeed(
               seedColor: seedColor,
               brightness: Brightness.light,
-              surfaceContainer: Color(0xFFFFFFFF),
-              surface: lightGropedBackground,
+              surfaceContainer: editorialTokens.bgSurface,
+              surface: gropedBackgroundColor,
             ),
           Brightness.dark => ColorScheme.fromSeed(
               seedColor: seedColor,
               brightness: Brightness.dark,
-              surfaceContainer: Color(0xFF2C2C2E),
-              surface: darkGropedBackground,
+              surfaceContainer: editorialTokens.bgSurface,
+              surface: gropedBackgroundColor,
             ),
         };
+
+  if (!isEinkMode && seedColor.toARGB32() != Colors.blue.toARGB32()) {
+    editorialTokens = editorialTokens.copyWith(
+      accentPrimary: colorScheme.primary,
+    );
+  }
 
   ThemeData themeData = isEinkMode
       ? FlexThemeData.light(
@@ -278,7 +284,8 @@ ThemeData colorSchema(
                     borderRadius: BorderRadius.zero,
                   )
                 : null,
-          ))
+          ),
+          extensions: [editorialTokens])
       .useSystemChineseFont(brightness);
 }
 

@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:anx_reader/enums/selection_menu_action.dart';
+import 'package:anx_reader/enums/translation_mode.dart';
+import 'package:anx_reader/service/tts/models/tts_session_state.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/service/vocabulary_capture_service.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_service.dart';
 import 'package:anx_reader/widgets/context_menu/selection_panel.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -86,7 +89,7 @@ import 'package:anx_reader/widgets/reading_page/progress_widget.dart';
 import 'package:anx_reader/widgets/reading_page/query_back_capsule.dart';
 import 'package:anx_reader/widgets/reading_page/reading_catalog_sheet.dart';
 import 'package:anx_reader/widgets/reading_page/theme_brightness_widget.dart';
-import 'package:anx_reader/widgets/reading_page/tts_fab.dart';
+import 'package:anx_reader/widgets/reading_page/tts_mini_player_bar.dart';
 import 'package:anx_reader/widgets/reading_page/tts_widget.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
 import 'package:flutter/cupertino.dart';
@@ -357,6 +360,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
         }
       });
     }
+    unawaited(TtsHandler().bindBook(_book));
     super.initState();
   }
 
@@ -401,7 +405,9 @@ class ReadingPageState extends ConsumerState<ReadingPage>
       }),
     );
     _sessionStart = null;
-    audioHandler.stop();
+    if (!Prefs().ttsContinueInBackground) {
+      audioHandler.stop();
+    }
     // if (_volumeKeyListenerAttached) {
     //   unawaited(_volumeKeyBoard.removeListener());
     // }
@@ -943,6 +949,23 @@ class ReadingPageState extends ConsumerState<ReadingPage>
       );
     }
     unawaited(_offerRemoteProgressIfAvailable());
+    final ttsSession = TtsHandler().sessionNotifier.value;
+    final player = epubPlayerKey.currentState;
+    if (player != null &&
+        ttsSession.isActive &&
+        TtsHandler().activeBook?.id == _book.id) {
+      unawaited(
+        TtsHandler()
+            .init(player.initTts, player.ttsNext, player.ttsPrev)
+            .then((_) async {
+          await player.syncTtsVisualOptions();
+          final cfi = ttsSession.currentCfi;
+          if (cfi != null && cfi.isNotEmpty) {
+            await player.ttsHighlightByCfi(cfi);
+          }
+        }),
+      );
+    }
   }
 
   Future<void> _offerRemoteProgressIfAvailable({bool manual = false}) async {
@@ -1747,6 +1770,10 @@ class ReadingPageState extends ConsumerState<ReadingPage>
   void _dismissTopReadingHelp() {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
       FocusManager.instance.primaryFocus?.unfocus();
+    } else if (aiWorkspaceController.visible &&
+        aiWorkspaceController.sheetExpanded &&
+        !_usesAiSplitLayout(context)) {
+      aiWorkspaceController.setSheetExpanded(false);
     } else if (aiWorkspaceController.selectionPanelPage != null) {
       if (!aiWorkspaceController.popSelectionPanel()) _returnToSelection();
     } else if (aiWorkspaceController.selectionDockVisible &&
@@ -3592,7 +3619,8 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                             : TextButton.styleFrom(
                                 foregroundColor:
                                     aiWorkspaceController.surface == surface
-                                        ? Theme.of(context).colorScheme.primary
+                                        ? AnxEditorialTokens.of(context)
+                                            .accentPrimary
                                         : Theme.of(context)
                                             .colorScheme
                                             .onSurfaceVariant,
@@ -4085,9 +4113,12 @@ class ReadingPageState extends ConsumerState<ReadingPage>
       };
 
   void updateState() {
-    if (mounted) {
+    if (!mounted) return;
+    final nextBookmarkExists =
+        epubPlayerKey.currentState?.bookmarkExists ?? bookmarkExists;
+    if (nextBookmarkExists != bookmarkExists || !bottomBarOffstage) {
       setState(() {
-        bookmarkExists = epubPlayerKey.currentState!.bookmarkExists;
+        bookmarkExists = nextBookmarkExists;
       });
     }
   }
@@ -4193,10 +4224,46 @@ class ReadingPageState extends ConsumerState<ReadingPage>
     );
   }
 
+  String _translationModeLabel(
+    BuildContext context,
+    TranslationModeEnum mode,
+  ) {
+    final isZh =
+        Localizations.localeOf(context).languageCode.toLowerCase().startsWith('zh');
+    return switch (mode) {
+      TranslationModeEnum.off ||
+      TranslationModeEnum.originalOnly =>
+        isZh ? '全文翻译：原文' : 'Translation: Original',
+      TranslationModeEnum.bilingual =>
+        isZh ? '全文翻译：双语对照' : 'Translation: Bilingual',
+      TranslationModeEnum.translationOnly =>
+        isZh ? '全文翻译：仅译文' : 'Translation: Translated',
+    };
+  }
+
+  void _cycleBookTranslationMode() {
+    final current = Prefs().getBookTranslationMode(_book.id);
+    final next = switch (current) {
+      TranslationModeEnum.off ||
+      TranslationModeEnum.originalOnly =>
+        TranslationModeEnum.bilingual,
+      TranslationModeEnum.bilingual => TranslationModeEnum.translationOnly,
+      TranslationModeEnum.translationOnly => TranslationModeEnum.off,
+    };
+    Prefs().setBookTranslationMode(_book.id, next);
+    unawaited(epubPlayerKey.currentState?.setTranslationMode(next));
+    AnxToast.show(_translationModeLabel(context, next));
+    showOrHideAppBarAndBottomBar(false);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final isEInk = Prefs().eInkMode;
+    final tokens = AnxEditorialTokens.of(context);
+    final isEInk = Prefs().eInkMode || tokens.isEInk;
     final theme = Theme.of(context);
     final currentChapter = epubPlayerKey.currentState?.chapterTitle ?? '';
 
@@ -4246,6 +4313,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
               children: [
                 AppBar(
                   toolbarHeight: 56,
+                  backgroundColor: isEInk ? Colors.white : tokens.bgSurface,
                   elevation: isEInk ? 0 : 1,
                   surfaceTintColor: isEInk ? Colors.transparent : null,
                   titleSpacing: 0,
@@ -4279,6 +4347,27 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                     },
                   ),
                   actions: [
+                    if (isEInk)
+                      IconButton(
+                        key: const ValueKey('eink-manual-full-refresh-btn'),
+                        tooltip: l10n.eInkManualFullRefreshTooltip,
+                        icon: const Icon(Icons.refresh),
+                        onPressed: () {
+                          showOrHideAppBarAndBottomBar(false);
+                          unawaited(
+                            epubPlayerKey.currentState
+                                ?.triggerEInkFullRefresh(manual: true),
+                          );
+                        },
+                      ),
+                    IconButton(
+                      key: const ValueKey('reading-topbar-search-btn'),
+                      tooltip: l10n.readingCatalogSearchTab,
+                      icon: const Icon(Icons.search_rounded),
+                      onPressed: () => _openCatalogSheet(
+                        initialTab: ReadingCatalogTab.search,
+                      ),
+                    ),
                     if (EnvVar.enableAIFeature) aiButton,
                     IconButton(
                       tooltip: l10n.readingPageBookmark,
@@ -4294,9 +4383,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                       icon: bookmarkExists
                           ? Icon(
                               Icons.bookmark,
-                              color: isEInk
-                                  ? Colors.black
-                                  : theme.colorScheme.primary,
+                              color: tokens.accentPrimary,
                             )
                           : const Icon(Icons.bookmark_border),
                     ),
@@ -4308,6 +4395,8 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                           case 'book_hub':
                             showOrHideAppBarAndBottomBar(false);
                             _showBookHub();
+                          case 'fulltext_translation':
+                            _cycleBookTranslationMode();
                           case 'copy_chapter':
                             unawaited(_copyCurrentChapter());
                           case 'book_details':
@@ -4326,6 +4415,20 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.library_books_outlined),
                             title: Text(l10n.readingWorkspaceBook),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'fulltext_translation',
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.translate_rounded),
+                            title: Text(
+                              _translationModeLabel(
+                                context,
+                                Prefs().getBookTranslationMode(_book.id),
+                              ),
+                            ),
                           ),
                         ),
                         PopupMenuItem(
@@ -4382,17 +4485,17 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                   ),
                 const Spacer(),
                 Material(
-                  color: theme.colorScheme.surface,
-                  elevation: isEInk ? 0 : 8,
+                  color: isEInk ? Colors.white : tokens.bgSurface,
+                  elevation: isEInk ? 0 : tokens.elevation,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(isEInk ? 0 : 20),
+                      top: Radius.circular(isEInk ? 0 : tokens.sheetRadius),
                     ),
                     side: isEInk
                         ? const BorderSide(color: Colors.black, width: 1.5)
                         : BorderSide(
-                            color: theme.colorScheme.outlineVariant
-                                .withValues(alpha: 0.4),
+                            color: tokens.borderHairline,
+                            width: tokens.borderWidth,
                           ),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -4517,11 +4620,18 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                     ReadingWorkspaceHost(
                       visible: aiWorkspaceController.visible,
                       expanded: aiWorkspaceController.sheetExpanded,
+                      expandOnKeyboard:
+                          aiWorkspaceController.selectionPanelPage !=
+                              SelectionPanelPage.note,
                       atBottom:
                           Prefs().aiPanelPosition == AiPanelPositionEnum.bottom,
                       eInkMode: isEInk,
                       panelWidth: _aiChatWidth,
                       panelHeight: _aiChatHeight,
+                      selectionAnchorRect:
+                          aiWorkspaceController.selectionAnchorRect,
+                      onExpandedChanged: (expanded) =>
+                          aiWorkspaceController.setSheetExpanded(expanded),
                       onResize: (delta) {
                         setState(() {
                           if (Prefs().aiPanelPosition ==
@@ -4627,16 +4737,27 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                         right: 0,
                         bottom: MediaQuery.paddingOf(context).bottom + 36,
                         child: Center(
-                          child: PointerInterceptor(
-                            child: QueryBackCapsule(
-                              onReturn: () {
-                                ReaderCommandGateway.instance
-                                    .returnToPreviousLocation(bookId: _book.id);
-                                setState(() {});
-                              },
-                              onDismiss: () {
-                                setState(() => _queryBackDismissed = true);
-                              },
+                          child: ValueListenableBuilder<TtsSessionState>(
+                            valueListenable: TtsHandler().sessionNotifier,
+                            builder: (context, ttsSession, child) {
+                              if (ttsSession.isActive ||
+                                  aiWorkspaceController.selectionUndo != null) {
+                                return const SizedBox.shrink();
+                              }
+                              return child!;
+                            },
+                            child: PointerInterceptor(
+                              child: QueryBackCapsule(
+                                onReturn: () {
+                                  ReaderCommandGateway.instance
+                                      .returnToPreviousLocation(
+                                          bookId: _book.id);
+                                  setState(() {});
+                                },
+                                onDismiss: () {
+                                  setState(() => _queryBackDismissed = true);
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -4715,14 +4836,16 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                         ),
                       ),
                     // Floating TTS mini-player capsule + free-browse return bar
-                    // when the bottom reader toolbar is hidden.
-                    if (bottomBarOffstage)
+                    // when the bottom reader toolbar, undo toast, and workspace are hidden.
+                    if (bottomBarOffstage &&
+                        aiWorkspaceController.selectionUndo == null &&
+                        !aiWorkspaceController.visible)
                       Positioned(
                         left: 16,
                         right: 16,
-                        bottom: 20,
+                        bottom: MediaQuery.paddingOf(context).bottom + 16,
                         child: Center(
-                          child: TtsFab(
+                          child: TtsMiniPlayerBar(
                             onOpenPanel: _openTtsPanelFromMiniBar,
                             onOpenImmersive: _openTtsImmersivePage,
                           ),

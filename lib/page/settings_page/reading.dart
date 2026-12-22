@@ -1,6 +1,5 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/subpage/chapter_split_rules_page.dart';
-import 'package:anx_reader/widgets/reading_page/more_settings/other_settings.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/reading_settings.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/style_settings.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
@@ -27,9 +26,6 @@ class _ReadingSettingsState extends ConsumerState<ReadingSettings> {
       ]),
       SettingsSection(title: Text(l10n.readingPageStyle), tiles: [
         CustomSettingsTile(child: StyleSettings()),
-      ]),
-      SettingsSection(title: Text(l10n.readingPageOther), tiles: [
-        CustomSettingsTile(child: OtherSettings()),
       ]),
       SettingsSection(title: Text(l10n.eBookProcess), tiles: [
         SettingsTile.navigation(

@@ -19,19 +19,6 @@ class TranslateSetting extends StatefulWidget {
 }
 
 class _TranslateSettingState extends State<TranslateSetting> {
-  Widget autoTranslateSelection() {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      trailing: Switch(
-        value: Prefs().autoTranslateSelection,
-        onChanged: (bool value) => setState(() {
-          Prefs().autoTranslateSelection = value;
-        }),
-      ),
-      title: Text(L10n.of(context).readingPageAutoTranslateSelection),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return settingsSections(
@@ -51,12 +38,6 @@ class _TranslateSettingState extends State<TranslateSetting> {
                     ),
                   ],
                 ),
-              ),
-            ),
-            CustomSettingsTile(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: autoTranslateSelection(),
               ),
             ),
           ],

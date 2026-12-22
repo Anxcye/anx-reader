@@ -111,4 +111,43 @@ void main() {
     expect(Prefs().themeColor.toARGB32(), 0xFF00FF00);
     expect(Prefs().trueDarkMode, isFalse);
   });
+
+  test('cover page turn restores when leaving e-ink and refresh prefs stay local',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'pageTurnStyle': PageTurn.cover.name,
+      'deviceDisplayProfile': DeviceDisplayProfile.eInk.code,
+      'eInkFullRefreshInterval': 5,
+      'eInkRefreshOnChapterChange': false,
+      'eInkRefreshAfterImage': true,
+      'eInkSoftRefreshDurationMs': 120,
+      'eInkPreferNativeRefresh': false,
+    });
+    await Prefs().initPrefs();
+
+    expect(Prefs().pageTurnStyle, PageTurn.cover);
+    expect(Prefs().effectivePageTurnStyle, PageTurn.noAnimation);
+    expect(Prefs().eInkFullRefreshInterval, 5);
+    expect(Prefs().eInkRefreshOnChapterChange, isFalse);
+    expect(Prefs().eInkRefreshAfterImage, isTrue);
+    expect(Prefs().eInkSoftRefreshDurationMs, 120);
+    expect(Prefs().eInkPreferNativeRefresh, isFalse);
+
+    final backup = await Prefs().buildPrefsBackupMap();
+    expect(backup, isNot(contains('eInkFullRefreshInterval')));
+    expect(backup, isNot(contains('eInkRefreshOnChapterChange')));
+    expect(backup, isNot(contains('eInkRefreshAfterImage')));
+    expect(backup, isNot(contains('eInkSoftRefreshDurationMs')));
+    expect(backup, isNot(contains('eInkPreferNativeRefresh')));
+
+    await Prefs().applyPrefsBackupMap({
+      'eInkFullRefreshInterval': {'type': 'int', 'value': 20},
+      'eInkSoftRefreshDurationMs': {'type': 'int', 'value': 60},
+    });
+    expect(Prefs().eInkFullRefreshInterval, 5);
+    expect(Prefs().eInkSoftRefreshDurationMs, 120);
+
+    await Prefs().saveDeviceDisplayProfile(DeviceDisplayProfile.standard);
+    expect(Prefs().effectivePageTurnStyle, PageTurn.cover);
+  });
 }

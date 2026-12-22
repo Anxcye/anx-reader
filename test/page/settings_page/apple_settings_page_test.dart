@@ -46,7 +46,7 @@ void main() {
   });
 
   testWidgets(
-      'Mobile SettingsPage directly renders 4 Apple groups and unified entries without MoreSettings hop',
+      'Mobile SettingsPage renders 5 Apple groups and 12 consolidated entries without Vocabulary or MoreSettings hop',
       (tester) async {
     await _pumpSettings(
       tester,
@@ -55,21 +55,34 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('settings-search-input')), findsOneWidget);
-    expect(find.byKey(const ValueKey('settings-group-visual_reading')),
+    expect(find.byKey(const ValueKey('settings-group-visual_display')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('settings-group-ai_language')),
+    expect(find.byKey(const ValueKey('settings-group-reading_interaction')),
         findsOneWidget);
-    expect(find.text('显示与外观'), findsOneWidget);
-    expect(find.text('阅读与排版'), findsOneWidget);
-    expect(find.text('翻译与词典'), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-entry-appearance')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-entry-display_eink')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-entry-home_bookshelf')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-entry-interaction')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-entry-vocabulary')),
+        findsNothing);
+    expect(find.text('外观与主题'), findsOneWidget);
+    expect(find.text('交互与手势'), findsOneWidget);
+    expect(find.text('排版与电子书规则'), findsOneWidget);
     expect(find.text('更多设置'), findsNothing);
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-group-ai_language')),
+        findsOneWidget);
     expect(find.byKey(const ValueKey('settings-group-sync_data')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('settings-group-system_about')),
         findsOneWidget);
+    expect(find.text('翻译与词典'), findsOneWidget);
     expect(find.text('云同步与备份'), findsOneWidget);
     expect(find.byKey(const ValueKey('settings-entry-wireless')), findsOneWidget);
     expect(find.text('存储与文件'), findsOneWidget);
@@ -77,7 +90,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Search filters consolidated entries by deep keywords',
+  testWidgets('Search filters consolidated 5x12 entries by deep keywords',
       (tester) async {
     await _pumpSettings(
       tester,
@@ -87,12 +100,27 @@ void main() {
 
     final searchField = find.byKey(const ValueKey('settings-search-input'));
 
+    await tester.enterText(searchField, '手势');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-entry-interaction')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-entry-appearance')),
+        findsNothing);
+
+    await tester.enterText(searchField, '墨水屏');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-entry-display_eink')),
+        findsOneWidget);
+
+    await tester.enterText(searchField, '书架');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-entry-home_bookshelf')),
+        findsOneWidget);
+
     await tester.enterText(searchField, '词典');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('settings-entry-translate_dictionary')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('settings-entry-appearance')),
-        findsNothing);
 
     await tester.enterText(searchField, 'MD5');
     await tester.pumpAndSettle();
@@ -105,10 +133,12 @@ void main() {
     await tester.enterText(searchField, '不存在的设置xyz');
     await tester.pumpAndSettle();
     expect(find.text('未找到匹配的设置项'), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-search-suggestion-E-INK')),
+        findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('settings-search-clear')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('settings-group-visual_reading')),
+    expect(find.byKey(const ValueKey('settings-group-visual_display')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -127,7 +157,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('settings-entry-advanced')),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('settings-master-list')),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.tap(find.byKey(const ValueKey('settings-entry-advanced')));
     await tester.pumpAndSettle();

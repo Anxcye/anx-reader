@@ -1078,5 +1078,41 @@
   "readingLineReset": "恢复默认",
   "readingLinePreviewSample1": "山川异域，风月同天。细读慢品，字里行间皆风景。",
   "readingLinePreviewSample2": "支持点线、虚线与实线，可随心调节透明度、粗细与大小。",
-  "readingLineBackToLayout": "排版"
+  "readingLineBackToLayout": "排版",
+  "pageTurnCover": "覆盖翻页",
+  "eInkPageTurnLockedTip": "墨水屏模式下已自动锁定为无动画以消除残影；切回普通屏幕后恢复原设置。",
+  "eInkRefreshSettingsTitle": "水墨屏全刷与清残影",
+  "eInkRefreshInterval": "自动全刷间隔",
+  "eInkRefreshIntervalOff": "关闭",
+  "eInkRefreshIntervalPages": "每 {count} 页",
+  "@eInkRefreshIntervalPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eInkRefreshOnChapterChange": "切章时自动全刷",
+  "eInkRefreshOnChapterChangeTip": "切换新章节时自动执行一次清残影刷新",
+  "eInkRefreshAfterImage": "翻离插图页自动全刷",
+  "eInkRefreshAfterImageTip": "离开包含大图的页面时自动清除图片残影",
+  "eInkPreferNativeRefresh": "优先使用原生墨水屏刷新",
+  "eInkPreferNativeRefreshTip": "支持厂商 EPD 驱动时优先调用硬件全刷，否则自动回退至通用黑闪软全刷",
+  "eInkSoftRefreshDuration": "软全刷黑闪时长",
+  "eInkSoftRefreshShort": "快速 (60ms)",
+  "eInkSoftRefreshStandard": "标准 (80ms)",
+  "eInkSoftRefreshDeep": "深清 (120ms)",
+  "eInkManualFullRefresh": "立即全刷",
+  "eInkManualFullRefreshTooltip": "全屏刷新以清除墨水屏残影",
+  "eInkTestFullRefresh": "测试全刷效果",
+  "eInkSwipeDiscreteHint": "墨水屏模式下滑动翻页不跟手拖动，松手直接整页切换以消除拖影",
+  "eInkDriverNativeDetected": "已检测到原生墨水屏驱动（{driver}）",
+  "@eInkDriverNativeDetected": {
+    "placeholders": {
+      "driver": {
+        "type": "String"
+      }
+    }
+  },
+  "eInkDriverSoftFallback": "当前使用通用软全刷（黑→白闪帧清残影）"
 }

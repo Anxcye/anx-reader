@@ -11,6 +11,7 @@ import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/diagr
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/page_turn_dropdown.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/types_and_icons.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/selection_menu_settings_dialog.dart';
+import 'package:anx_reader/widgets/settings/eink_refresh_settings.dart';
 import 'package:flutter/material.dart';
 
 class OtherSettings extends StatefulWidget {
@@ -250,19 +251,6 @@ class _OtherSettingsState extends State<OtherSettings> {
       );
     }
 
-    ListTile autoSummaryPreviousContent() {
-      return ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(L10n.of(context).readingPageAutoSummaryPreviousContent),
-        trailing: Switch(
-          value: Prefs().autoSummaryPreviousContent,
-          onChanged: (bool value) => setState(() {
-            Prefs().autoSummaryPreviousContent = value;
-          }),
-        ),
-      );
-    }
-
     ListTile autoAdjustReadingTheme() {
       return ListTile(
         contentPadding: EdgeInsets.zero,
@@ -290,17 +278,23 @@ class _OtherSettingsState extends State<OtherSettings> {
       );
     }
 
-    Widget swipeTurnPage() => ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(L10n.of(context).readingPageSwipeToTurnPage),
-          subtitle: Text(L10n.of(context).readingPageSwipeToTurnPageHint),
-          trailing: Switch(
-            value: Prefs().swipeToTurnPage,
-            onChanged: (value) => setState(() {
-              Prefs().swipeToTurnPage = value;
-            }),
-          ),
-        );
+    Widget swipeTurnPage() {
+      final isEInk = Prefs().isEInkMode;
+      final hint = isEInk
+          ? '${L10n.of(context).readingPageSwipeToTurnPageHint}\n${L10n.of(context).eInkSwipeDiscreteHint}'
+          : L10n.of(context).readingPageSwipeToTurnPageHint;
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(L10n.of(context).readingPageSwipeToTurnPage),
+        subtitle: Text(hint),
+        trailing: Switch(
+          value: Prefs().swipeToTurnPage,
+          onChanged: (value) => setState(() {
+            Prefs().swipeToTurnPage = value;
+          }),
+        ),
+      );
+    }
 
     ListTile swapPageTurnArea() {
       return ListTile(
@@ -352,6 +346,8 @@ class _OtherSettingsState extends State<OtherSettings> {
           fullScreen(),
           if (AnxPlatform.isAndroid) keyboardTurnPage(),
           swipeTurnPage(),
+          if (Prefs().isEInkMode)
+            const EInkRefreshSettingsSection(compact: true),
           // if (PageTurnMode.fromCode(Prefs().pageTurnMode) ==
           //     PageTurnMode.simple)
           swapPageTurnArea(),
@@ -360,7 +356,6 @@ class _OtherSettingsState extends State<OtherSettings> {
           autoAdjustReadingTheme(),
           longPressSelectionMode(),
           selectionMenuSettings(),
-          autoSummaryPreviousContent(),
           screenTimeout(),
           pageTurningControl(),
         ],

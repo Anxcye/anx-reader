@@ -6,6 +6,7 @@ import 'package:anx_reader/enums/ai_panel_width_ratio.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/ai_provider.dart';
 import 'package:anx_reader/page/settings_page/ai_provider_list_page.dart';
+import 'package:anx_reader/page/settings_page/settings_page.dart';
 import 'package:anx_reader/page/reading_agent_help_page.dart';
 import 'package:anx_reader/providers/ai_cache_count.dart';
 import 'package:anx_reader/providers/ai_providers.dart';
@@ -15,6 +16,7 @@ import 'package:anx_reader/service/ai/ai_token_usage_service.dart';
 import 'package:anx_reader/service/ai/reading_ai_models.dart';
 import 'package:anx_reader/service/ai/reading_experts.dart';
 import 'package:anx_reader/service/ai/web_search.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
@@ -22,14 +24,23 @@ import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
 import 'package:anx_reader/widgets/settings/settings_tile.dart';
 import 'package:anx_reader/widgets/settings/settings_title.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 
+enum AiSettingsSubpage {
+  chatAndAgent,
+  deepAndWeb,
+  promptsAndCache,
+}
+
 class AISettings extends ConsumerStatefulWidget {
-  const AISettings({super.key});
+  const AISettings({super.key, this.subpage});
+
+  final AiSettingsSubpage? subpage;
 
   @override
   ConsumerState<AISettings> createState() => _AISettingsState();
@@ -53,10 +64,30 @@ class _AISettingsState extends ConsumerState<AISettings> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
+  Future<void> _openAiSubpage(
+    BuildContext context,
+    String title,
+    AiSettingsSubpage subpage,
+  ) async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => SettingsPageBody(
+          title: title,
+          isMobile: true,
+          sections: AISettings(subpage: subpage),
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
+  SettingsSection _buildPromptsAndCacheSection(
+    BuildContext context,
+    WidgetRef targetRef,
+  ) {
+    final l10n = L10n.of(context);
     List<Map<String, dynamic>> prompts = [
       {
         "identifier": AiPrompts.test,
@@ -218,7 +249,232 @@ class _AISettingsState extends ConsumerState<AISettings> {
       ),
     );
 
+    return SettingsSection(
+      title: Text(l10n.settingsAiSectionPromptsAndCache),
+      tiles: [
+        promptTile,
+        userPromptsTile(),
+        toolsTile,
+        CustomSettingsTile(
+          child: ListTile(
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(L10n.of(context).settingsAiCacheSize),
+                Text(
+                  L10n.of(context).settingsAiCacheCurrentSize(targetRef
+                      .watch(aiCacheCountProvider)
+                      .when(
+                          data: (value) => value,
+                          loading: () => 0,
+                          error: (error, stack) => 0)),
+                ),
+              ],
+            ),
+            subtitle: Row(
+              children: [
+                Text(Prefs().maxAiCacheCount.toString()),
+                Expanded(
+                  child: Slider(
+                    value: Prefs().maxAiCacheCount.toDouble(),
+                    min: 0,
+                    max: 1000,
+                    divisions: 100,
+                    label: Prefs().maxAiCacheCount.toString(),
+                    onChanged: (value) {
+                      Prefs().maxAiCacheCount = value.toInt();
+                      setState(() {});
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SettingsTile.navigation(
+            title: Text(L10n.of(context).settingsAiCacheClear),
+            onPressed: (context) {
+              SmartDialog.show(
+                builder: (context) => AlertDialog(
+                  title: Text(L10n.of(context).commonConfirm),
+                  actions: [
+                    TextButton(
+                      onPressed: () {
+                        SmartDialog.dismiss();
+                      },
+                      child: Text(L10n.of(context).commonCancel),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        targetRef
+                            .read(aiCacheCountProvider.notifier)
+                            .clearCache();
+                        SmartDialog.dismiss();
+                      },
+                      child: Text(L10n.of(context).commonConfirm),
+                    ),
+                  ],
+                ),
+              );
+            }),
+      ],
+    );
+  }
+
+  SettingsSection _buildChatAndAgentSection(BuildContext context) {
+    final l10n = L10n.of(context);
+    return SettingsSection(
+      title: Text(l10n.settingsAiSectionChatAndAgent),
+      tiles: [
+        aiChatDisplayModeTile(),
+        if (Prefs().aiChatDisplayMode != AiChatDisplayMode.popup)
+          aiPanelPositionTile(),
+        if (Prefs().aiChatDisplayMode != AiChatDisplayMode.popup)
+          aiPanelWidthRatioTile(),
+        SettingsTile.switchTile(
+          initialValue: Prefs().readingAgentBetaEnabled,
+          onToggle: (value) {
+            Prefs().readingAgentBetaEnabled = value;
+            setState(() {});
+          },
+          title: const Text('启用低打扰阅读 Agent'),
+          description: const Text(
+            '默认关闭。翻页和停留只在本地更新状态，不会调用模型；'
+            '主动建议需确认，明确要求的写入可撤销并保留 30 天记录。',
+          ),
+        ),
+        SettingsTile.navigation(
+          leading: const Icon(Icons.help_outline),
+          title: const Text('阅读 Agent 使用方法'),
+          description: const Text('了解阅读闭环、模型调用、写入权限和撤销'),
+          onPressed: (context) => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const ReadingAgentHelpPage(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  SettingsSection _buildDeepAndWebSection(BuildContext context) {
+    final l10n = L10n.of(context);
+    return SettingsSection(
+      title: Text(l10n.settingsAiSectionDeepAndWeb),
+      tiles: [
+        _readingModeTile(),
+        SettingsTile.navigation(
+          leading: const Icon(Icons.auto_stories_outlined),
+          title: const Text('Reading Skill 使用方法'),
+          description: const Text('了解自动匹配、渐进加载和全部阅读方法'),
+          onPressed: (context) => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const ReadingSkillHelpPage(),
+            ),
+          ),
+        ),
+        _deepReadingTile(),
+        SettingsTile.switchTile(
+          initialValue: Prefs().readingMultiAgentEnabled,
+          onToggle: (value) {
+            Prefs().readingMultiAgentEnabled = value;
+            setState(() {});
+          },
+          title: const Text('主助手调度专家'),
+          description: const Text('复杂问题最多并行调用两个专家；简单问题直接回答'),
+        ),
+        _expertCatalogTile(),
+        _webSearchTile(),
+        SettingsTile.navigation(
+          title: const Text('查看模式来源包'),
+          description: const Text('联网结果必须匹配对应模式的可信域名'),
+          onPressed: (_) => _showTrustedSources(),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.subpage != null) {
+      final section = switch (widget.subpage!) {
+        AiSettingsSubpage.chatAndAgent => _buildChatAndAgentSection(context),
+        AiSettingsSubpage.deepAndWeb => _buildDeepAndWebSection(context),
+        AiSettingsSubpage.promptsAndCache =>
+          _buildPromptsAndCacheSection(context, ref),
+      };
+      return settingsSections(sections: [section]);
+    }
+
+    final l10n = L10n.of(context);
+    final tokens = AnxEditorialTokens.of(context);
+    final providers = ref.watch(aiProvidersProvider);
+    final selectedId = Prefs().selectedAiService;
+    final activeProvider = providers.cast<AiProvider?>().firstWhere(
+          (p) => p?.id == selectedId && (p?.enabled ?? false),
+          orElse: () => null,
+        );
+    final usage = aiTokenUsageService.snapshot();
+    final isZh = Localizations.localeOf(context)
+        .languageCode
+        .toLowerCase()
+        .startsWith('zh');
+
     return settingsSections(sections: [
+      CustomSettingsSection(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Container(
+            key: const ValueKey('ai-live-summary-card'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: tokens.bgSurface,
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              border: Border.all(
+                color: tokens.isEInk ? Colors.black : tokens.borderHairline,
+                width: tokens.borderWidth,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.auto_awesome, color: tokens.accentPrimary, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        activeProvider != null
+                            ? '${activeProvider.title} · ${_formatTokenCount(usage.totalTokens)} Token'
+                            : '${l10n.commonNotSet} · ${_formatTokenCount(usage.totalTokens)} Token',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isZh
+                            ? 'Agent ${Prefs().readingAgentBetaEnabled ? "开启" : "关闭"} · 联网核查 ${Prefs().readingWebSearchConfig.enabled ? "开启" : "关闭"}'
+                            : 'Agent ${Prefs().readingAgentBetaEnabled ? "On" : "Off"} · Web ${Prefs().readingWebSearchConfig.enabled ? "On" : "Off"}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
       CustomSettingsSection(
         child: _AiProviderConfigurationSection(
           rpmTile: _AiRpmTile(setState: () => setState(() {})),
@@ -226,136 +482,48 @@ class _AISettingsState extends ConsumerState<AISettings> {
       ),
       _tokenUsageSection(),
       SettingsSection(
-        title: Text(l10n.settingsAiSectionChatAndAgent),
+        title: Text(isZh ? '进阶助手与提示词' : 'Assistant, Research & Prompts'),
         tiles: [
-          aiChatDisplayModeTile(),
-          if (Prefs().aiChatDisplayMode != AiChatDisplayMode.popup)
-            aiPanelPositionTile(),
-          if (Prefs().aiChatDisplayMode != AiChatDisplayMode.popup)
-            aiPanelWidthRatioTile(),
-          SettingsTile.switchTile(
-            initialValue: Prefs().readingAgentBetaEnabled,
-            onToggle: (value) {
-              Prefs().readingAgentBetaEnabled = value;
-              setState(() {});
-            },
-            title: const Text('启用低打扰阅读 Agent'),
-            description: const Text(
-              '默认关闭。翻页和停留只在本地更新状态，不会调用模型；'
-              '主动建议需确认，明确要求的写入可撤销并保留 30 天记录。',
+          SettingsTile.navigation(
+            key: const ValueKey('ai-subpage-chat-agent'),
+            leading: const Icon(Icons.forum_outlined),
+            title: Text(l10n.settingsAiSectionChatAndAgent),
+            value: Text(
+              Prefs().readingAgentBetaEnabled
+                  ? l10n.settingsStatusEnabled
+                  : l10n.settingsStatusDisabled,
+            ),
+            onPressed: (ctx) => _openAiSubpage(
+              ctx,
+              l10n.settingsAiSectionChatAndAgent,
+              AiSettingsSubpage.chatAndAgent,
             ),
           ),
           SettingsTile.navigation(
-            leading: const Icon(Icons.help_outline),
-            title: const Text('阅读 Agent 使用方法'),
-            description: const Text('了解阅读闭环、模型调用、写入权限和撤销'),
-            onPressed: (context) => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const ReadingAgentHelpPage(),
-              ),
+            key: const ValueKey('ai-subpage-deep-web'),
+            leading: const Icon(Icons.travel_explore_outlined),
+            title: Text(l10n.settingsAiSectionDeepAndWeb),
+            value: Text(
+              Prefs().readingWebSearchConfig.enabled
+                  ? l10n.settingsStatusEnabled
+                  : l10n.settingsStatusDisabled,
             ),
-          ),
-        ],
-      ),
-      SettingsSection(
-        title: Text(l10n.settingsAiSectionDeepAndWeb),
-        tiles: [
-          _readingModeTile(),
-          SettingsTile.navigation(
-            leading: const Icon(Icons.auto_stories_outlined),
-            title: const Text('Reading Skill 使用方法'),
-            description: const Text('了解自动匹配、渐进加载和全部阅读方法'),
-            onPressed: (context) => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const ReadingSkillHelpPage(),
-              ),
-            ),
-          ),
-          _deepReadingTile(),
-          SettingsTile.switchTile(
-            initialValue: Prefs().readingMultiAgentEnabled,
-            onToggle: (value) {
-              Prefs().readingMultiAgentEnabled = value;
-              setState(() {});
-            },
-            title: const Text('主助手调度专家'),
-            description: const Text('复杂问题最多并行调用两个专家；简单问题直接回答'),
-          ),
-          _expertCatalogTile(),
-          _webSearchTile(),
-          SettingsTile.navigation(
-            title: const Text('查看模式来源包'),
-            description: const Text('联网结果必须匹配对应模式的可信域名'),
-            onPressed: (_) => _showTrustedSources(),
-          ),
-        ],
-      ),
-      SettingsSection(
-        title: Text(l10n.settingsAiSectionPromptsAndCache),
-        tiles: [
-          promptTile,
-          userPromptsTile(),
-          toolsTile,
-          CustomSettingsTile(
-            child: ListTile(
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(L10n.of(context).settingsAiCacheSize),
-                  Text(
-                    L10n.of(context).settingsAiCacheCurrentSize(ref
-                        .watch(aiCacheCountProvider)
-                        .when(
-                            data: (value) => value,
-                            loading: () => 0,
-                            error: (error, stack) => 0)),
-                  ),
-                ],
-              ),
-              subtitle: Row(
-                children: [
-                  Text(Prefs().maxAiCacheCount.toString()),
-                  Expanded(
-                    child: Slider(
-                      value: Prefs().maxAiCacheCount.toDouble(),
-                      min: 0,
-                      max: 1000,
-                      divisions: 100,
-                      label: Prefs().maxAiCacheCount.toString(),
-                      onChanged: (value) {
-                        Prefs().maxAiCacheCount = value.toInt();
-                        setState(() {});
-                      },
-                    ),
-                  ),
-                ],
-              ),
+            onPressed: (ctx) => _openAiSubpage(
+              ctx,
+              l10n.settingsAiSectionDeepAndWeb,
+              AiSettingsSubpage.deepAndWeb,
             ),
           ),
           SettingsTile.navigation(
-              title: Text(L10n.of(context).settingsAiCacheClear),
-              onPressed: (context) {
-                SmartDialog.show(
-                  builder: (context) => AlertDialog(
-                    title: Text(L10n.of(context).commonConfirm),
-                    actions: [
-                      TextButton(
-                        onPressed: () {
-                          SmartDialog.dismiss();
-                        },
-                        child: Text(L10n.of(context).commonCancel),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          ref.read(aiCacheCountProvider.notifier).clearCache();
-                          SmartDialog.dismiss();
-                        },
-                        child: Text(L10n.of(context).commonConfirm),
-                      ),
-                    ],
-                  ),
-                );
-              }),
+            key: const ValueKey('ai-subpage-prompts-cache'),
+            leading: const Icon(Icons.tune_outlined),
+            title: Text(l10n.settingsAiSectionPromptsAndCache),
+            onPressed: (ctx) => _openAiSubpage(
+              ctx,
+              l10n.settingsAiSectionPromptsAndCache,
+              AiSettingsSubpage.promptsAndCache,
+            ),
+          ),
         ],
       ),
     ]);

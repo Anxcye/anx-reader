@@ -37,6 +37,20 @@ class AliyunTtsProvider extends TtsServiceProvider {
   TtsService get service => TtsService.aliyun;
 
   @override
+  TtsProviderCategory get category => TtsProviderCategory.cloud;
+
+  @override
+  String get tagline => '阿里云旧版智能语音交互 (NLS)';
+
+  @override
+  bool get isConfigured {
+    final cfg = getConfig();
+    return (cfg['appkey']?.toString().trim().isNotEmpty ?? false) &&
+        (cfg['accessKeyId']?.toString().trim().isNotEmpty ?? false) &&
+        (cfg['accessKeySecret']?.toString().trim().isNotEmpty ?? false);
+  }
+
+  @override
   String getLabel(BuildContext context) =>
       L10n.of(context).settingsNarrateAliyunTts;
 

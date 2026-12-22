@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/page/tts_immersive_page.dart';
@@ -47,6 +48,9 @@ void main() {
     var panelOpened = false;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
@@ -57,7 +61,9 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(() => lookupL10n(const Locale('zh')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('回到朗读处'), findsOneWidget);
     expect(find.text('从当前页朗读'), findsOneWidget);
@@ -70,7 +76,9 @@ void main() {
     // Live rate updates in sessionNotifier propagate immediately to mini-bar.
     TtsHandler().sessionNotifier.value =
         TtsHandler().sessionNotifier.value.copyWith(rate: 1.5);
+    await tester.runAsync(() => lookupL10n(const Locale('zh')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('语速 1.5×'), findsOneWidget);
   });
 
@@ -98,11 +106,16 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         theme: einkTheme,
         home: TtsImmersivePage(book: _sampleBook()),
       ),
     );
+    await tester.runAsync(() => lookupL10n(const Locale('zh')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('回到正文'), findsOneWidget);
     expect(find.text('这是上一句朗读内容。'), findsOneWidget);
@@ -110,5 +123,44 @@ void main() {
     expect(find.text('这是下一句预告内容。'), findsOneWidget);
     expect(find.text('定时 15:00'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('TtsMiniPlayerBar surfaces error recovery and buffering states',
+      (tester) async {
+    TtsHandler().sessionNotifier.value = const TtsSessionState(
+      state: TtsStateEnum.paused,
+      currentText: '一段测试文本',
+      errorMessage: 'API Key 无效',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('zh'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: TtsMiniPlayerBar(),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => lookupL10n(const Locale('zh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('API Key 无效'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.text('系统'), findsOneWidget);
+
+    TtsHandler().sessionNotifier.value = const TtsSessionState(
+      state: TtsStateEnum.playing,
+      isBuffering: true,
+    );
+    await tester.runAsync(() => lookupL10n(const Locale('zh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('正在合成语音…'), findsOneWidget);
   });
 }

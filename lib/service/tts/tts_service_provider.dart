@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/service/config/service_provider.dart';
+import 'package:anx_reader/service/tts/models/tts_audio_chunk.dart';
 import 'package:anx_reader/service/tts/models/tts_voice.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,29 +14,57 @@ export 'package:anx_reader/service/config/config_item.dart';
 // ignore: unused_element
 abstract class _TtsService {}
 
+/// Category grouping displayed in the Voice Picker Sheet & Settings UI.
+enum TtsProviderCategory {
+  local,
+  cloud,
+  custom,
+  system,
+}
+
 /// Base class for all TTS service providers.
-///
-/// Subclasses must implement:
-/// - [service]: The TTS service enum value.
-/// - [getLabel]: The display label.
-/// - For online TTS services:
-///   - [speak]: Generate speech audio from text.
-///   - [getVoices]: Get available voices.
-///   - [getConfigItems]: Configuration items.
-///   - [getConfig] / [saveConfig]: Configuration management.
 abstract class TtsServiceProvider extends ServiceProvider<dynamic> {
   String get serviceId => service.toString().split('.').last;
+
+  /// Category used for grouping in the redesigned Voice Picker UI.
+  TtsProviderCategory get category => TtsProviderCategory.cloud;
+
+  /// Short human-readable tagline shown in Settings & Voice Picker.
+  String get tagline => '';
+
+  /// Whether this provider has enough credentials/assets configured to speak.
+  bool get isConfigured => true;
+
+  /// Whether playback speed can be adjusted immediately via the audio player
+  /// (`setPlaybackRate`) without invalidating prefetched/cached audio chunks.
+  /// Engines that bake prosody/rate server-side can still override this.
+  bool get supportsClientSideRate => true;
 
   /// The display label for this service.
   @override
   String getLabel(BuildContext context);
 
-  /// Generate speech audio from text.
-  /// Only required for online TTS services.
-  /// System TTS doesn't use this method.
+  /// Legacy audio generation returning raw bytes.
+  /// Prefer overriding [synthesize] for new providers to return explicit MIME
+  /// types, durations, and optional word boundaries.
   Future<Uint8List> speak(
       String text, String? voice, double rate, double pitch) async {
     throw UnimplementedError('speak() not implemented for $service');
+  }
+
+  /// Unified synthesis returning [TtsAudioChunk] with MIME type, optional
+  /// duration, and optional word-level boundaries.
+  Future<TtsAudioChunk> synthesize(
+    String text,
+    String? voice,
+    double rate,
+    double pitch,
+  ) async {
+    final bytes = await speak(text, voice, rate, pitch);
+    return TtsAudioChunk(
+      bytes: bytes,
+      mimeType: TtsAudioChunk.detectMimeType(bytes),
+    );
   }
 
   /// Get available voices for this TTS service.
@@ -45,7 +74,6 @@ abstract class TtsServiceProvider extends ServiceProvider<dynamic> {
   }
 
   /// Convert voice data from API response to TtsVoice model.
-  /// Only needed for online TTS services.
   TtsVoice convertVoiceModel(dynamic voiceData) {
     throw UnimplementedError(
         'convertVoiceModel() not implemented for $service');
@@ -55,6 +83,9 @@ abstract class TtsServiceProvider extends ServiceProvider<dynamic> {
   String getSelectedVoice() {
     return Prefs().getTtsVoiceModel(serviceId);
   }
+
+  /// Human-friendly display label for the currently selected voice.
+  String getSelectedVoiceDisplayName() => getSelectedVoice();
 
   /// Persist the selected voice for this service.
   void setSelectedVoice(String voice) {

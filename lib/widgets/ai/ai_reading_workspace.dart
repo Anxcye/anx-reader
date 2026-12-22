@@ -28,6 +28,7 @@ import 'package:anx_reader/models/reading_agent.dart';
 import 'package:anx_reader/service/ai/agent_action_service.dart';
 import 'package:anx_reader/service/ai/reading_agent_runtime.dart';
 import 'package:anx_reader/service/reading_note/reading_note_capture_service.dart';
+import 'package:anx_reader/theme/anx_editorial_theme.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/widgets/ai/ai_chat_stream.dart';
@@ -201,7 +202,7 @@ class _AiReadingWorkspaceState extends ConsumerState<AiReadingWorkspace> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: AnxEditorialTokens.of(context).bgSurface,
       child: IndexedStack(
         index: controller.view.index,
         children: [

@@ -1,4 +1,7 @@
+import 'package:anx_reader/utils/localization/current_l10n.dart';
 import 'dart:async';
+
+import 'package:anx_reader/utils/log/common.dart';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/page/reading_page.dart';
@@ -6,6 +9,7 @@ import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/models/tts_session_state.dart';
 import 'package:anx_reader/service/tts/models/tts_voice.dart';
 import 'package:anx_reader/service/tts/tts_service.dart';
+import 'package:anx_reader/service/tts/tts_text_normalizer.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -159,7 +163,9 @@ class SystemTts extends BaseTts {
           }
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      AnxLog.warning('Unable to apply system TTS voice', error, stackTrace);
+    }
   }
 
   /// For testing a specific voice in settings (matching OnlineTts API)
@@ -201,10 +207,14 @@ class SystemTts extends BaseTts {
 
       if (gen != _generation) return;
 
-      try {
-        await flutterTts.speak(detail.text);
-      } catch (_) {
-        if (gen != _generation) return;
+      final spokenText = TtsTextNormalizer.fromPrefs().normalize(detail.text);
+      if (spokenText.isNotEmpty) {
+        try {
+          await flutterTts.speak(spokenText);
+        } catch (e) {
+          if (gen != _generation) return;
+          onError?.call(currentL10n.readerTtsSystemError((e).toString()));
+        }
       }
 
       if (gen != _generation || !isPlaying) return;
@@ -261,8 +271,7 @@ class SystemTts extends BaseTts {
     final gen = ++_generation;
     await flutterTts.stop();
     if (gen != _generation) return;
-    final detail =
-        await epubPlayerKey.currentState?.ttsStartFromCfiDetail(cfi);
+    final detail = await epubPlayerKey.currentState?.ttsStartFromCfiDetail(cfi);
     if (gen != _generation) return;
     unawaited(_runLoop(gen, detail));
   }
@@ -302,8 +311,8 @@ class SystemTts extends BaseTts {
     TtsSentenceDetail? detail = _currentDetail;
     final cfi = detail?.cfi;
     if (cfi != null && cfi.isNotEmpty) {
-      detail = await epubPlayerKey.currentState?.ttsHighlightByCfi(cfi) ??
-          detail;
+      detail =
+          await epubPlayerKey.currentState?.ttsHighlightByCfi(cfi) ?? detail;
     } else {
       detail ??= await epubPlayerKey.currentState?.ttsCurrentSentenceDetail() ??
           await epubPlayerKey.currentState?.ttsStartHereDetail();

@@ -148,6 +148,15 @@ let selectionConfiguration = {
   eInkMode: false,
   platform: 'android',
 }
+let tapZoneConfiguration = {
+  enabled: false,
+  actions: null,
+}
+const coordinatesToPart = (x, y) => {
+  const col = x < 0.33 ? 0 : x < 0.66 ? 1 : 2
+  const row = y < 0.33 ? 0 : y < 0.66 ? 1 : 2
+  return row * 3 + col
+}
 globalThis.__anxOverlayBlocked = false
 globalThis.__anxOverlayReason = 'none'
 globalThis.__anxDragSelecting = false
@@ -1607,6 +1616,32 @@ class Reader {
 
     const coordinatesX = x / window.innerWidth
     const coordinatesY = y / window.innerHeight
+
+    // Zero-roundtrip fast path for prev/next tap zones when no Flutter overlay
+    // or active text selection is present.
+    if (
+      tapZoneConfiguration.enabled &&
+      Array.isArray(tapZoneConfiguration.actions) &&
+      tapZoneConfiguration.actions.length === 9 &&
+      !globalThis.__anxOverlayBlocked &&
+      !globalThis.__anxHasActiveSelection &&
+      !globalThis.__anxDragSelecting &&
+      !window.isFootNoteOpen?.()
+    ) {
+      const part = coordinatesToPart(coordinatesX, coordinatesY)
+      const action = tapZoneConfiguration.actions[part]
+      if (action === 'next' || action === 'prev') {
+        if (action === 'next') window.nextPage()
+        else window.prevPage()
+        callFlutter('onPageTurnTap', { action })
+        return
+      }
+      if (action === 'none') {
+        callFlutter('onPageTurnTap', { action })
+        return
+      }
+    }
+
     onClickView(coordinatesX, coordinatesY)
   }
 
@@ -1770,13 +1805,14 @@ class Reader {
     if (getSelectionRange(this.#doc?.getSelection?.())) return;
     if (this.#ignoreTouch()) return;
 
+    const isEInk = Boolean(selectionConfiguration.eInkMode);
     const mainView = this.view.shadowRoot.children[0]
     if (e.touchState.direction === 'vertical') {
       const deltaY = e.touchState.delta.y;
 
       if (deltaY > 12) {
         // Only show bookmark pull-down UI on deliberate downward drag outside top 10%
-        if (!this.#ignoreBookmarkGesture) {
+        if (!this.#ignoreBookmarkGesture && !isEInk) {
           mainView.style.transform = `translateY(${Math.sqrt(deltaY * 50)}px)`;
           this.#showBookmarkIcon(deltaY);
         }
@@ -1807,6 +1843,7 @@ class Reader {
       }
     }
 
+    const isEInk = Boolean(selectionConfiguration.eInkMode);
     const mainView = this.view.shadowRoot.children[0]
     if (e.touchState.direction === 'vertical') {
       const deltaY = e.touchState.delta.y;
@@ -1818,20 +1855,25 @@ class Reader {
             this.#hideBookmarkIcon();
             this.handleBookmark(true);
           } else {
-            this.#showBookmarkIcon(deltaY);
+            this.#showBookmarkIcon(60);
             this.handleBookmark(false);
           }
         }
-      } else {
+      } else if (!isEInk) {
         this.#hideBookmarkIcon();
       }
 
-      mainView.style.transition = 'transform 0.3s ease-out';
-      mainView.style.transform = 'translateY(0px)';
-
-      setTimeout(() => {
+      if (isEInk) {
         mainView.style.transition = '';
-      }, 300);
+        mainView.style.transform = '';
+      } else {
+        mainView.style.transition = 'transform 0.3s ease-out';
+        mainView.style.transform = 'translateY(0px)';
+
+        setTimeout(() => {
+          mainView.style.transition = '';
+        }, 300);
+      }
     }
   }
 
@@ -1885,6 +1927,12 @@ class Reader {
   #hideBookmarkIcon = () => {
     const bookmarkIcon = document.getElementById('bookmark-icon');
     if (bookmarkIcon) {
+      if (selectionConfiguration.eInkMode) {
+        if (bookmarkIcon.parentNode) {
+          bookmarkIcon.parentNode.removeChild(bookmarkIcon);
+        }
+        return;
+      }
       bookmarkIcon.style.transition = 'opacity 0.3s ease-out';
       bookmarkIcon.style.opacity = '0';
 
@@ -2006,7 +2054,11 @@ const setStyle = (oldStyle) => {
     animated: true
   }
 
-  switch (style.pageTurnStyle) {
+  const isEInk = Boolean(style.eInkMode)
+  const effectiveTurnStyle = isEInk ? 'noAnimation' : (style.pageTurnStyle || 'slide')
+
+  switch (effectiveTurnStyle) {
+    case 'cover':
     case 'slide':
       turn.scroll = false
       turn.animated = true
@@ -2022,6 +2074,8 @@ const setStyle = (oldStyle) => {
   }
 
   reader.view.renderer.setAttribute('flow', turn.scroll ? 'scrolled' : 'paginated')
+  reader.view.renderer.setAttribute('eink-mode', String(isEInk))
+  reader.view.renderer.setAttribute('page-turn-style', effectiveTurnStyle)
   reader.view.renderer.setAttribute('top-margin', `${style.topMargin}px`)
   reader.view.renderer.setAttribute('bottom-margin', `${style.bottomMargin}px`)
   reader.view.renderer.setAttribute('gap', `${style.sideMargin}%`)
@@ -2110,6 +2164,7 @@ const onRelocated = (currentInfo) => {
     percentage,
     bookmark: currentInfo.bookmark,
     writingMode: reader.view.renderer.writingMode,
+    hasLargeImage: Boolean(currentInfo.hasLargeImage),
   })
 }
 
@@ -2239,8 +2294,22 @@ window.configureSelection = config => {
   selectionControllers.forEach(controller => controller.configure(selectionConfiguration))
   globalThis.reader?.view?.renderer?.setAttribute?.('swipe-to-turn-page',
     String(selectionConfiguration.swipeToTurnPage === true))
+  globalThis.reader?.view?.renderer?.setAttribute?.('eink-mode',
+    String(Boolean(selectionConfiguration.eInkMode)))
   if (prevEInk !== Boolean(selectionConfiguration.eInkMode)) {
     globalThis.reader?.refreshEInkVisuals?.()
+  }
+  return true
+}
+
+window.configureTapZones = config => {
+  if (!config || !Array.isArray(config.actions) || config.actions.length !== 9) {
+    tapZoneConfiguration = { enabled: false, actions: null }
+    return false
+  }
+  tapZoneConfiguration = {
+    enabled: Boolean(config.enabled),
+    actions: config.actions.map(String),
   }
   return true
 }
@@ -2424,6 +2493,11 @@ window.ttsCollectDetails = (count = 1, includeCurrent = false, offset = 1) => {
 window.ttsHighlightByCfi = cfi => {
   initTts()
   return _withChapterMeta(reader.view.tts?.highlightCfi(cfi), false)
+}
+
+window.ttsGetChapterSentences = () => {
+  initTts()
+  return reader.view.tts?.getChapterSentences() ?? { currentIndex: 0, sentences: [] }
 }
 
 window.ttsNextSectionDetail = async () => {
