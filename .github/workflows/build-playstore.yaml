@@ -41,12 +41,12 @@ jobs:
       - name: Decide Play tracks
         run: |
           # API tracks: Closed testing=alpha, Open testing=beta, Internal=internal.
-          # Alpha tags → internal (completed). Beta tags → Closed + Open (both completed).
-          # Fallback → Closed testing only (same track as before; completed via Fastfile rule).
+          # Alpha tags → Internal. Beta tags → Closed only while Open requires production access.
+          # Stable/fallback remains Closed only; this workflow never targets Production.
           if [[ "${{ inputs.is_alpha }}" == "true" ]]; then
             echo "TRACKS=internal" >> $GITHUB_ENV
           elif [[ "${{ inputs.is_beta }}" == "true" ]]; then
-            echo "TRACKS=alpha,beta" >> $GITHUB_ENV
+            echo "TRACKS=alpha" >> $GITHUB_ENV
           else
             echo "TRACKS=alpha" >> $GITHUB_ENV
           fi
