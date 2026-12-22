@@ -25,19 +25,41 @@ family until a production migration is separately requested.
 
 ## Gallery and migration
 
-The gallery contains 60 symbols grouped by navigation, library, reading,
-audio, editing and tools. The inspector draws the selected symbol at 16, 20,
-24 and 32 logical pixels. The slider covers 1.00 to 3.00 in 0.05 steps.
-The four weight presets and four size controls affect the gallery only.
+The developer preview has 164 symbols in 13 groups. The inspector draws a
+selection at 16, 20, 24 and 32 logical pixels. Its stroke control ranges from
+1.00 to 3.00 in 0.05 steps. The size and weight controls also apply to the
+new drawings in the comparison view.
 
-[icon_catalog.dart](lib/icon_catalog.dart) maps 144 existing icon identifiers
-to candidates, including Material, Eva, Bootstrap and OctIcons names. Search by
-the localized label, a glyph key such as `book`, or a legacy name such as
-`EvaIcons.book_open`. The mapping is for visual evaluation. Review the
-original action and selected state before replacing an icon. Brand marks and
-specialized symbols without a candidate remain in their original families.
+The three tabs serve different purposes.
 
-When extending the family, keep the order of the localized `glyphNames` labels
-in sync with `AnxGlyph`. Add the entry to one gallery group and to the
-alias map. Run the icon raster and gallery tests to check padding at 16 px,
-RTL behavior, weight and name lookup.
+- **Icons** shows every Anx drawing, including two controls introduced in the
+  preview itself (the plain minus and shelf list).
+- **Compare** pairs 251 existing font identifiers with proposed replacements.
+  Search for a localized label, an Anx name, an identifier such as
+  `EvaIcons.book_open` or a file such as `page/reading_page.dart`. Tap a row
+  to see its source paths and select that drawing in the inspector.
+- **Logos** preserves three font marks and ten PNGs. The host bundles those
+  images. For a standalone web preview, run `flutter build web` followed by
+  `dart tool/collect_icons.dart --check --web-assets` and serve `build/web`.
+  Without staging the host assets the standalone preview shows PNG labels.
+
+[The collector](tool/collect_icons.dart) scans explicit icon constants and
+literal PNG paths in the host's handwritten Dart files under `lib/`. It skips
+generated files and comments. Its scope excludes the WebView, native platform
+controls, dynamically resolved images and book content. The inventory is for
+design review. Check context and state before migrating a production control.
+
+Run from `examples/reader_ui` after edits to the host.
+
+```sh
+dart tool/collect_icons.dart
+dart tool/collect_icons.dart --check
+flutter analyze
+flutter test
+```
+
+Commit the refreshed [inventory](lib/icon_sources.dart) together with the
+[mapping](lib/icon_catalog.dart). Assign each old identifier once, either to a
+candidate or to the original marks. Keep the localized `glyphNames` in enum
+order and `logoNames` in gallery order. The tests verify coverage, rendering at
+16 px, RTL behavior, weight, search and navigation between tabs.

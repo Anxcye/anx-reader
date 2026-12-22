@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import 'anx_ui.dart';
 import 'icon_catalog.dart';
+import 'icon_sources.dart';
 import 'l10n/generated/strings.dart';
 import 'lab_scope.dart';
 import 'widgets/theme.dart' show type;
@@ -21,6 +22,14 @@ class _LineIconGalleryState extends State<LineIconGallery> {
   double get weight => 1 + steps / 20;
   bool? dark;
   String query = '';
+  String logoQuery = '';
+  int tab = 0;
+  String? opened;
+  static final logos = [
+    ...brandIcons,
+    ...sourceFiles.keys.where((name) => !sourceIcons.containsKey(name)),
+  ];
+
   AnxGlyph selected = AnxGlyph.book;
   int pixels = 24;
   @override
@@ -36,13 +45,39 @@ class _LineIconGalleryState extends State<LineIconGallery> {
   Widget page(BuildContext context) {
     final l = Strings.of(context);
     final s = AnxTheme.of(context);
-    final q = query.trim().toLowerCase();
+    final marks = tab == 2;
+    final q = (marks ? logoQuery : query).trim().toLowerCase();
     final groups = iconGroups(l);
+    final logoLabels = l.logoNames.split(',');
+    String logoTitle(String name) => logoLabels[logos.indexOf(name)];
     final labels = l.glyphNames.split(',');
     String label(AnxGlyph g) => labels[g.index];
+    bool matchSource(String name) {
+      if (q.isEmpty) return true;
+      final glyph = glyphForSource[name];
+      return name.toLowerCase().contains(q) ||
+          (marks && logoTitle(name).toLowerCase().contains(q)) ||
+          (glyph != null &&
+              '${glyph.name} ${label(glyph)}'.toLowerCase().contains(q)) ||
+          sourceFiles[name]!.any(
+            (path) => 'lib/$path'.toLowerCase().contains(q),
+          );
+    }
+
+    final results =
+        (marks ? logos : sourceIcons.keys.where(glyphForSource.containsKey))
+            .where(matchSource)
+            .toList();
+    final filtered = results
+        .map((name) => glyphForSource[name])
+        .whereType<AnxGlyph>()
+        .toSet();
     bool matches(AnxGlyph g) =>
-        '${g.name} ${label(g)} ${legacyNames[g]}'.toLowerCase().contains(q);
-    final matchesCount = AnxGlyph.values.where(matches).length;
+        filtered.contains(g) ||
+        '${g.name} ${label(g)}'.toLowerCase().contains(q);
+    final matchesCount = tab == 0
+        ? AnxGlyph.values.where(matches).length
+        : results.length;
     Widget icon(AnxGlyph g, double size, {Color? color}) =>
         AnxLineIcon(g, strokeWidth: weight, size: size, color: color ?? s.text);
     Widget option(String text, bool active, VoidCallback action, {Key? key}) =>
@@ -147,11 +182,13 @@ class _LineIconGalleryState extends State<LineIconGallery> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                '${l.references}  ·  ${legacyNames[selected]!.replaceAll(' ', '   ')}',
-                style: type(12, color: s.secondary),
-              ),
+              if (legacyNames[selected] case final names?) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '${l.references}  ·  ${names.replaceAll(' ', '   ')}',
+                  style: type(12, color: s.secondary),
+                ),
+              ],
             ],
           ),
         ),
@@ -198,16 +235,49 @@ class _LineIconGalleryState extends State<LineIconGallery> {
         controls(const [16, 20, 24, 32], true),
       ],
     );
+    final tabs = AnxSegments(
+      options: [
+        for (final (title, count) in [
+          (l.symbols, AnxGlyph.values.length),
+          (l.originals, glyphForSource.length),
+          (l.marks, logos.length),
+        ])
+          (
+            label: title,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text('$title  $count'),
+            ),
+          ),
+      ],
+      selected: tab,
+      onChanged: (value) {
+        if (value == tab) return;
+        FocusScope.of(context).unfocus();
+        setState(() => tab = value);
+      },
+    );
+    final search = AnxSearchField(
+      query: marks ? logoQuery : query,
+      hint: l.sourcesHint,
+      clearLabel: l.clear,
+      strokeWidth: weight,
+      onChanged: (v) {
+        if (tab != 0 && _sources.hasClients) _sources.jumpTo(0);
+        setState(() {
+          if (marks) {
+            logoQuery = v;
+          } else {
+            query = v;
+          }
+          opened = null;
+        });
+      },
+    );
     final catalog = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AnxSearchField(
-          query: query,
-          hint: l.iconFind,
-          clearLabel: l.clear,
-          strokeWidth: weight,
-          onChanged: (v) => setState(() => query = v),
-        ),
+        search,
         if (matchesCount == 0)
           Padding(
             padding: const EdgeInsets.only(top: 24),
@@ -292,6 +362,147 @@ class _LineIconGalleryState extends State<LineIconGallery> {
           ],
       ],
     );
+    Widget sourceRow(String name) {
+      final glyph = glyphForSource[name];
+      final original = sourceIcons[name];
+      final expanded = opened == name;
+      final paths = sourceFiles[name]!;
+      final title = glyph == null ? logoTitle(name) : label(glyph);
+      final details = paths.map((path) => 'lib/$path').join('\n');
+      final size = pixels.toDouble();
+      Widget tile(Widget child, {bool accent = false}) => Container(
+        width: 46,
+        height: 46,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: original == null
+              ? name.startsWith('assets/icon/')
+                    ? const Color(0xff20232d)
+                    : const Color(0xfff8f9fb)
+              : s.ink
+              ? s.panel
+              : accent
+              ? s.wash
+              : s.canvas,
+          borderRadius: BorderRadius.circular(14),
+          border: s.ink ? Border.all(color: s.line) : null,
+        ),
+        child: child,
+      );
+      return AnxPress(
+        key: ValueKey('source-$name'),
+        label: '$title, $name, ${paths.length}${expanded ? ", $details" : ""}',
+        selected: expanded,
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          setState(() {
+            opened = expanded ? null : name;
+            if (glyph != null) selected = glyph;
+          });
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: s.panel,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: expanded ? s.accent : s.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  tile(
+                    original == null
+                        ? Image.asset(
+                            name,
+                            width: 30,
+                            height: 30,
+                            cacheWidth: 96,
+                            errorBuilder: (_, error, stack) => Text(
+                              'PNG',
+                              style: type(11, color: s.secondary),
+                            ),
+                          )
+                        : Icon(
+                            original,
+                            size: glyph == null ? 26 : size,
+                            color: s.text,
+                          ),
+                  ),
+                  if (glyph != null) ...[
+                    const SizedBox(width: 6),
+                    tile(icon(glyph, size, color: s.accent), accent: true),
+                  ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: type(15, weight: 660, color: s.text),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(name, style: type(12, color: s.secondary)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  icon(
+                    expanded ? AnxGlyph.collapse : AnxGlyph.expand,
+                    16,
+                    color: s.secondary,
+                  ),
+                ],
+              ),
+              if (expanded) ...[
+                const SizedBox(height: 12),
+                Text(
+                  glyph == null ? l.originalMark : 'AnxGlyph.${glyph.name}',
+                  style: type(13, color: s.accent, weight: 620),
+                ),
+                const SizedBox(height: 6),
+                Text(details, style: type(12, color: s.secondary)),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget referenceList() => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: search,
+        ),
+        Expanded(
+          child: ListView.builder(
+            key: ValueKey(tab),
+            controller: _sources,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+            itemCount: results.length + 1,
+            itemBuilder: (_, index) => index == 0
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      results.isEmpty
+                          ? l.noResults
+                          : marks
+                          ? l.markHint
+                          : l.originalHint,
+                      style: type(13, color: s.secondary),
+                    ),
+                  )
+                : sourceRow(results[index - 1]),
+          ),
+        ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: s.canvas,
       appBar: AppBar(
@@ -310,7 +521,7 @@ class _LineIconGalleryState extends State<LineIconGallery> {
         title: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            '${l.iconTitle}  ·  $matchesCount',
+            q.isEmpty ? l.iconTitle : '${l.iconTitle}  ·  $matchesCount',
             style: type(19, color: s.text, weight: 710),
           ),
         ),
@@ -343,37 +554,62 @@ class _LineIconGalleryState extends State<LineIconGallery> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1040),
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final narrow = box.maxWidth < 800;
-                final pane = inspector;
-                if (narrow) {
-                  return ListView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                    children: [pane, const SizedBox(height: 20), catalog],
-                  );
-                }
-                return Row(
-                  children: [
-                    SizedBox(
-                      width: 360,
-                      child: ListView(
-                        primary: false,
-                        padding: const EdgeInsets.all(16),
-                        children: [pane],
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        primary: false,
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                        children: [catalog],
-                      ),
-                    ),
-                  ],
-                );
-              },
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: tabs,
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      if (marks || (tab == 1 && box.maxWidth < 800)) {
+                        return referenceList();
+                      }
+                      if (box.maxWidth < 800) {
+                        return ListView(
+                          controller: _scroll,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                          children: [
+                            inspector,
+                            const SizedBox(height: 20),
+                            catalog,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          SizedBox(
+                            width: 360,
+                            child: ListView(
+                              primary: false,
+                              padding: const EdgeInsets.all(16),
+                              children: [inspector],
+                            ),
+                          ),
+                          Expanded(
+                            child: tab == 1
+                                ? referenceList()
+                                : ListView(
+                                    primary: false,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      16,
+                                      20,
+                                      32,
+                                    ),
+                                    children: [catalog],
+                                  ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -382,8 +618,10 @@ class _LineIconGalleryState extends State<LineIconGallery> {
   }
 
   final _scroll = ScrollController();
+  final _sources = ScrollController();
   @override
   void dispose() {
+    _sources.dispose();
     _scroll.dispose();
     super.dispose();
   }

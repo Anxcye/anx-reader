@@ -277,9 +277,6 @@ class StringsZh extends Strings {
   String get iconTitle => 'Line icon gallery';
 
   @override
-  String get iconFind => 'Search icons or aliases';
-
-  @override
   String get navigation => 'Navigation';
 
   @override
@@ -305,7 +302,7 @@ class StringsZh extends Strings {
 
   @override
   String get glyphNames =>
-      'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Sync,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu';
+      'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Refresh,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu,Left,Right,Up,Down,Options,Drag,Open link,First,Last,Top,Bottom,To end,Width,Height,Swap,Swipe left,Marked,Highlight,Idea,Think,Columns,Split,Right edge,Indent,Bold,Underline,Heading,Font file,Weight,Captions,Play button,Pause button,Stop button,Timer off,New,Cancel,Erase,Clear all,Link,Save,File,Document,Folders,Image,Add image,Storage,Layers,Hierarchy,Synced,Cloud pull,Cloud push,Offline,Language,HTTP,Wi-Fi,Find Wi-Fi,Hotspot,Usage,Profile,Female,Male,Touch ID,Security,Privacy,Verified,Key off,Hidden,Blocked,Alerts,Trophy,Streak,Award,Bars,Trend,Mosaic,Compare,Contrast,Auto light,Animation,Battery,Vibrate,Locate,Restore,Update,Help,Error,Circle,Dot,Detail,Debug,Tools,Calculator,Code,Code off,Data,Developer,Table,Remove item,Skip,Book,Export,Sync,Rated,Saved mark';
 
   @override
   String get panelStyle => 'Panel';
@@ -318,6 +315,53 @@ class StringsZh extends Strings {
 
   @override
   String get inset => 'Inset';
+
+  @override
+  String get account => 'Account & privacy';
+
+  @override
+  String get stats => 'Statistics';
+
+  @override
+  String get gestures => 'Gestures & directions';
+
+  @override
+  String get files => 'Files & images';
+
+  @override
+  String get typesetting => 'Typography';
+
+  @override
+  String get network => 'Sync & network';
+
+  @override
+  String get development => 'Development';
+
+  @override
+  String get symbols => 'Icons';
+
+  @override
+  String get originals => 'Compare';
+
+  @override
+  String get marks => 'Logos';
+
+  @override
+  String get originalMark => 'Original logo';
+
+  @override
+  String get sourcesHint => 'Search by name or source file';
+
+  @override
+  String get originalHint =>
+      'Original and new icons. Tap a row to see its files.';
+
+  @override
+  String get markHint => 'Original logos keep their own shapes and colors.';
+
+  @override
+  String get logoNames =>
+      'Telegram,GitHub,Markdown,Anx Reader,Claude,AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,Xiaohongshu';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -589,9 +633,6 @@ class StringsZhCn extends StringsZh {
   String get iconTitle => '线框图标库';
 
   @override
-  String get iconFind => '搜索图标或旧名称';
-
-  @override
   String get navigation => '导航';
 
   @override
@@ -617,7 +658,7 @@ class StringsZhCn extends StringsZh {
 
   @override
   String get glyphNames =>
-      '返回,前进,搜索,添加,减少,关闭,确认,更多,阅读,书架,书签,笔记,听书,调整,下载,同步,标签,评分,设置,目录,时钟,网格,列表,统计,智能助手,收藏,夜间,日间,编辑,删除,复制,分享,云端,上传,播放,暂停,停止,下一首,上一首,定时,字体,翻译,引用,左对齐,居中,右对齐,两端对齐,信息,警告,完成,筛选,排序,日历,对话,发送,显示,调色板,展开,收起,菜单';
+      '返回,前进,搜索,添加,减少,关闭,确认,更多,阅读,书架,书签,笔记,听书,调整,下载,刷新,标签,评分,设置,目录,时钟,网格,列表,统计,智能助手,收藏,夜间,日间,编辑,删除,复制,分享,云端,上传,播放,暂停,停止,下一首,上一首,定时,字体,翻译,引用,左对齐,居中,右对齐,两端对齐,信息,警告,完成,筛选,排序,日历,对话,发送,显示,调色板,展开,收起,菜单,向左,向右,向上,向下,更多选项,拖动,外部打开,最左,最右,顶部,底部,移至末尾,宽度,高度,交换,左滑,已加书签,荧光笔,灵感,思考,分栏,分屏,右边界,缩进,加粗,下划线,标题,字体文件,线条粗细,字幕,播放按钮,暂停按钮,停止按钮,关闭定时,添加按钮,取消,彻底删除,清空,链接,保存,文件,文档,文件夹,图片,添加图片,存储,图层,层级,已同步,云端下载,云端上传,离线下载,语言,网络请求,无线网络,搜索网络,热点,流量,用户,女声,男声,指纹,安全,隐私,已认证,密钥停用,隐藏,禁止,通知,成就,连续阅读,荣誉,柱状图,趋势,拼贴,对比,对比度,自动亮度,动画,电量,振动,定位,恢复,更新,帮助,错误,圆环,圆点,细节,调试,工具,计算器,代码,关闭代码,数据,开发者,表格,移除,跳过,书本,导出,同步,已评分,收藏书签';
 
   @override
   String get panelStyle => '容器';
@@ -630,4 +671,50 @@ class StringsZhCn extends StringsZh {
 
   @override
   String get inset => '内嵌';
+
+  @override
+  String get account => '账户与隐私';
+
+  @override
+  String get stats => '统计与成就';
+
+  @override
+  String get gestures => '手势与方向';
+
+  @override
+  String get files => '文件与图片';
+
+  @override
+  String get typesetting => '排版';
+
+  @override
+  String get network => '同步与网络';
+
+  @override
+  String get development => '开发调试';
+
+  @override
+  String get symbols => '线框图库';
+
+  @override
+  String get originals => '原图对照';
+
+  @override
+  String get marks => '标识';
+
+  @override
+  String get originalMark => '保留原标识';
+
+  @override
+  String get sourcesHint => '搜索图标名或来源文件';
+
+  @override
+  String get originalHint => '左侧原图，右侧新图。点按查看引用文件。';
+
+  @override
+  String get markHint => '标识沿用原图，不参与线宽调整。';
+
+  @override
+  String get logoNames =>
+      'Telegram,GitHub,Markdown,Anx Reader,Claude,通用 AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,小红书';
 }

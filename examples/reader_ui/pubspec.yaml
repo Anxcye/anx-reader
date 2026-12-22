@@ -11,6 +11,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  iconsx_plus: ^1.0.1
   lucide_icons_flutter: ^3.0.0
 
 dev_dependencies:
@@ -19,6 +20,7 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 
 flutter:
+  uses-material-design: true
   generate: true
   shaders:
     - shaders/lens.frag

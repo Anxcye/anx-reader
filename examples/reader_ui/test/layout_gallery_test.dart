@@ -1,6 +1,7 @@
 import 'package:anx_reader_ui/anx_ui.dart';
 import 'package:anx_reader_ui/cover.dart';
 import 'package:anx_reader_ui/icon_catalog.dart';
+import 'package:anx_reader_ui/icon_sources.dart';
 import 'package:anx_reader_ui/l10n/generated/strings.dart';
 import 'package:anx_reader_ui/layout_preview.dart';
 import 'package:anx_reader_ui/line_icon_gallery.dart';
@@ -116,7 +117,21 @@ void main() {
       final l = Strings.of(t.element(find.byType(AnxTheme).first));
       final ordered = iconGroups(l).values.expand((g) => g);
       expect(ordered, unorderedEquals(AnxGlyph.values));
-      expect(legacyNames.keys, unorderedEquals(AnxGlyph.values));
+      // The stepper minus and shelf list are new controls in the preview.
+      expect(
+        AnxGlyph.values.where((g) => !legacyNames.containsKey(g)),
+        unorderedEquals([AnxGlyph.remove, AnxGlyph.list]),
+      );
+      expect([
+        ...glyphForSource.keys,
+        ...brandIcons,
+      ], unorderedEquals(sourceIcons.keys));
+      expect(sourceFiles.keys, containsAll(sourceIcons.keys));
+      expect(sourceFiles.values, everyElement(isNotEmpty));
+      expect(
+        l.logoNames.split(',').length,
+        sourceFiles.length - glyphForSource.length,
+      );
       expect(l.glyphNames.split(',').length, AnxGlyph.values.length);
       final names = legacyNames.values.expand((a) => a.split(' '));
       expect(names.toSet().length, names.length);
@@ -137,4 +152,57 @@ void main() {
       expect(t.widget<AnxLineIcon>(symbol).size, 32);
     },
   );
+
+  for (final width in [320.0, 1050.0]) {
+    testWidgets(
+      'Compare actual sources, look up paths and preserve logos at $width',
+      (t) async {
+        await demo(
+          t,
+          const LineIconGallery(ink: true),
+          width: width,
+          scale: width < 400 ? 1.6 : 1,
+          zh: true,
+        );
+        await press(t, '原图对照');
+        expect(find.text('AntDesign.highlight_outline'), findsOneWidget);
+        expect(
+          find.byIcon(sourceIcons['AntDesign.highlight_outline']!),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('source-Icons.wifi_find')),
+          findsNothing,
+        );
+        await t.enterText(
+          find.byType(EditableText),
+          'lib/page/settings_page/sync.dart',
+        );
+        await t.pumpAndSettle();
+        expect(find.text('AntDesign.highlight_outline'), findsNothing);
+        await t.enterText(find.byType(EditableText), '搜索网络');
+        await t.pumpAndSettle();
+        final row = find.byKey(const ValueKey('source-Icons.wifi_find'));
+        expect(row, findsOneWidget);
+        await t.tap(row);
+        await t.pumpAndSettle();
+        expect(find.text('AnxGlyph.findWifi'), findsOneWidget);
+        expect(find.text('lib/page/settings_page/sync.dart'), findsOneWidget);
+        await press(t, '线框图库');
+        expect(find.text('findWifi'), findsOneWidget);
+        await press(t, '标识');
+        expect(find.text('GitHub'), findsOneWidget);
+        await t.enterText(find.byType(EditableText), '小红书');
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('source-assets/images/xiaohongshu.png')),
+          findsOneWidget,
+        );
+        expect(find.byType(Image), findsOneWidget);
+        await press(t, '原图对照');
+        expect(row, findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
 }

@@ -626,12 +626,6 @@ abstract class Strings {
   /// **'Line icon gallery'**
   String get iconTitle;
 
-  /// No description provided for @iconFind.
-  ///
-  /// In en, this message translates to:
-  /// **'Search icons or aliases'**
-  String get iconFind;
-
   /// No description provided for @navigation.
   ///
   /// In en, this message translates to:
@@ -683,7 +677,7 @@ abstract class Strings {
   /// No description provided for @glyphNames.
   ///
   /// In en, this message translates to:
-  /// **'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Sync,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu'**
+  /// **'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Refresh,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu,Left,Right,Up,Down,Options,Drag,Open link,First,Last,Top,Bottom,To end,Width,Height,Swap,Swipe left,Marked,Highlight,Idea,Think,Columns,Split,Right edge,Indent,Bold,Underline,Heading,Font file,Weight,Captions,Play button,Pause button,Stop button,Timer off,New,Cancel,Erase,Clear all,Link,Save,File,Document,Folders,Image,Add image,Storage,Layers,Hierarchy,Synced,Cloud pull,Cloud push,Offline,Language,HTTP,Wi-Fi,Find Wi-Fi,Hotspot,Usage,Profile,Female,Male,Touch ID,Security,Privacy,Verified,Key off,Hidden,Blocked,Alerts,Trophy,Streak,Award,Bars,Trend,Mosaic,Compare,Contrast,Auto light,Animation,Battery,Vibrate,Locate,Restore,Update,Help,Error,Circle,Dot,Detail,Debug,Tools,Calculator,Code,Code off,Data,Developer,Table,Remove item,Skip,Book,Export,Sync,Rated,Saved mark'**
   String get glyphNames;
 
   /// No description provided for @panelStyle.
@@ -709,6 +703,96 @@ abstract class Strings {
   /// In en, this message translates to:
   /// **'Inset'**
   String get inset;
+
+  /// No description provided for @account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account & privacy'**
+  String get account;
+
+  /// No description provided for @stats.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get stats;
+
+  /// No description provided for @gestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Gestures & directions'**
+  String get gestures;
+
+  /// No description provided for @files.
+  ///
+  /// In en, this message translates to:
+  /// **'Files & images'**
+  String get files;
+
+  /// No description provided for @typesetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Typography'**
+  String get typesetting;
+
+  /// No description provided for @network.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync & network'**
+  String get network;
+
+  /// No description provided for @development.
+  ///
+  /// In en, this message translates to:
+  /// **'Development'**
+  String get development;
+
+  /// No description provided for @symbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Icons'**
+  String get symbols;
+
+  /// No description provided for @originals.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get originals;
+
+  /// No description provided for @marks.
+  ///
+  /// In en, this message translates to:
+  /// **'Logos'**
+  String get marks;
+
+  /// No description provided for @originalMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Original logo'**
+  String get originalMark;
+
+  /// No description provided for @sourcesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or source file'**
+  String get sourcesHint;
+
+  /// No description provided for @originalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Original and new icons. Tap a row to see its files.'**
+  String get originalHint;
+
+  /// No description provided for @markHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Original logos keep their own shapes and colors.'**
+  String get markHint;
+
+  /// No description provided for @logoNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Telegram,GitHub,Markdown,Anx Reader,Claude,AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,Xiaohongshu'**
+  String get logoNames;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

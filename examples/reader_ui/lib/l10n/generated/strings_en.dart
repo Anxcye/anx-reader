@@ -277,9 +277,6 @@ class StringsEn extends Strings {
   String get iconTitle => 'Line icon gallery';
 
   @override
-  String get iconFind => 'Search icons or aliases';
-
-  @override
   String get navigation => 'Navigation';
 
   @override
@@ -305,7 +302,7 @@ class StringsEn extends Strings {
 
   @override
   String get glyphNames =>
-      'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Sync,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu';
+      'Back,Forward,Search,Add,Remove,Close,Check,More,Read,Shelf,Bookmark,Notes,Listen,Adjust,Download,Refresh,Tag,Rating,Settings,Contents,Clock,Grid,List,Stats,AI,Favorite,Night,Day,Edit,Delete,Copy,Share,Cloud,Upload,Play,Pause,Stop,Next,Previous,Timer,Font,Translate,Quote,Left,Center,Right,Justify,Info,Warning,Done,Filter,Sort,Calendar,Chat,Send,Show,Palette,Expand,Collapse,Menu,Left,Right,Up,Down,Options,Drag,Open link,First,Last,Top,Bottom,To end,Width,Height,Swap,Swipe left,Marked,Highlight,Idea,Think,Columns,Split,Right edge,Indent,Bold,Underline,Heading,Font file,Weight,Captions,Play button,Pause button,Stop button,Timer off,New,Cancel,Erase,Clear all,Link,Save,File,Document,Folders,Image,Add image,Storage,Layers,Hierarchy,Synced,Cloud pull,Cloud push,Offline,Language,HTTP,Wi-Fi,Find Wi-Fi,Hotspot,Usage,Profile,Female,Male,Touch ID,Security,Privacy,Verified,Key off,Hidden,Blocked,Alerts,Trophy,Streak,Award,Bars,Trend,Mosaic,Compare,Contrast,Auto light,Animation,Battery,Vibrate,Locate,Restore,Update,Help,Error,Circle,Dot,Detail,Debug,Tools,Calculator,Code,Code off,Data,Developer,Table,Remove item,Skip,Book,Export,Sync,Rated,Saved mark';
 
   @override
   String get panelStyle => 'Panel';
@@ -318,4 +315,51 @@ class StringsEn extends Strings {
 
   @override
   String get inset => 'Inset';
+
+  @override
+  String get account => 'Account & privacy';
+
+  @override
+  String get stats => 'Statistics';
+
+  @override
+  String get gestures => 'Gestures & directions';
+
+  @override
+  String get files => 'Files & images';
+
+  @override
+  String get typesetting => 'Typography';
+
+  @override
+  String get network => 'Sync & network';
+
+  @override
+  String get development => 'Development';
+
+  @override
+  String get symbols => 'Icons';
+
+  @override
+  String get originals => 'Compare';
+
+  @override
+  String get marks => 'Logos';
+
+  @override
+  String get originalMark => 'Original logo';
+
+  @override
+  String get sourcesHint => 'Search by name or source file';
+
+  @override
+  String get originalHint =>
+      'Original and new icons. Tap a row to see its files.';
+
+  @override
+  String get markHint => 'Original logos keep their own shapes and colors.';
+
+  @override
+  String get logoNames =>
+      'Telegram,GitHub,Markdown,Anx Reader,Claude,AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,Xiaohongshu';
 }
