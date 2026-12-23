@@ -815,6 +815,18 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       },
     );
     controller.addJavaScriptHandler(
+      handlerName: 'onBookmarksRestored',
+      callback: (args) {
+        final bookmark = args[0];
+        if (!mounted || bookmark['locationCfi'] != cfi) return;
+        setState(() {
+          bookmarkExists = bookmark['exists'] ?? false;
+          bookmarkCfi = bookmark['cfi'] ?? '';
+        });
+        widget.updateParent();
+      },
+    );
+    controller.addJavaScriptHandler(
       handlerName: 'onPushState',
       callback: (args) {
         Map<String, dynamic> state = args[0];
