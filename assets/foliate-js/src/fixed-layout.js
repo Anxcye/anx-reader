@@ -385,8 +385,8 @@ export class FixedLayout extends HTMLElement {
     }
     get index() {
         const spread = this.#spreads[this.#index]
-        const section = spread?.center ?? (this.side === 'left'
-            ? spread.left ?? spread.right : spread.right ?? spread.left)
+        const section = spread?.center ?? (this.#side === 'left'
+            ? spread?.left ?? spread?.right : spread?.right ?? spread?.left)
         return this.book.sections.indexOf(section)
     }
     #reportLocation(reason) {
@@ -406,13 +406,17 @@ export class FixedLayout extends HTMLElement {
         if (index < 0 || index > this.#spreads.length - 1) return
         if (this.#flow === 'scrolled') {
             this.#index = index
+            this.#side = side
             this.#lastReportedIndex = index
             await this.#scrollToRow(index, reason !== 'page')
             this.#reportLocation(reason ?? 'page')
             return
         }
         if (index === this.#index) {
-            this.#render(side)
+            const previous = this.index
+            this.#side = side
+            this.#render()
+            if (this.index !== previous) this.#reportLocation(reason)
             return
         }
         this.#index = index
@@ -466,6 +470,7 @@ export class FixedLayout extends HTMLElement {
         if (index === this.#lastReportedIndex) return
         this.#lastReportedIndex = index
         this.#index = index
+        this.#side = null
         this.#reportLocation('scroll')
     }
     #onScroll = () => {

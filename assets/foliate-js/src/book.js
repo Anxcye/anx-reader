@@ -1507,6 +1507,12 @@ class Reader {
       this.addAnnotation(annotation)
     }
 
+    if (this.view.lastLocation) {
+      callFlutter('onBookmarksRestored', {
+        locationCfi: this.view.lastLocation.cfi,
+        ...this.#bookmarkInfo,
+      })
+    }
   }
 
   showContextMenu() {
@@ -1515,11 +1521,12 @@ class Reader {
 
   addAnnotation(annotation) {
     const { value } = annotation
-    const spineCode = (value.split('/')[2].split('!')[0] - 2) / 2
+    const { index } = this.view.resolveNavigation(value) ?? {}
+    if (index == null) return
 
-    const list = this.annotations.get(spineCode)
+    const list = this.annotations.get(index)
     if (list) list.push(annotation)
-    else this.annotations.set(spineCode, [annotation])
+    else this.annotations.set(index, [annotation])
 
     this.annotationsByValue.set(value, annotation)
 
@@ -1539,7 +1546,7 @@ class Reader {
   }
 
   #checkCurrentPageBookmark() {
-    const spineCode = this.#index
+    const spineCode = this.view.lastLocation.section.current
     const list = this.annotations.get(spineCode)
     let found = false
     let bookmark = null
@@ -1567,7 +1574,11 @@ class Reader {
   }
 
   #checkBookmark(bookmark) {
-    const currCfi = this.view.lastLocation?.cfi
+    const location = this.view.lastLocation
+    if (!location?.cfi) return false
+    if (!location.range) return bookmark.value === location.cfi
+
+    const currCfi = location.cfi
     const currStart = collapse(currCfi)
     const currEnd = collapse(currCfi, true)
 
@@ -1584,9 +1595,9 @@ class Reader {
     const annotation = this.annotationsByValue.get(cfi)
     if (!annotation) return
     const { value } = annotation
-    const spineCode = (value.split('/')[2].split('!')[0] - 2) / 2
+    const { index } = this.view.resolveNavigation(value) ?? {}
 
-    const list = this.annotations.get(spineCode)
+    const list = this.annotations.get(index)
     if (list) {
       const index = list.findIndex(a => a.id === annotation.id)
       if (index !== -1) list.splice(index, 1)
@@ -1594,7 +1605,7 @@ class Reader {
 
     this.annotationsByValue.delete(value)
 
-    this.view.addAnnotation(annotation, true)
+    if (annotation.type !== 'bookmark') this.view.addAnnotation(annotation, true)
 
     if (annotation.type === 'bookmark' && this.#checkBookmark(annotation)) {
       this.#hideBookmarkIcon()
@@ -1889,22 +1900,24 @@ class Reader {
       bookmarkIcon.style.opacity = '0';
 
       setTimeout(() => {
-        if (bookmarkIcon && bookmarkIcon.parentNode) {
-          bookmarkIcon.parentNode.removeChild(bookmarkIcon);
-        }
+        if (bookmarkIcon.style.opacity === '0') bookmarkIcon.remove();
       }, 300);
     }
   }
 
   handleBookmark = (remove) => {
-    const cfi = remove ? this.#bookmarkInfo.cfi : this.view.lastLocation?.cfi
+    const location = this.view?.lastLocation
+    const cfi = remove ? this.#bookmarkInfo.cfi : location?.cfi
+    if (!location || !cfi) return
 
-    let content = this.view.lastLocation.range.startContainer.data ?? this.view.lastLocation.range.startContainer.innerText
-    content = content.trim()
+    // Fixed-layout pages provide a page CFI but no visible text range.
+    const start = location.range?.startContainer
+    let content = (start?.data ?? start?.innerText ?? '').trim()
+    if (!content && !location.range) content = `Page ${location.section.current + 1}`
     if (content.length > 200) {
       content = content.slice(0, 200) + '...'
     }
-    const percentage = this.view.lastLocation.fraction
+    const percentage = location.fraction
 
     callFlutter('handleBookmark', {
       remove,
