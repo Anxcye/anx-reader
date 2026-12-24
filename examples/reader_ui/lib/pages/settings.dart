@@ -2,19 +2,103 @@ import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/widgets.dart';
 import '../anx_ui.dart';
+import '../home_layouts.dart';
 import '../l10n/generated/strings.dart';
 import '../widgets/theme.dart' show type;
 import 'design.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({required this.editStyle, super.key});
-  final VoidCallback editStyle;
+  const SettingsPage({required this.show, super.key});
+  final ValueChanged<PreviewSheet> show;
+
   @override
   Widget build(BuildContext context) {
     final l = Strings.of(context);
     final s = AnxTheme.of(context);
     final d = PageScope.of(context);
+    Widget row(AnxGlyph icon, String title, PreviewSheet sheet) => AnxPress(
+      label: title,
+      onTap: () => show(sheet),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: d.margin, vertical: 17),
+        child: Row(
+          children: [
+            AnxLineIcon(icon, color: s.accent, size: 23),
+            const SizedBox(width: 17),
+            Expanded(
+              child: Text(title, style: type(16, color: s.text, weight: 570)),
+            ),
+            AnxLineIcon(AnxGlyph.right, size: 19, color: s.secondary),
+          ],
+        ),
+      ),
+    );
 
+    return SettingsBody(
+      primary: s.accent,
+      wordmarkStyle: type(130, color: s.accent, weight: 770, spacing: -6),
+      divider: Container(
+        height: 1,
+        color: s.line,
+        margin: EdgeInsets.symmetric(horizontal: d.margin, vertical: 6),
+      ),
+      themeMode: choices(
+        [l.system, l.dark, l.light],
+        d.followSystem
+            ? 0
+            : d.dark
+            ? 1
+            : 2,
+        (i) => d.change(() {
+          d.ink = false;
+          d.followSystem = i == 0;
+          d.dark = d.followSystem
+              ? MediaQuery.platformBrightnessOf(context) == Brightness.dark
+              : i == 1;
+        }),
+      ),
+      webdav: Padding(
+        padding: EdgeInsets.symmetric(horizontal: d.margin - 8, vertical: 4),
+        child: Row(
+          children: [
+            AnxLineIcon(AnxGlyph.refresh, color: s.accent, size: 23),
+            const SizedBox(width: 17),
+            Expanded(
+              child: Text(
+                l.webDav,
+                style: type(16, color: s.text, weight: 570),
+              ),
+            ),
+            AnxSwitch(
+              label: l.webDav,
+              compact: true,
+              value: d.sync,
+              onChanged: (value) {
+                d.change(() => d.sync = value);
+                AnxToaster.of(context).show(
+                  '${l.webDav} · ${value ? l.previewToggleOn : l.previewToggleOff}',
+                  id: 'webdav',
+                  icon: AnxGlyph.cloud,
+                  undo: () => d.change(() => d.sync = !value),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+      more: row(AnxGlyph.settings, l.moreSettings, PreviewSheet.more),
+      about: row(AnxGlyph.info, l.previewAbout, PreviewSheet.about),
+    );
+  }
+}
+
+class MorePreferences extends StatelessWidget {
+  const MorePreferences({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final l = Strings.of(context);
+    final s = AnxTheme.of(context);
+    final d = PageScope.of(context);
     Widget toggle(
       AnxGlyph glyph,
       String label,
@@ -33,151 +117,6 @@ class SettingsPage extends StatelessWidget {
           compact: true,
           value: value,
           onChanged: onChange,
-        ),
-      ],
-    );
-    final style = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnxPress(
-          label: l.appearance,
-          onTap: editStyle,
-          radius: 32,
-          child: PagePanel(
-            color: s.tint(s.dark ? .12 : .075),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: s.accent,
-                    borderRadius: s.corners(26, scale: .8),
-                  ),
-                  child: AnxLineIcon(
-                    AnxGlyph.book,
-                    size: 32,
-                    color: s.onAccent,
-                    strokeWidth: 1.7,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Anx Reader',
-                        style: type(
-                          22,
-                          weight: 760,
-                          color: s.text,
-                          spacing: -.6,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${l.appearance}   ·   ${[l.compact, l.normal, l.airy][d.density]}   ·   ${d.radius} px',
-                        style: type(13, color: s.secondary),
-                      ),
-                    ],
-                  ),
-                ),
-                AnxLineIcon(AnxGlyph.right, color: s.accent, size: 20),
-              ],
-            ),
-          ),
-        ),
-        SizedBox(height: d.gap),
-        PagePanel(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-          child: Column(
-            children: [
-              const _ModePicker(),
-              const SizedBox(height: 10),
-              AnxPress(
-                label: l.themeSeed,
-                onTap: editStyle,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 49),
-                  child: Row(
-                    children: [
-                      AnxLineIcon(AnxGlyph.palette, size: 20, color: s.accent),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          l.pageDesign,
-                          style: type(15, weight: 560, color: s.text),
-                        ),
-                      ),
-                      for (final color in [s.accent, s.tint(.6), s.tint(.23)])
-                        Container(
-                          width: 17,
-                          height: 17,
-                          margin: const EdgeInsetsDirectional.only(end: 4),
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: s.ink ? Border.all(color: s.text) : null,
-                          ),
-                        ),
-                      const SizedBox(width: 8),
-                      AnxLineIcon(AnxGlyph.right, size: 17, color: s.secondary),
-                    ],
-                  ),
-                ),
-              ),
-              Container(height: 1, color: s.line),
-              toggle(
-                AnxGlyph.animation,
-                l.motion,
-                s.motion,
-                s.ink || MediaQuery.disableAnimationsOf(context)
-                    ? null
-                    : (v) => d.change(() => d.motion = v),
-              ),
-              if (s.ink || MediaQuery.disableAnimationsOf(context))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    s.ink ? l.ink : l.reduced,
-                    style: type(13, color: s.secondary),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SizedBox(height: d.gap),
-        PagePanel(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-          child: Column(
-            children: [
-              toggle(
-                AnxGlyph.cloud,
-                l.webDav,
-                d.sync,
-                (v) => d.change(() => d.sync = v),
-              ),
-              Container(height: 1, color: s.line),
-              toggle(
-                AnxGlyph.spark,
-                l.assistant,
-                d.assistant,
-                (v) => d.change(() => d.assistant = v),
-              ),
-              Container(height: 1, color: s.line),
-              toggle(
-                AnxGlyph.headphones,
-                l.narration,
-                d.narration,
-                (v) => d.change(() => d.narration = v),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
-          child: Text(l.tryDesign, style: type(12, color: s.secondary)),
         ),
       ],
     );
@@ -228,8 +167,8 @@ class SettingsPage extends StatelessWidget {
               ),
               Subhead(
                 l.fontSize,
-                trailing: Text(
-                  '${d.fontSize}',
+                trailing: AnxNumber(
+                  d.fontSize,
                   style: type(15, color: s.accent),
                 ),
               ),
@@ -259,22 +198,36 @@ class SettingsPage extends StatelessWidget {
         ),
       ],
     );
-    return LayoutBuilder(
-      builder: (context, box) => ListView(
-        padding: EdgeInsets.fromLTRB(d.margin, 2, d.margin, 24),
-        children: box.maxWidth >= 720
-            ? [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: style),
-                    SizedBox(width: d.gap + 6),
-                    Expanded(child: options),
-                  ],
-                ),
-              ]
-            : [style, SizedBox(height: d.gap), options],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _ModePicker(),
+        const SizedBox(height: 12),
+        toggle(
+          AnxGlyph.animation,
+          l.motion,
+          s.motion,
+          s.ink || MediaQuery.disableAnimationsOf(context)
+              ? null
+              : (v) => d.change(() => d.motion = v),
+        ),
+        toggle(
+          AnxGlyph.headphones,
+          l.narration,
+          d.narration,
+          (v) => d.change(() => d.narration = v),
+        ),
+        toggle(
+          AnxGlyph.spark,
+          l.assistant,
+          d.assistant,
+          (v) => d.change(() => d.assistant = v),
+        ),
+        SizedBox(height: d.gap),
+        options,
+        SizedBox(height: d.gap),
+        Text(l.tryDesign, style: type(12, color: s.secondary)),
+      ],
     );
   }
 }
@@ -293,6 +246,7 @@ class _ModePicker extends StatelessWidget {
           ? 1
           : 0,
       (i) => d.change(() {
+        d.followSystem = false;
         d.ink = i == 2;
         if (!d.ink) d.dark = i == 1;
       }),

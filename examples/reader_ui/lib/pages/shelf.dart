@@ -1,29 +1,65 @@
-import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../anx_ui.dart';
 import '../cover.dart';
+import '../home_layouts.dart';
 import '../l10n/generated/strings.dart';
 import '../widgets/theme.dart' show type, AnxTween;
 import 'design.dart';
 
 class ShelfPage extends StatefulWidget {
-  const ShelfPage({required this.openBook, required this.showStats, super.key});
+  const ShelfPage({
+    required this.openBook,
+    required this.show,
+    required this.active,
+    super.key,
+  });
+  final bool active;
   final ValueChanged<int> openBook;
-  final VoidCallback showStats;
+  final ValueChanged<PreviewSheet> show;
   @override
   State<ShelfPage> createState() => _ShelfPageState();
 }
 
 class _ShelfPageState extends State<ShelfPage> {
-  int filter = 0;
+  int? filter;
   String query = '';
+  int cursor = 0;
   bool searching = false;
   final _scroll = ScrollController();
+  final _shortcuts = FocusNode();
+  int _searchSession = 0;
+
+  @override
+  void didUpdateWidget(ShelfPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.active) _shortcuts.requestFocus();
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _shortcuts.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void search(bool enabled) {
+    if (!widget.active) return;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (enabled) {
+      _searchSession++;
+    } else {
+      _shortcuts.requestFocus();
+    }
+    setState(() {
+      searching = enabled;
+      cursor = 0;
+      query = '';
+    });
   }
 
   @override
@@ -31,373 +67,371 @@ class _ShelfPageState extends State<ShelfPage> {
     final s = AnxTheme.of(context);
     final d = PageScope.of(context);
     final l = Strings.of(context);
-    final titles = l.books.split(',');
-    final authors = l.authors.split(',');
-    final matches = [
-      for (final i in [1, 2, 3, 4, 5, 6, 7, 8, 0])
-        if ('${titles[i]} ${authors[i]}'.toLowerCase().contains(
-              query.toLowerCase().trim(),
-            ) &&
-            switch (filter) {
-              1 => d.readings[i] > 0 && d.readings[i] < 100,
-              2 => d.readings[i] == 100,
-              3 => d.saved.contains(i),
-              _ => true,
-            })
-          i,
+    final tags = l.tagNames.split(',');
+    final titles = '${l.books},${l.sampleTitles}'.split(',');
+    final authors = '${l.authors},${l.sampleAuthors}'.split(',');
+    final filters = [l.doneFilter, l.readingFilter, l.unread];
+    final needle = query.toLowerCase().trim();
+    final matches =
+        d.library.where((i) {
+          final progress = d.readings[i];
+          final status = progress == 100
+              ? 0
+              : progress == 0
+              ? 2
+              : 1;
+          final note = i == 0 ? l.sampleSentence : '';
+          return (filter == null || status == filter) &&
+              (d.tags.isEmpty || d.tags.contains(i % tags.length)) &&
+              '${titles[i]} ${authors[i]} $note'.toLowerCase().contains(needle);
+        }).toList()..sort((a, b) {
+          final order = switch (d.sort) {
+            0 => titles[a].compareTo(titles[b]),
+            1 => authors[a].compareTo(authors[b]),
+            2 => d.readOrder.indexOf(b).compareTo(d.readOrder.indexOf(a)),
+            3 => d.readings[a].compareTo(d.readings[b]),
+            _ => d.library.indexOf(b).compareTo(d.library.indexOf(a)),
+          };
+          return order == 0
+              ? a.compareTo(b)
+              : d.ascending
+              ? order
+              : -order;
+        });
+
+    void choose() {
+      if (matches.isNotEmpty) {
+        widget.openBook(matches[cursor.clamp(0, matches.length - 1)]);
+      }
+    }
+
+    KeyEventResult handleKey(FocusNode node, KeyEvent e) {
+      if (e is KeyUpEvent) return KeyEventResult.ignored;
+      if (e.logicalKey == LogicalKeyboardKey.escape) {
+        search(false);
+        return KeyEventResult.handled;
+      }
+      final direction = e.logicalKey == LogicalKeyboardKey.arrowDown
+          ? 1
+          : e.logicalKey == LogicalKeyboardKey.arrowUp
+          ? -1
+          : 0;
+      if (direction == 0 || matches.isEmpty) return KeyEventResult.ignored;
+      setState(() => cursor = (cursor + direction) % matches.length);
+      if (_scroll.hasClients) {
+        final offset =
+            (cursor * 94.0 - _scroll.position.viewportDimension / 2 + 47).clamp(
+              0.0,
+              _scroll.position.maxScrollExtent,
+            );
+        if (s.motion) {
+          _scroll.animateTo(
+            offset,
+            duration: const Duration(milliseconds: 145),
+            curve: Curves.easeOut,
+          );
+        } else {
+          _scroll.jumpTo(offset);
+        }
+      }
+      return KeyEventResult.handled;
+    }
+
+    Widget chip(String label, bool selected, VoidCallback tap) => AnxPress(
+      label: label,
+      selected: selected,
+      onTap: tap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(end: 7),
+        child: AnxTween(
+          selected ? 1 : 0,
+          (t) => Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Color.lerp(s.panel, s.accent, t),
+              borderRadius: s.corners(17, scale: .8),
+              border: Border.all(color: Color.lerp(s.line, s.accent, t)!),
+            ),
+            child: Text(
+              label,
+              style: type(
+                13,
+                color: Color.lerp(s.text, s.onAccent, t),
+                weight: 600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(d.margin, 6, d.margin - 8, 5),
+      child: Row(
+        children: [
+          Expanded(
+            child: searching
+                ? AnxSearchField(
+                    key: ValueKey(_searchSession),
+                    autofocus: true,
+                    query: query,
+                    hint: l.shelfSearch,
+                    clearLabel: l.clear,
+                    onKeyEvent: handleKey,
+                    onSubmitted: choose,
+                    onChanged: (v) => setState(() {
+                      query = v;
+                      cursor = 0;
+                      if (_scroll.hasClients) _scroll.jumpTo(0);
+                    }),
+                  )
+                : AnxPress(
+                    label: l.search,
+                    onTap: () => search(true),
+                    child: Container(
+                      height: 43,
+                      decoration: BoxDecoration(
+                        color: s.panel,
+                        border: Border.all(color: s.line),
+                        borderRadius: s.corners(22),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
+                      child: Row(
+                        children: [
+                          AnxLineIcon(
+                            AnxGlyph.search,
+                            size: 19,
+                            color: s.secondary,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              l.shelfSearch,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type(14, color: s.secondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 5),
+          if (searching)
+            PageAction(AnxGlyph.close, l.closeSearch, () => search(false))
+          else ...[
+            PageAction(
+              AnxGlyph.refresh,
+              l.webDav,
+              () => AnxToaster.of(
+                context,
+              ).show(l.syncPreview, icon: AnxGlyph.cloudDone, id: 'sync'),
+            ),
+            PageAction(
+              AnxGlyph.add,
+              l.importPreview,
+              () => widget.show(PreviewSheet.importBook),
+            ),
+            PageAction(
+              AnxGlyph.sort,
+              l.sort,
+              () => widget.show(PreviewSheet.sort),
+            ),
+          ],
+        ],
+      ),
+    );
+    final list = searching || !d.grid;
+    final tiles = [
+      for (final (i, id) in matches.indexed)
+        BookTile(
+          key: ValueKey(id),
+          index: id,
+          list: list,
+          highlighted: searching && cursor == i,
+          onTap: () => widget.openBook(id),
+        ),
     ];
-    final filters = [l.all, l.reading, l.finished, l.saved];
-    return ListView(
-      controller: _scroll,
-      padding: EdgeInsets.fromLTRB(d.margin, 2, d.margin, 26),
-      children: [
-        if (!searching) ...[
-          LayoutBuilder(
-            builder: (context, box) => Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: _ReadingSpot(onTap: () => widget.openBook(d.current)),
-                ),
-                if (box.maxWidth >= 680) ...[
-                  SizedBox(width: d.gap),
-                  SizedBox(
-                    width: 218,
-                    child: AnxPress(
-                      label: l.timeToday,
-                      onTap: widget.showStats,
-                      child: PagePanel(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+            search(true),
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+            search(true),
+      },
+      child: Focus(
+        focusNode: _shortcuts,
+        autofocus: widget.active,
+        canRequestFocus: widget.active,
+        descendantsAreFocusable: widget.active,
+        child: Column(
+          children: [
+            bar,
+            BookshelfFilterBar(
+              height: 52,
+              filters: [
+                for (final (i, name) in filters.indexed)
+                  chip(
+                    name,
+                    filter == i,
+                    () => setState(() {
+                      filter = filter == i ? null : i;
+                      cursor = 0;
+                    }),
+                  ),
+                for (final id in d.tags)
+                  chip(tags[id], true, () => d.change(() => d.tags.remove(id))),
+              ],
+              tags: PageAction(
+                AnxGlyph.tag,
+                l.filterTags,
+                () => widget.show(PreviewSheet.tags),
+                active: d.tags.isNotEmpty,
+              ),
+            ),
+            Expanded(
+              child: matches.isEmpty
+                  ? Center(
+                      child: SingleChildScrollView(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                AnxLineIcon(
-                                  AnxGlyph.clock,
-                                  color: s.accent,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    l.timeToday,
-                                    style: type(14, color: s.secondary),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
                             Text(
-                              timeLabel(l, 36),
-                              style: type(26, color: s.text, weight: 720),
+                              l.emptyShelf,
+                              style: type(16, color: s.secondary),
                             ),
-                            const SizedBox(height: 12),
-                            ReadingBar(36 / d.goal),
-                            const SizedBox(height: 8),
-                            Text(
-                              '${l.dailyGoal}  ${timeLabel(l, d.goal)}',
-                              style: type(12, color: s.secondary),
+                            const SizedBox(height: 18),
+                            AnxButton(
+                              label: l.resetFilters,
+                              onTap: () {
+                                filter = null;
+                                query = '';
+                                cursor = 0;
+                                d.change(d.tags.clear);
+                              },
                             ),
                           ],
                         ),
                       ),
+                    )
+                  : list
+                  ? ListView(
+                      controller: _scroll,
+                      padding: EdgeInsets.symmetric(horizontal: d.margin - 8),
+                      itemExtent: 94,
+                      children: tiles,
+                    )
+                  : BookshelfGrid(
+                      controller: _scroll,
+                      coverWidth: 120,
+                      margin: d.margin,
+                      spacing: d.gap + 5,
+                      rowSpacing: d.gap + 15,
+                      children: tiles,
                     ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          SizedBox(height: d.gap),
-        ] else ...[
-          AnxSearchField(
-            autofocus: true,
-            query: query,
-            hint: l.searchHint,
-            clearLabel: l.clear,
-            onChanged: (v) => setState(() => query = v),
-          ),
-          const SizedBox(height: 8),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final (i, name) in filters.indexed)
-                      AnxPress(
-                        label: name,
-                        selected: filter == i,
-                        onTap: () => setState(() => filter = i),
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minHeight: 46,
-                            minWidth: 44,
-                          ),
-                          margin: const EdgeInsetsDirectional.only(end: 7),
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                name,
-                                style: type(
-                                  15,
-                                  color: filter == i ? s.text : s.secondary,
-                                  weight: filter == i ? 740 : 500,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              AnxSizeMark(active: filter == i),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            PageAction(
-              searching ? AnxGlyph.close : AnxGlyph.search,
-              searching ? l.closeSearch : l.search,
-              () {
-                _scroll.jumpTo(0);
-                setState(() {
-                  searching = !searching;
-                  query = '';
-                });
-              },
-            ),
-            PageAction(
-              d.grid ? AnxGlyph.list : AnxGlyph.grid,
-              d.grid ? l.viewList : l.viewGrid,
-              () => d.change(() => d.grid = !d.grid),
             ),
           ],
         ),
-        SizedBox(height: d.gap * .6),
-        if (matches.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 44),
-            child: Column(
-              children: [
-                Text(l.emptyShelf, style: type(16, color: s.secondary)),
-                const SizedBox(height: 18),
-                AnxButton(
-                  label: l.resetFilters,
-                  onTap: () => setState(() {
-                    filter = 0;
-                    query = '';
-                  }),
-                ),
-              ],
-            ),
+      ),
+    );
+  }
+}
+
+class ShelfSorting extends StatelessWidget {
+  const ShelfSorting({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final l = Strings.of(context);
+    final d = PageScope.of(context);
+    return Column(
+      children: [
+        for (final (i, name) in l.sortFields.split(',').indexed)
+          AnxChoiceRow(
+            label: name,
+            selected: d.sort == i,
+            radio: true,
+            onTap: () => d.change(() => d.sort = i),
           ),
-        LayoutBuilder(
-          builder: (context, box) {
-            final count = d.grid
-                ? math
-                      .max(2, ((box.maxWidth + d.gap) / (94 + d.gap)).floor())
-                      .clamp(2, 6)
-                : box.maxWidth >= 720
-                ? 2
-                : 1;
-            final width = (box.maxWidth - d.gap * (count - 1)) / count;
-            return Wrap(
-              spacing: d.gap,
-              runSpacing: d.gap + 5,
-              children: [
-                for (final i in matches)
-                  SizedBox(
-                    width: width,
-                    child: BookTile(index: i, onTap: () => widget.openBook(i)),
-                  ),
-              ],
-            );
-          },
+        const SizedBox(height: 8),
+        choices(
+          [l.ascending, l.descending],
+          d.ascending ? 0 : 1,
+          (i) => d.change(() => d.ascending = i == 0),
         ),
       ],
     );
   }
 }
 
-class AnxSizeMark extends StatelessWidget {
-  const AnxSizeMark({required this.active, super.key});
-  final bool active;
+class TagFilters extends StatelessWidget {
+  const TagFilters({super.key});
   @override
   Widget build(BuildContext context) {
-    final s = AnxTheme.of(context);
-    return SizedBox(
-      height: 3,
-      width: 23,
-      child: AnxTween(
-        active ? 1 : 0,
-        (t) => Center(
-          child: Container(
-            width: 23 * t,
-            decoration: BoxDecoration(
-              color: s.accent,
-              borderRadius: s.corners(4),
-            ),
+    final d = PageScope.of(context);
+    return Column(
+      children: [
+        for (final (i, name) in Strings.of(context).tagNames.split(',').indexed)
+          AnxChoiceRow(
+            label: name,
+            selected: d.tags.contains(i),
+            onTap: () => d.change(() {
+              if (!d.tags.add(i)) d.tags.remove(i);
+            }),
           ),
-        ),
-      ),
+      ],
     );
   }
 }
 
-class _ReadingSpot extends StatelessWidget {
-  const _ReadingSpot({required this.onTap});
-  final VoidCallback onTap;
+class SampleImport extends StatelessWidget {
+  const SampleImport({required this.onSelect, super.key});
+  final ValueChanged<int> onSelect;
   @override
   Widget build(BuildContext context) {
-    final s = AnxTheme.of(context);
     final d = PageScope.of(context);
     final l = Strings.of(context);
-    final index = d.current;
-    final width = MediaQuery.sizeOf(context).width;
-    final small = width < 360;
-    return AnxPress(
-      label: l.resume,
-      onTap: onTap,
-      radius: 32,
-      child: ClipRRect(
-        borderRadius: s.corners(32),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CustomPaint(painter: _Tide(s.accent, s.ink, s.dark)),
-            ),
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: s.corners(32),
-                border: s.ink ? Border.all(color: s.text) : null,
-              ),
-              padding: EdgeInsets.all(small ? 12 : 18),
+    final s = AnxTheme.of(context);
+    return Column(
+      children: [
+        for (var i = 9; i < d.readings.length; i++)
+          AnxPress(
+            label: bookTitle(l, i),
+            onTap: d.library.contains(i) ? null : () => onSelect(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(
                 children: [
-                  SizedBox(width: small ? 72 : 94, child: BookJacket(index)),
-                  SizedBox(width: small ? 13 : 20),
+                  SizedBox(width: 36, child: BookJacket(i)),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            AnxLineIcon(
-                              AnxGlyph.book,
-                              color: s.accent,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                l.resume,
-                                style: type(12, weight: 670, color: s.accent),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          l.books.split(',')[index],
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: type(21, weight: 750, color: s.text),
-                        ),
-                        if (d.authors)
-                          Text(
-                            l.authors.split(',')[index],
-                            style: type(13, color: s.secondary),
-                          ),
-                        const SizedBox(height: 13),
-                        Row(
-                          children: [
-                            if (d.progress) ...[
-                              Expanded(
-                                child: ReadingBar(d.readings[index] / 100),
-                              ),
-                              const SizedBox(width: 9),
-                              Text(
-                                '${d.readings[index]}%',
-                                style: type(13, weight: 660, color: s.accent),
-                              ),
-                            ] else
-                              const Spacer(),
-                            const SizedBox(width: 10),
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: s.accent,
-                                borderRadius: s.corners(18, scale: .78),
-                              ),
-                              child: AnxLineIcon(
-                                AnxGlyph.forward,
-                                color: s.onAccent,
-                                size: 19,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                    child: Text(
+                      bookTitle(l, i),
+                      style: type(16, color: s.text),
                     ),
+                  ),
+                  AnxLineIcon(
+                    d.library.contains(i) ? AnxGlyph.check : AnxGlyph.add,
+                    color: s.accent,
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
-}
-
-class _Tide extends CustomPainter {
-  const _Tide(this.color, this.ink, this.dark);
-  final Color color;
-  final bool ink, dark;
-  @override
-  void paint(Canvas c, Size size) {
-    if (ink) return;
-    final box = Offset.zero & size;
-    c.drawRect(
-      box,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            color.withValues(alpha: dark ? .16 : .13),
-            color.withValues(alpha: .04),
-          ],
-        ).createShader(box),
-    );
-    final brush = Paint()
-      ..color = color.withValues(alpha: .09)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .85;
-    for (int i = 0; i < 13; i++) {
-      final d = i * 7.0;
-      c.drawOval(
-        Rect.fromCenter(
-          center: Offset(size.width + 40, -15),
-          width: 138 + d * 2,
-          height: 106 + d,
-        ),
-        brush,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Tide old) =>
-      old.color != color || old.ink != ink || old.dark != dark;
 }
 
 class BookTile extends StatelessWidget {
-  const BookTile({required this.index, required this.onTap, super.key});
+  const BookTile({
+    required this.index,
+    required this.onTap,
+    required this.list,
+    required this.highlighted,
+    super.key,
+  });
+  final bool list, highlighted;
   final int index;
   final VoidCallback onTap;
   @override
@@ -405,34 +439,33 @@ class BookTile extends StatelessWidget {
     final s = AnxTheme.of(context);
     final d = PageScope.of(context);
     final l = Strings.of(context);
-    final name = l.books.split(',')[index];
+    final name = bookTitle(l, index);
     final pct = d.readings[index];
     final info = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: type(15, weight: 660, color: s.text),
+          style: type(14, weight: 660, color: s.text),
         ),
-        if (d.authors)
-          Text(
-            l.authors.split(',')[index],
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: type(12, color: s.secondary),
-          ),
-        if (d.progress) ...[
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(child: ReadingBar(pct / 100, height: 4)),
-              const SizedBox(width: 7),
+        const SizedBox(height: 3),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                d.authors ? bookAuthor(l, index) : '',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: type(11, color: s.secondary),
+              ),
+            ),
+            if (d.progress)
               Text('$pct%', style: type(11, color: s.secondary, weight: 560)),
-            ],
-          ),
-        ],
+          ],
+        ),
       ],
     );
     final cover = Stack(
@@ -441,9 +474,9 @@ class BookTile extends StatelessWidget {
         if (d.saved.contains(index))
           PositionedDirectional(
             top: 0,
-            end: d.grid ? 9 : 5,
+            end: list ? 5 : 9,
             child: CustomPaint(
-              size: d.grid ? const Size(12, 15) : const Size(7, 8),
+              size: list ? const Size(7, 8) : const Size(12, 15),
               painter: _Ribbon(s.ink ? s.text : const Color(0xffffd896)),
             ),
           ),
@@ -452,18 +485,45 @@ class BookTile extends StatelessWidget {
     return AnxPress(
       label: '$name · $pct%',
       onTap: onTap,
-      child: d.grid
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [cover, const SizedBox(height: 10), info],
+      selected: highlighted,
+      child: list
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: highlighted ? s.wash : null,
+                borderRadius: s.corners(18),
+                border: highlighted ? Border.all(color: s.accent) : null,
+              ),
+              child: Row(
+                children: [
+                  SizedBox(width: 52, child: cover),
+                  const SizedBox(width: 16),
+                  Expanded(child: info),
+                  const SizedBox(width: 16),
+                  AnxLineIcon(AnxGlyph.right, size: 17, color: s.secondary),
+                ],
+              ),
             )
-          : Row(
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(width: 56, child: cover),
-                const SizedBox(width: 16),
-                Expanded(child: info),
-                const SizedBox(width: 16),
-                AnxLineIcon(AnxGlyph.right, size: 17, color: s.secondary),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.bottomCenter,
+                    child: cover,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                SizedBox(
+                  height: 52,
+                  child: LayoutBuilder(
+                    builder: (context, box) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.topStart,
+                      child: SizedBox(width: box.maxWidth, child: info),
+                    ),
+                  ),
+                ),
               ],
             ),
     );
@@ -488,7 +548,13 @@ class _Ribbon extends CustomPainter {
 }
 
 class BookDetails extends StatefulWidget {
-  const BookDetails({required this.index, required this.close, super.key});
+  const BookDetails({
+    required this.index,
+    required this.close,
+    required this.onSaved,
+    super.key,
+  });
+  final void Function(int index, int old, int previous) onSaved;
   final int index;
   final VoidCallback close;
   @override
@@ -517,13 +583,10 @@ class _BookDetailsState extends State<BookDetails> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l.books.split(',')[i],
+                    bookTitle(l, i),
                     style: type(18, color: s.text, weight: 700),
                   ),
-                  Text(
-                    l.authors.split(',')[i],
-                    style: type(14, color: s.secondary),
-                  ),
+                  Text(bookAuthor(l, i), style: type(14, color: s.secondary)),
                 ],
               ),
             ),
@@ -561,10 +624,17 @@ class _BookDetailsState extends State<BookDetails> {
           child: AnxButton(
             label: l.confirm,
             onTap: () {
-              d.change(() {
-                d.readings[i] = progress;
-                d.current = i;
-              });
+              final old = d.readings[i];
+              if (old != progress) {
+                final previous = d.readOrder.indexOf(i);
+                d.change(() {
+                  d.readings[i] = progress;
+                  d.readOrder
+                    ..remove(i)
+                    ..insert(0, i);
+                });
+                widget.onSaved(i, old, previous);
+              }
               widget.close();
             },
           ),

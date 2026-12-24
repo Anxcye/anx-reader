@@ -16,6 +16,7 @@ import 'package:anx_reader/widgets/statistic/statistic_card.dart';
 import 'package:anx_reader/widgets/statistic/statistics_dashboard_title.dart';
 import 'package:anx_reader/widgets/statistic/statistics_dashboard.dart';
 import 'package:anx_reader/widgets/tips/statistic_tips.dart';
+import 'package:anx_reader_ui/home_layouts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -56,68 +57,12 @@ class _StatisticPageState extends State<StatisticPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // appBar: AppBar(
-      //   title: Text(context.navBarStatistics),
-      // ),
-      body: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Column(
-            children: [
-              StatisticsDashboardTitle(),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxWidth > 600) {
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  StatisticsDashboard(),
-                                  const StatisticCard(),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: ListView(
-                              controller: _scrollController,
-                              children: const [
-                                DateBooks(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    } else {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: ListView(
-                                padding: const EdgeInsets.only(bottom: 80),
-                                controller: _scrollController,
-                                children: const [
-                                  StatisticsDashboard(),
-                                  StatisticCard(),
-                                  SizedBox(height: 20),
-                                  DateBooks(),
-                                ]),
-                          ),
-                        ],
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+      body: StatisticsBody(
+        controller: _scrollController,
+        title: StatisticsDashboardTitle(),
+        dashboard: StatisticsDashboard(),
+        chart: const StatisticCard(),
+        dateBooks: const DateBooks(),
       ),
     );
   }

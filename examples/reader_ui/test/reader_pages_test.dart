@@ -1,4 +1,5 @@
 import 'package:anx_reader_ui/anx_ui.dart';
+import 'package:anx_reader_ui/home_layouts.dart';
 import 'package:anx_reader_ui/l10n/generated/strings.dart';
 import 'package:anx_reader_ui/pages/design.dart';
 import 'package:anx_reader_ui/pages/shelf.dart';
@@ -93,9 +94,12 @@ void main() {
     'shelf search, layout, bookmark and detail edits stay in the mock',
     (t) async {
       await demo(t);
-      expect(find.byType(BookTile), findsNWidgets(9));
-      await press(t, 'List');
-      expect(data(t).grid, isFalse);
+      expect(find.byType(BookshelfGrid), findsOneWidget);
+      expect(find.byType(BookshelfFilterBar), findsOneWidget);
+      expect(data(t).library, hasLength(9));
+      await press(t, 'Not started');
+      expect(find.byType(BookTile), findsNWidgets(2));
+      await press(t, 'Not started');
       await press(t, 'Search');
       await t.enterText(find.byType(EditableText), 'Tidal');
       await t.pumpAndSettle();
@@ -105,14 +109,18 @@ void main() {
       expect(data(t).saved, contains(0));
       await press(t, 'Close');
       await press(t, 'Close search');
-      await press(t, 'Saved');
-      expect(find.byType(BookTile), findsNWidgets(4));
-      await press(t, 'Continue reading');
+      await press(t, 'Filter by tag');
+      await press(t, 'Fiction');
+      await press(t, 'Done');
+      expect(find.byType(BookTile), findsNWidgets(3));
+      await press(t, 'Tidal Letters · 64%');
       final slider = find.byType(AnxSlider).last;
       await t.tapAt(t.getTopLeft(slider) + const Offset(20, 22));
       await t.pumpAndSettle();
       await press(t, 'Done');
       expect(data(t).readings.first, lessThan(10));
+      await press(t, 'Undo');
+      expect(data(t).readings.first, 64);
       await t.pumpWidget(const SizedBox.shrink());
       await demo(t);
       expect(data(t).readings.first, 64);
@@ -156,29 +164,94 @@ void main() {
     expect(data(t).seed, data(t).original);
   });
 
-  testWidgets('statistics change period, focus and details', (t) async {
+  testWidgets('search keyboard navigation and sample imports are local', (
+    t,
+  ) async {
+    await demo(t);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(find.byType(EditableText), findsOneWidget);
+    expect(
+      t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await t.pumpAndSettle();
+    expect(t.widget<BookDetails>(find.byType(BookDetails)).index, 1);
+    await press(t, 'Close');
+    await press(t, 'Close search');
+    await press(t, 'Import sample');
+    await press(t, 'A Letter from Winter');
+    expect(data(t).library, contains(9));
+    await press(t, 'Undo');
+    expect(data(t).library, isNot(contains(9)));
+    await press(t, 'Sort');
+    await press(t, 'Progress');
+    await press(t, 'Ascending');
+    await press(t, 'Done');
+    expect(t.widget<BookTile>(find.byType(BookTile).first).index, 5);
+    await tab(t, 'statistics');
+    await tab(t, 'shelf');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pumpAndSettle();
+    expect(find.byType(EditableText), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byType(EditableText), findsNothing);
+  });
+
+  testWidgets('statistics keep the dashboard, period, heatmap and records', (
+    t,
+  ) async {
     await demo(t, initial: ReaderPage.statistics);
+    expect(find.byType(StatisticsBody), findsOneWidget);
+    expect(find.text('Active days'), findsOneWidget);
+    await t.drag(find.byType(StatisticsBody), const Offset(0, -510));
+    await t.pumpAndSettle();
     await press(t, 'Mon · 24 min');
     expect(find.text('Mon · 24 min'), findsOneWidget);
-    await press(t, 'Month');
-    expect(find.text('27 / 30'), findsOneWidget);
-    await press(t, 'Year');
-    expect(find.text('268 / 365'), findsOneWidget);
-    await press(t, 'Show all');
-    await press(t, 'Roaming');
+    expect(find.text('2025-11-24'), findsOneWidget);
+    await press(t, 'month');
+    expect(find.text('2025-11'), findsWidgets);
+    await press(t, 'Previous period');
+    expect(find.text('2025-10'), findsWidgets);
+    await press(t, 'year');
+    expect(find.text('2025'), findsWidgets);
+    await press(t, 'All');
+    expect(find.text('All time'), findsOneWidget);
+    await press(t, '2025-11-30');
+    expect(find.text('2025-11-30'), findsOneWidget);
+    await press(t, 'Plant Time');
     expect(find.byType(BookDetails), findsOneWidget);
     await press(t, 'Close');
-    await press(t, 'Show less');
-    expect(named('Roaming'), findsNothing);
+    final record = named('Plant Time').last;
+    await t.ensureVisible(record);
+    await t.drag(record, const Offset(-320, 0));
+    await t.pumpAndSettle();
+    expect(named('Undo'), findsOneWidget);
+    await press(t, 'Undo');
+    expect(named('Plant Time').hitTestable(), findsOneWidget);
   });
 
   testWidgets('mock toggles do not survive closing the route', (t) async {
     await demo(t, initial: ReaderPage.settings);
+    expect(find.byType(SettingsBody), findsOneWidget);
+    expect(find.text('Anx'), findsOneWidget);
     await press(t, 'WebDAV sync');
+    await press(t, 'More Settings');
     await press(t, 'Motion');
     expect(theme(t).motion, isFalse);
     expect(data(t).sync, isTrue);
     await press(t, 'Show authors');
+    await press(t, 'List');
+    expect(data(t).grid, isFalse);
+    await press(t, 'Close');
     await tab(t, 'shelf');
     expect(data(t).authors, isFalse);
     await t.pumpWidget(const SizedBox.shrink());
@@ -207,12 +280,23 @@ void main() {
       );
       expect(theme(t).motion, isFalse);
       await tab(t, 'statistics');
-      await press(t, 'Year');
+      await t.dragUntilVisible(
+        named('year'),
+        find
+            .descendant(
+              of: find.byType(StatisticsBody),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+        const Offset(0, -250),
+      );
+      await t.pumpAndSettle();
+      await press(t, 'year');
       await tab(t, 'settings');
+      await press(t, 'Page style');
       await press(t, 'E-Ink');
       expect(theme(t).ink, isTrue);
       expect(theme(t).accent, Colors.black);
-      await press(t, 'Appearance');
       expect(find.byKey(const ValueKey('theme-hex')), findsNothing);
       await press(t, 'Light');
       expect(theme(t).ink, isFalse);

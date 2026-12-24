@@ -489,4 +489,146 @@ class StringsEn extends Strings {
 
   @override
   String get narration => 'Read aloud';
+
+  @override
+  String get expandMessages => 'Expand notifications';
+
+  @override
+  String get foldMessages => 'Collapse notifications';
+
+  @override
+  String get dismissMessage => 'Dismiss notification';
+
+  @override
+  String get notifications => 'Toasts';
+
+  @override
+  String get tryStack => 'Stack messages';
+
+  @override
+  String get bookmarkAdded => 'Bookmark added';
+
+  @override
+  String get progressSaved => 'Progress updated';
+
+  @override
+  String get syncPreview => 'Simulated sync complete';
+
+  @override
+  String get importPreview => 'Import sample';
+
+  @override
+  String get imported => 'Imported';
+
+  @override
+  String get sort => 'Sort';
+
+  @override
+  String get unread => 'Not started';
+
+  @override
+  String get totalBooks => 'Books read';
+
+  @override
+  String get system => 'System';
+
+  @override
+  String get filterTags => 'Filter by tag';
+
+  @override
+  String get previous => 'Previous period';
+
+  @override
+  String get next => 'Next period';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get allPeriods => 'All';
+
+  @override
+  String get allTime => 'All time';
+
+  @override
+  String get streak => 'Reading streak';
+
+  @override
+  String get best => 'Personal best';
+
+  @override
+  String get highlight => 'Daily highlight';
+
+  @override
+  String get completion => 'Almost finished';
+
+  @override
+  String get weekTrend => 'Last 7 days';
+
+  @override
+  String get monthTrend => 'Last 30 days';
+
+  @override
+  String get activeDays => 'Active days';
+
+  @override
+  String get daysUnit => 'days';
+
+  @override
+  String get recordRemoved => 'Record removed';
+
+  @override
+  String get previewAbout => 'About Anx Reader';
+
+  @override
+  String get sampleTitles =>
+      'A Letter from Winter,Into the Valley,By the River';
+
+  @override
+  String get sampleAuthors => 'Qin He,Ye Sheng,Lin Jing';
+
+  @override
+  String get tagNames => 'Fiction,Essays,Science,No tags';
+
+  @override
+  String get previewToggleOn => 'On';
+
+  @override
+  String get previewToggleOff => 'Off';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get shelfSearch => 'Search books or notes';
+
+  @override
+  String get moreSettings => 'More Settings';
+
+  @override
+  String get ascending => 'Ascending';
+
+  @override
+  String get descending => 'Descending';
+
+  @override
+  String get since => 'To Present';
+
+  @override
+  String get doneFilter => 'Finished';
+
+  @override
+  String get readingFilter => 'Reading';
+
+  @override
+  String get week => 'week';
+
+  @override
+  String get month => 'month';
+
+  @override
+  String get year => 'year';
+
+  @override
+  String get sortFields => 'Title,Author,Last Read Time,Progress,Import Time';
 }

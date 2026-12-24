@@ -33,6 +33,9 @@ class PreviewPage extends StatefulWidget {
 class _PreviewPageState extends State<PreviewPage> {
   bool motion = true;
   int tab = 0;
+  int nextBookmark = 0, bookmarks = 0;
+  Display messageMode = Display.soft;
+  final toaster = GlobalKey<AnxToasterState>();
   ListSampleState lists = ListSampleState();
   late bool dark = widget.initiallyDark;
   int border = 0;
@@ -50,6 +53,9 @@ class _PreviewPageState extends State<PreviewPage> {
     percent = 64;
     alignment = 1;
     count = 18;
+    bookmarks = 0;
+    nextBookmark = 0;
+    toaster.currentState?.clear();
     selected.clear();
     border = 0;
     surfaceStyle = PanelStyle.raised;
@@ -65,10 +71,23 @@ class _PreviewPageState extends State<PreviewPage> {
         widget.initialMode != null || MediaQuery.sizeOf(context).width < 870;
     return LabScope(
       child: AnxTheme(
-        display: single && shown == Display.ink ? Display.ink : Display.soft,
+        display: single ? shown : messageMode,
         dark: dark,
         motion: motion && !reduced,
-        child: Builder(builder: (context) => gallery(context, single, reduced)),
+        child: AnxToaster(
+          key: toaster,
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          child: AnxTheme(
+            display: single && shown == Display.ink
+                ? Display.ink
+                : Display.soft,
+            dark: dark,
+            motion: motion && !reduced,
+            child: Builder(
+              builder: (context) => gallery(context, single, reduced),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -87,7 +106,7 @@ class _PreviewPageState extends State<PreviewPage> {
     final labels = tab == 2
         ? [l.search, l.choice, l.multi, l.status, l.group]
         : tab == 1
-        ? [l.border, l.panelStyle, l.card, l.sheet, l.dialog]
+        ? [l.notifications, l.border, l.panelStyle, l.card, l.sheet, l.dialog]
         : [
             l.primary,
             l.secondary,
@@ -103,7 +122,7 @@ class _PreviewPageState extends State<PreviewPage> {
     final heights = tab == 2
         ? [1.45, 2.05, 2.05, 1.0, 2.0]
         : tab == 1
-        ? [1.35, 1.0, 2.65, 1.0, 1.0]
+        ? [1.0, 1.2, 1.0, 2.3, 1.0, 1.0]
         : List.filled(labels.length, 1.0);
     const radius = BorderRadius.all(Radius.circular(30));
     final caption = type(narrow ? 12 : 14, color: s.secondary, weight: 500);
@@ -117,21 +136,24 @@ class _PreviewPageState extends State<PreviewPage> {
                 in (tab == 2
                         ? listSamples(l, lists, setState)
                         : tab == 1
-                        ? surfaceExamples(
-                            l,
-                            border: border,
-                            style: surfaceStyle,
-                            onStyle: (v) => setState(() => surfaceStyle = v),
-                            onBorder: (v) => setState(() => border = v),
-                            percent: percent,
-                            onProgress: (v) {
-                              if (mounted) setState(() => percent = v);
-                            },
-                            bookmarked: selected.contains(0),
-                            onBookmark: () => setState(() {
-                              if (!selected.add(0)) selected.remove(0);
-                            }),
-                          )
+                        ? [
+                            _messageDemo(l, mode),
+                            ...surfaceExamples(
+                              l,
+                              border: border,
+                              style: surfaceStyle,
+                              onStyle: (v) => setState(() => surfaceStyle = v),
+                              onBorder: (v) => setState(() => border = v),
+                              percent: percent,
+                              onProgress: (v) {
+                                if (mounted) setState(() => percent = v);
+                              },
+                              bookmarked: selected.contains(0),
+                              onBookmark: () => setState(() {
+                                if (!selected.add(0)) selected.remove(0);
+                              }),
+                            ),
+                          ]
                         : controls(l))
                     .indexed)
               SizedBox(
@@ -333,6 +355,7 @@ class _PreviewPageState extends State<PreviewPage> {
                         selected: tab,
                         onChanged: (i) => setState(() {
                           FocusManager.instance.primaryFocus?.unfocus();
+                          toaster.currentState?.clear();
                           tab = i;
                         }),
                       ),
@@ -401,6 +424,68 @@ class _PreviewPageState extends State<PreviewPage> {
       ),
     );
   }
+
+  Widget _messageDemo(Strings l, Display mode) => Builder(
+    builder: (context) {
+      final s = AnxTheme.of(context);
+      return SizedBox(
+        width: 176,
+        child: AnxPress(
+          label: l.tryStack,
+          radius: 24,
+          onTap: () {
+            final id = nextBookmark++;
+            final chapters = l.chapterNames.split(',');
+            setState(() {
+              bookmarks++;
+              messageMode = mode;
+            });
+            toaster.currentState!.show(
+              '${l.bookmarkAdded} · ${chapters[id % chapters.length]}',
+              icon: AnxGlyph.bookmark,
+              undo: () => setState(() => bookmarks--),
+            );
+          },
+          child: AnxSurface(
+            finish: Finish.primary,
+            child: SizedBox(
+              height: 46,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnxLineIcon(
+                        AnxGlyph.notifications,
+                        color: s.onAccent,
+                        size: 19,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        l.tryStack,
+                        style: type(15, weight: 600, color: s.onAccent),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 15,
+                        color: s.onAccent.withValues(alpha: .45),
+                        margin: const EdgeInsets.symmetric(horizontal: 11),
+                      ),
+                      AnxNumber(
+                        bookmarks,
+                        style: type(15, weight: 680, color: s.onAccent),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 
   List<Widget> controls(Strings l) {
     final tools = [l.bookmark, l.note, l.listen];

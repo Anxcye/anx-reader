@@ -206,3 +206,73 @@ class _AnxSnapSheetState extends State<AnxSnapSheet> {
     );
   }
 }
+
+/// The scrim follows both the presentation and the part of a drag below
+/// the first detent. Only the scrim rebuilds while the sheet is dragged.
+class AnxSheetLayer extends StatefulWidget {
+  const AnxSheetLayer({
+    required this.animation,
+    required this.dismissLabel,
+    required this.onDismiss,
+    required this.child,
+    super.key,
+  });
+  final Animation<double> animation;
+  final String dismissLabel;
+  final VoidCallback onDismiss;
+  final Widget child;
+  @override
+  State<AnxSheetLayer> createState() => _AnxSheetLayerState();
+}
+
+class _AnxSheetLayerState extends State<AnxSheetLayer> {
+  final exposure = ValueNotifier(1.0);
+  @override
+  void dispose() {
+    exposure.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    final progress = widget.animation.drive(
+      CurveTween(curve: AnxMotion.settle),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ListenableBuilder(
+          listenable: Listenable.merge([exposure, progress]),
+          builder: (_, _) => ModalBarrier(
+            semanticsLabel: widget.dismissLabel,
+            onDismiss: widget.onDismiss,
+            color: s.ink
+                ? const Color(0x24000000)
+                : const Color(
+                    0xff09151d,
+                  ).withValues(alpha: .34 * exposure.value * progress.value),
+          ),
+        ),
+        NotificationListener<DraggableScrollableNotification>(
+          onNotification: (event) {
+            if (event.depth == 0 && s.motion) {
+              exposure.value = (event.extent / event.initialExtent).clamp(0, 1);
+            }
+            return false;
+          },
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 1),
+                end: Offset.zero,
+              ).animate(progress),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

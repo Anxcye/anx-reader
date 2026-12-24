@@ -140,3 +140,11 @@ class AnxTween extends StatelessWidget {
     );
   }
 }
+
+/// Short releases for direct manipulation, longer travel for layered surfaces.
+abstract final class AnxMotion {
+  static const settle = Cubic(.2, .82, .22, 1);
+  static const enter = Duration(milliseconds: 310);
+  static const exit = Duration(milliseconds: 185);
+  static const roll = Duration(milliseconds: 440);
+}

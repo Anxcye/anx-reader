@@ -29,6 +29,7 @@ import 'package:anx_reader/widgets/tips/bookshelf_tips.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader_ui/home_layouts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_reorderable_grid_view/widgets/custom_draggable.dart';
 import 'package:flutter_reorderable_grid_view/widgets/reorderable_builder.dart';
@@ -346,30 +347,13 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
         error: (_, __) => const SizedBox.shrink(),
       );
 
-      return Container(
-        height: 40,
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 5),
-        child: Row(
-          children: [
-            const SizedBox(width: 8),
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    ...statusChips,
-                    selectedTagWidgets,
-                  ],
-                ),
-              ),
-            ),
-            IconButton(
-              key: _tagButtonKey,
-              icon: const Icon(EvaIcons.pricetags_outline, size: 22),
-              tooltip: L10n.of(context).bookshelfFilterTagsTooltip,
-              onPressed: showTagMenu,
-            ),
-          ],
+      return BookshelfFilterBar(
+        filters: [...statusChips, selectedTagWidgets],
+        tags: IconButton(
+          key: _tagButtonKey,
+          icon: const Icon(EvaIcons.pricetags_outline, size: 22),
+          tooltip: L10n.of(context).bookshelfFilterTagsTooltip,
+          onPressed: showTagMenu,
         ),
       );
     }
@@ -440,37 +424,19 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
                         },
                       ),
                     ],
-                    builder: (children) {
-                      return LayoutBuilder(builder: (context, constraints) {
-                        return Column(
-                          children: [
-                            HintBanner(
-                                icon: const Icon(Icons.copy),
-                                hintKey: HintKey.dragAndDropToCreateFolder,
-                                margin: EdgeInsets.fromLTRB(20, 0, 20, 5),
-                                child: Text(L10n.of(context)
-                                    .dragAndDropToCreateFolderHint)),
-                            Expanded(
-                              child: GridView(
-                                key: _gridViewKey,
-                                controller: _scrollController,
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 12, 20, 80),
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: constraints.maxWidth ~/
-                                      Prefs().bookCoverWidth,
-                                  childAspectRatio: 1 / 2.1,
-                                  mainAxisSpacing: 30,
-                                  crossAxisSpacing: 20,
-                                ),
-                                children: children,
-                              ),
-                            ),
-                          ],
-                        );
-                      });
-                    });
+                    builder: (children) => BookshelfGrid(
+                          controller: _scrollController,
+                          gridKey: _gridViewKey,
+                          coverWidth: Prefs().bookCoverWidth,
+                          hint: HintBanner(
+                            icon: const Icon(Icons.copy),
+                            hintKey: HintKey.dragAndDropToCreateFolder,
+                            margin: const EdgeInsets.fromLTRB(20, 0, 20, 5),
+                            child: Text(
+                                L10n.of(context).dragAndDropToCreateFolderHint),
+                          ),
+                          children: children,
+                        ));
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stack) => Center(child: Text(error.toString())),

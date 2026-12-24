@@ -6,6 +6,8 @@ import '../widgets/theme.dart' show type;
 
 enum ReaderPage { shelf, statistics, settings }
 
+enum PreviewSheet { book, design, tags, sort, more, about, importBook }
+
 /// This state belongs to a single preview route. No storage or services.
 class PreviewData extends ChangeNotifier {
   PreviewData(this.original, {required this.ink, required this.dark})
@@ -16,8 +18,12 @@ class PreviewData extends ChangeNotifier {
   bool motion = true, authors = true, progress = true, grid = true;
   int radius = 20, density = 1, fontSize = 18, goal = 45;
   bool sync = false, narration = true, assistant = true;
-  int current = 0;
-  final readings = [64, 35, 8, 100, 23, 0, 100, 0, 54];
+  bool followSystem = true, ascending = false;
+  int sort = 2;
+  final tags = <int>{};
+  final library = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8];
+  final readOrder = <int>[0, 1, 2, 4, 8, 3, 6, 5, 7];
+  final readings = [64, 35, 8, 100, 23, 0, 100, 0, 54, 0, 0, 0];
   final saved = <int>{1, 3, 8};
 
   double get gap => [10.0, 15.0, 20.0][density];
@@ -79,7 +85,7 @@ class PageAction extends StatelessWidget {
   });
   final AnxGlyph glyph;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool active;
   @override
   Widget build(BuildContext context) {
@@ -92,7 +98,11 @@ class PageAction extends StatelessWidget {
         dimension: 44,
         child: AnxLineIcon(
           glyph,
-          color: active ? s.accent : s.text,
+          color: onTap == null
+              ? s.track
+              : active
+              ? s.accent
+              : s.text,
           strokeWidth: active ? 2.2 : 1.8,
           size: 23,
         ),

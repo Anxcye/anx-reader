@@ -1045,6 +1045,288 @@ abstract class Strings {
   /// In en, this message translates to:
   /// **'Read aloud'**
   String get narration;
+
+  /// No description provided for @expandMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand notifications'**
+  String get expandMessages;
+
+  /// No description provided for @foldMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse notifications'**
+  String get foldMessages;
+
+  /// No description provided for @dismissMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss notification'**
+  String get dismissMessage;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Toasts'**
+  String get notifications;
+
+  /// No description provided for @tryStack.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack messages'**
+  String get tryStack;
+
+  /// No description provided for @bookmarkAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark added'**
+  String get bookmarkAdded;
+
+  /// No description provided for @progressSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress updated'**
+  String get progressSaved;
+
+  /// No description provided for @syncPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulated sync complete'**
+  String get syncPreview;
+
+  /// No description provided for @importPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Import sample'**
+  String get importPreview;
+
+  /// No description provided for @imported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get imported;
+
+  /// No description provided for @sort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get sort;
+
+  /// No description provided for @unread.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get unread;
+
+  /// No description provided for @totalBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Books read'**
+  String get totalBooks;
+
+  /// No description provided for @system.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get system;
+
+  /// No description provided for @filterTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by tag'**
+  String get filterTags;
+
+  /// No description provided for @previous.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous period'**
+  String get previous;
+
+  /// No description provided for @next.
+  ///
+  /// In en, this message translates to:
+  /// **'Next period'**
+  String get next;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @allPeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get allPeriods;
+
+  /// No description provided for @allTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get allTime;
+
+  /// No description provided for @streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading streak'**
+  String get streak;
+
+  /// No description provided for @best.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal best'**
+  String get best;
+
+  /// No description provided for @highlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily highlight'**
+  String get highlight;
+
+  /// No description provided for @completion.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost finished'**
+  String get completion;
+
+  /// No description provided for @weekTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get weekTrend;
+
+  /// No description provided for @monthTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get monthTrend;
+
+  /// No description provided for @activeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get activeDays;
+
+  /// No description provided for @daysUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get daysUnit;
+
+  /// No description provided for @recordRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Record removed'**
+  String get recordRemoved;
+
+  /// No description provided for @previewAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About Anx Reader'**
+  String get previewAbout;
+
+  /// No description provided for @sampleTitles.
+  ///
+  /// In en, this message translates to:
+  /// **'A Letter from Winter,Into the Valley,By the River'**
+  String get sampleTitles;
+
+  /// No description provided for @sampleAuthors.
+  ///
+  /// In en, this message translates to:
+  /// **'Qin He,Ye Sheng,Lin Jing'**
+  String get sampleAuthors;
+
+  /// No description provided for @tagNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Fiction,Essays,Science,No tags'**
+  String get tagNames;
+
+  /// No description provided for @previewToggleOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get previewToggleOn;
+
+  /// No description provided for @previewToggleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get previewToggleOff;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @shelfSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search books or notes'**
+  String get shelfSearch;
+
+  /// No description provided for @moreSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'More Settings'**
+  String get moreSettings;
+
+  /// No description provided for @ascending.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending'**
+  String get ascending;
+
+  /// No description provided for @descending.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending'**
+  String get descending;
+
+  /// No description provided for @since.
+  ///
+  /// In en, this message translates to:
+  /// **'To Present'**
+  String get since;
+
+  /// No description provided for @doneFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get doneFilter;
+
+  /// No description provided for @readingFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get readingFilter;
+
+  /// No description provided for @week.
+  ///
+  /// In en, this message translates to:
+  /// **'week'**
+  String get week;
+
+  /// No description provided for @month.
+  ///
+  /// In en, this message translates to:
+  /// **'month'**
+  String get month;
+
+  /// No description provided for @year.
+  ///
+  /// In en, this message translates to:
+  /// **'year'**
+  String get year;
+
+  /// No description provided for @sortFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Title,Author,Last Read Time,Progress,Import Time'**
+  String get sortFields;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

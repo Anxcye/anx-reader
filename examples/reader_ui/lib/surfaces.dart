@@ -2,7 +2,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/widgets.dart';
 import 'anx_ui.dart';
 import 'l10n/generated/strings.dart';
-import 'widgets/theme.dart' show type;
+import 'widgets/theme.dart' show type, AnxMotion;
 
 // An uneven set of chapter starts keeps the sample progress meaningful.
 const _chapterStarts = [0, 7, 18, 27, 35, 51, 60, 68, 74, 79, 85, 91, 94, 98];
@@ -335,28 +335,37 @@ Future<int?> _present(
     useRootNavigator: false,
     barrierDismissible: true,
     barrierLabel: l.close,
-    barrierColor: s.ink ? const Color(0x00000000) : const Color(0x55101628),
+    barrierColor: sheet || s.ink
+        ? const Color(0x00000000)
+        : const Color(0x55101628),
     transitionDuration: s.motion
-        ? Duration(milliseconds: s.liquid ? 260 : 185)
+        ? sheet
+              ? AnxMotion.enter
+              : const Duration(milliseconds: 200)
         : Duration.zero,
     transitionBuilder: (_, animation, _, child) {
+      if (sheet) {
+        return AnxTheme(
+          display: s.display,
+          dark: s.dark,
+          motion: s.motion,
+          child: AnxSheetLayer(
+            animation: animation,
+            dismissLabel: l.close,
+            onDismiss: () => Navigator.of(context).pop(),
+            child: child,
+          ),
+        );
+      }
       if (!s.motion) return child;
-      final progress = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-      return sheet
-          ? SlideTransition(
-              position: Tween(
-                begin: const Offset(0, 1),
-                end: Offset.zero,
-              ).animate(progress),
-              child: child,
-            )
-          : FadeTransition(
-              opacity: progress,
-              child: ScaleTransition(
-                scale: Tween(begin: .94, end: 1.0).animate(progress),
-                child: child,
-              ),
-            );
+      final progress = animation.drive(CurveTween(curve: AnxMotion.settle));
+      return FadeTransition(
+        opacity: progress,
+        child: ScaleTransition(
+          scale: Tween(begin: .94, end: 1.0).animate(progress),
+          child: child,
+        ),
+      );
     },
     pageBuilder: (context, _, _) {
       void close([int? value]) => Navigator.of(context).pop(value);
@@ -372,6 +381,7 @@ Future<int?> _present(
             minimum: EdgeInsets.all(sheet ? 10 : 22),
             child: Align(
               alignment: sheet ? Alignment.bottomCenter : Alignment.center,
+              heightFactor: sheet ? 1 : null,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: sheet ? 520 : 354),
                 child: sheet

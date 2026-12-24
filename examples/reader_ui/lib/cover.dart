@@ -3,6 +3,11 @@ import 'package:flutter/widgets.dart';
 import 'l10n/generated/strings.dart';
 import 'widgets/theme.dart';
 
+String bookTitle(Strings l, int index) =>
+    '${l.books},${l.sampleTitles}'.split(',')[index];
+String bookAuthor(Strings l, int index) =>
+    '${l.authors},${l.sampleAuthors}'.split(',')[index];
+
 /// Small print jackets. Keep their proportions independent of UI text scale.
 class BookJacket extends StatelessWidget {
   const BookJacket(this.index, {super.key});
@@ -45,20 +50,20 @@ class BookJacket extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          l.books.split(',')[index],
+                          bookTitle(l, index),
                           textScaler: TextScaler.noScaling,
                           style: type(23, weight: 720, spacing: 1, color: fg),
                         ),
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        l.authors.split(',')[index],
+                        bookAuthor(l, index),
                         textScaler: TextScaler.noScaling,
                         style: type(10, spacing: 1, color: fg),
                       ),
                       const Spacer(),
                       Text(
-                        'ANX     0${index + 1}',
+                        "ANX     ${(index + 1).toString().padLeft(2, '0')}",
                         textScaler: TextScaler.noScaling,
                         style: type(8, weight: 700, spacing: 1.5, color: fg),
                       ),
@@ -88,6 +93,9 @@ class _JacketArt extends CustomPainter {
     [0xff5e3c61, 0xffbd86a9, 0xffffd4bd],
     [0xff12605d, 0xff55a897, 0xffffda92],
     [0xff544030, 0xffb3825a, 0xffefd1a8],
+    [0xff274c64, 0xff9dcae3, 0xfff6d8ad],
+    [0xff385537, 0xff839963, 0xfff6d8ad],
+    [0xff892f45, 0xffff998f, 0xfff6d8ad],
   ];
   @override
   void paint(Canvas c, Size size) {

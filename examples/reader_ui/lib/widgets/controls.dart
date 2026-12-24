@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'line_icon.dart';
+import 'number.dart';
 
 import 'theme.dart';
 import 'lens.dart';
@@ -90,10 +92,13 @@ class _AnxPressState extends State<AnxPress> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
+            onTapCancel: () {
+              if (down) setState(() => down = false);
+            },
             child: AnxTween(
               enabled && down && style.motion ? 1 : 0,
               (t) => Transform.scale(
-                scale: 1 - t * (style.liquid ? .055 : .025),
+                scale: 1 - t * (style.liquid ? .047 : .032),
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
@@ -108,7 +113,7 @@ class _AnxPressState extends State<AnxPress> {
                   child: LensTouch(t, point, child: widget.child),
                 ),
               ),
-              ms: down ? 65 : 165,
+              ms: down ? 75 : 245,
             ),
           ),
         ),
@@ -230,64 +235,106 @@ class AnxSwitch extends StatelessWidget {
               ),
               const SizedBox(width: 11),
             ],
-            GestureDetector(
-              onHorizontalDragEnd: onChanged == null
-                  ? null
-                  : (e) => onChanged!(e.localPosition.dx > 26),
-              child: AnxTween(
-                value ? 1 : 0,
-                (t) => Container(
-                  width: 53,
-                  height: 31,
-                  padding: const EdgeInsets.all(3.3),
-                  alignment: Alignment(2 * t - 1, 0),
-                  decoration: BoxDecoration(
-                    color: Color.lerp(
-                      s.ink
-                          ? s.panel
-                          : s.liquid
-                          ? const Color(0x43212f59)
-                          : s.track,
-                      s.accent,
-                      t,
-                    ),
-                    borderRadius: s.corners(22, scale: .8),
-                    border: s.ink
-                        ? Border.all(color: s.text, width: 1.4)
-                        : null,
-                  ),
-                  child: SizedBox(
-                    width: 28 + (s.liquid ? 26 : 12) * t * (1 - t),
-                    height: 24.4,
-                    child: s.liquid
-                        ? const AnxSurface(
-                            finish: Finish.handle,
-                            child: SizedBox.expand(),
-                          )
-                        : DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: s.corners(18, scale: .63),
-                              color: s.ink && !value
-                                  ? s.text
-                                  : const Color(0xffffffff),
-                              boxShadow: s.ink
-                                  ? null
-                                  : const [
-                                      BoxShadow(
-                                        color: Color(0x27344862),
-                                        blurRadius: 3,
-                                        offset: Offset(0, 1),
-                                      ),
-                                    ],
-                            ),
-                          ),
-                  ),
-                ),
-                ms: 245,
-              ),
-            ),
+            _SwitchTrack(value: value, onChanged: onChanged),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SwitchTrack extends StatefulWidget {
+  const _SwitchTrack({required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  State<_SwitchTrack> createState() => _SwitchTrackState();
+}
+
+class _SwitchTrackState extends State<_SwitchTrack> {
+  double? drag;
+
+  void cancel() {
+    if (drag != null) setState(() => drag = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    final value = widget.value;
+    final enabled = widget.onChanged != null;
+    final direction = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+    final resting = value ? 1.0 : 0.0;
+    return GestureDetector(
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: !enabled ? null : (_) => drag = resting,
+      onHorizontalDragUpdate: !enabled
+          ? null
+          : (e) {
+              drag = ((drag ?? resting) + direction * e.delta.dx / 22).clamp(
+                0,
+                1,
+              );
+              if (s.motion) setState(() {});
+            },
+      onHorizontalDragCancel: cancel,
+      onHorizontalDragEnd: !enabled
+          ? null
+          : (e) {
+              final velocity = direction * (e.primaryVelocity ?? 0);
+              final next = velocity.abs() >= 380
+                  ? velocity > 0
+                  : (drag ?? resting) >= .5;
+              cancel();
+              if (next != value) widget.onChanged!(next);
+            },
+      child: AnxTween(
+        s.motion && enabled ? drag ?? resting : resting,
+        (t) => Container(
+          width: 53,
+          height: 31,
+          padding: const EdgeInsets.all(3.3),
+          alignment: AlignmentDirectional(2 * t - 1, 0),
+          decoration: BoxDecoration(
+            color: Color.lerp(
+              s.ink
+                  ? s.panel
+                  : s.liquid
+                  ? const Color(0x43212f59)
+                  : s.track,
+              s.accent,
+              t,
+            ),
+            borderRadius: s.corners(22, scale: .8),
+            border: s.ink ? Border.all(color: s.text, width: 1.4) : null,
+          ),
+          child: SizedBox(
+            width: 28 + (s.liquid ? 26 : 12) * t * (1 - t),
+            height: 24.4,
+            child: s.liquid
+                ? const AnxSurface(
+                    finish: Finish.handle,
+                    child: SizedBox.expand(),
+                  )
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: s.corners(18, scale: .63),
+                      color: s.ink && !value ? s.text : const Color(0xffffffff),
+                      boxShadow: s.ink
+                          ? null
+                          : const [
+                              BoxShadow(
+                                color: Color(0x27344862),
+                                blurRadius: 3,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                    ),
+                  ),
+          ),
+        ),
+
+        ms: drag == null ? 270 : 0,
       ),
     );
   }
@@ -441,7 +488,13 @@ class AnxStepper extends StatelessWidget {
             width: 54,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(value, style: type(16, weight: 600, color: s.text)),
+              child: switch (int.tryParse(value)) {
+                final int n when n >= 0 && '$n' == value => AnxNumber(
+                  n,
+                  style: type(16, weight: 600, color: s.text),
+                ),
+                _ => Text(value, style: type(16, weight: 600, color: s.text)),
+              },
             ),
           ),
           line(),

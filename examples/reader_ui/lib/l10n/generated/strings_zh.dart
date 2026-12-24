@@ -489,6 +489,148 @@ class StringsZh extends Strings {
 
   @override
   String get narration => 'Read aloud';
+
+  @override
+  String get expandMessages => 'Expand notifications';
+
+  @override
+  String get foldMessages => 'Collapse notifications';
+
+  @override
+  String get dismissMessage => 'Dismiss notification';
+
+  @override
+  String get notifications => 'Toasts';
+
+  @override
+  String get tryStack => 'Stack messages';
+
+  @override
+  String get bookmarkAdded => 'Bookmark added';
+
+  @override
+  String get progressSaved => 'Progress updated';
+
+  @override
+  String get syncPreview => 'Simulated sync complete';
+
+  @override
+  String get importPreview => 'Import sample';
+
+  @override
+  String get imported => 'Imported';
+
+  @override
+  String get sort => 'Sort';
+
+  @override
+  String get unread => 'Not started';
+
+  @override
+  String get totalBooks => 'Books read';
+
+  @override
+  String get system => 'System';
+
+  @override
+  String get filterTags => 'Filter by tag';
+
+  @override
+  String get previous => 'Previous period';
+
+  @override
+  String get next => 'Next period';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get allPeriods => 'All';
+
+  @override
+  String get allTime => 'All time';
+
+  @override
+  String get streak => 'Reading streak';
+
+  @override
+  String get best => 'Personal best';
+
+  @override
+  String get highlight => 'Daily highlight';
+
+  @override
+  String get completion => 'Almost finished';
+
+  @override
+  String get weekTrend => 'Last 7 days';
+
+  @override
+  String get monthTrend => 'Last 30 days';
+
+  @override
+  String get activeDays => 'Active days';
+
+  @override
+  String get daysUnit => 'days';
+
+  @override
+  String get recordRemoved => 'Record removed';
+
+  @override
+  String get previewAbout => 'About Anx Reader';
+
+  @override
+  String get sampleTitles =>
+      'A Letter from Winter,Into the Valley,By the River';
+
+  @override
+  String get sampleAuthors => 'Qin He,Ye Sheng,Lin Jing';
+
+  @override
+  String get tagNames => 'Fiction,Essays,Science,No tags';
+
+  @override
+  String get previewToggleOn => 'On';
+
+  @override
+  String get previewToggleOff => 'Off';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get shelfSearch => 'Search books or notes';
+
+  @override
+  String get moreSettings => 'More Settings';
+
+  @override
+  String get ascending => 'Ascending';
+
+  @override
+  String get descending => 'Descending';
+
+  @override
+  String get since => 'To Present';
+
+  @override
+  String get doneFilter => 'Finished';
+
+  @override
+  String get readingFilter => 'Reading';
+
+  @override
+  String get week => 'week';
+
+  @override
+  String get month => 'month';
+
+  @override
+  String get year => 'year';
+
+  @override
+  String get sortFields => 'Title,Author,Last Read Time,Progress,Import Time';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -970,4 +1112,145 @@ class StringsZhCn extends StringsZh {
 
   @override
   String get narration => '语音朗读';
+
+  @override
+  String get expandMessages => '展开消息';
+
+  @override
+  String get foldMessages => '收起消息';
+
+  @override
+  String get dismissMessage => '关闭消息';
+
+  @override
+  String get notifications => '消息';
+
+  @override
+  String get tryStack => '叠放消息';
+
+  @override
+  String get bookmarkAdded => '已添加书签';
+
+  @override
+  String get progressSaved => '进度已更新';
+
+  @override
+  String get syncPreview => '模拟同步完成';
+
+  @override
+  String get importPreview => '导入示例书籍';
+
+  @override
+  String get imported => '已导入';
+
+  @override
+  String get sort => '排序';
+
+  @override
+  String get unread => '未开始';
+
+  @override
+  String get totalBooks => '阅读书籍';
+
+  @override
+  String get system => '系统';
+
+  @override
+  String get filterTags => '筛选标签';
+
+  @override
+  String get previous => '上一期';
+
+  @override
+  String get next => '下一期';
+
+  @override
+  String get today => '今天';
+
+  @override
+  String get allPeriods => '总';
+
+  @override
+  String get allTime => '所有时间';
+
+  @override
+  String get streak => '阅读连击';
+
+  @override
+  String get best => '最佳连击';
+
+  @override
+  String get highlight => '今日摘录';
+
+  @override
+  String get completion => '即将读完';
+
+  @override
+  String get weekTrend => '过去 7 天';
+
+  @override
+  String get monthTrend => '过去 30 天';
+
+  @override
+  String get activeDays => '活跃天数';
+
+  @override
+  String get daysUnit => '天';
+
+  @override
+  String get recordRemoved => '已删除阅读记录';
+
+  @override
+  String get previewAbout => '关于 Anx Reader';
+
+  @override
+  String get sampleTitles => '冬日来信,在山谷里,河畔';
+
+  @override
+  String get sampleAuthors => '秦禾,叶声,林静';
+
+  @override
+  String get tagNames => '小说,随笔,科普,无标签';
+
+  @override
+  String get previewToggleOn => '已开启';
+
+  @override
+  String get previewToggleOff => '已关闭';
+
+  @override
+  String get undo => '撤销';
+
+  @override
+  String get shelfSearch => '搜索书籍或笔记';
+
+  @override
+  String get moreSettings => '更多设置';
+
+  @override
+  String get ascending => '升序';
+
+  @override
+  String get descending => '降序';
+
+  @override
+  String get since => '至今';
+
+  @override
+  String get doneFilter => '已读完';
+
+  @override
+  String get readingFilter => '正在读';
+
+  @override
+  String get week => '周';
+
+  @override
+  String get month => '月';
+
+  @override
+  String get year => '年';
+
+  @override
+  String get sortFields => '书名,作者,上次阅读时间,阅读进度,导入时间';
 }

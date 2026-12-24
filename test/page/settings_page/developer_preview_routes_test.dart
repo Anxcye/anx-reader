@@ -10,11 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget developerApp() => MaterialApp(
-  locale: const Locale('en'),
-  localizationsDelegates: L10n.localizationsDelegates,
-  supportedLocales: L10n.supportedLocales,
-  home: const DeveloperOptionsPage(),
-);
+      locale: const Locale('en'),
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const DeveloperOptionsPage(),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,8 +43,14 @@ void main() {
     expect(find.byType(LineIconGallery), findsNothing);
     await tester.tap(find.byKey(const ValueKey('tab-statistics')));
     await tester.pumpAndSettle();
-    expect(find.text('Time read'), findsOneWidget);
+    expect(find.text('Active days'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('tab-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Anx'), findsOneWidget);
+    await tester.tap(find
+        .byWidgetPredicate(
+            (w) => w is AnxLineIcon && w.glyph == AnxGlyph.palette)
+        .first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('E-Ink'));
     await tester.pumpAndSettle();
@@ -52,6 +58,8 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Line icon gallery'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Line icon gallery'));

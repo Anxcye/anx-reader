@@ -2,13 +2,14 @@ import 'package:flutter/material.dart' show Scaffold, Theme;
 import 'package:flutter/widgets.dart';
 
 import 'anx_ui.dart';
+import 'cover.dart';
 import 'lab_scope.dart';
 import 'l10n/generated/strings.dart';
 import 'pages/design.dart';
 import 'pages/settings.dart';
 import 'pages/shelf.dart';
 import 'pages/statistics.dart';
-import 'widgets/theme.dart' show type, readableAccent, AnxTween;
+import 'widgets/theme.dart' show type, readableAccent, AnxTween, AnxMotion;
 
 export 'pages/design.dart' show ReaderPage;
 
@@ -28,13 +29,22 @@ class ReaderPagesPreview extends StatefulWidget {
 }
 
 class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final PreviewData data;
   bool initialized = false;
   late ReaderPage page = widget.initialPage;
   int? book;
-  bool design = false;
-  bool get modal => design || book != null;
+  PreviewSheet? sheet;
+  bool get modal => sheet != null;
+  AnimationController? _sheetMotion;
+  AnimationController get sheetMotion => _sheetMotion ??= AnimationController(
+    vsync: this,
+    duration: AnxMotion.enter,
+    reverseDuration: AnxMotion.exit,
+  );
+  final toaster = GlobalKey<AnxToasterState>();
+  bool get animated =>
+      data.motion && !data.ink && !MediaQuery.disableAnimationsOf(context);
   AnimationController? _entrance;
   AnimationController get entrance => _entrance ??= AnimationController(
     vsync: this,
@@ -49,42 +59,71 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (initialized) return;
+    final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    if (initialized) {
+      if (data.followSystem) data.dark = dark;
+      return;
+    }
     data = PreviewData(
       widget.seedColor,
       ink: widget.ink,
       dark: Theme.of(context).brightness == Brightness.dark,
     );
+    data.followSystem = dark == data.dark;
     initialized = true;
   }
 
   @override
   void dispose() {
+    _sheetMotion?.dispose();
     _entrance?.dispose();
     data.dispose();
     super.dispose();
   }
 
-  void dismiss() {
+  void show(PreviewSheet target) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    toaster.currentState?.clear();
+    if (animated) {
+      sheetMotion.forward(from: 0);
+    } else {
+      sheetMotion.value = 1;
+    }
+    setState(() => sheet = target);
+  }
+
+  void clearSheet() {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      design = false;
+      sheet = null;
       book = null;
     });
   }
 
+  void dismiss() {
+    if (!animated) return clearSheet();
+    if (sheetMotion.status == AnimationStatus.reverse) return;
+    sheetMotion.reverse().then((_) {
+      if (mounted && modal) clearSheet();
+    });
+  }
+
   void select(ReaderPage next) {
-    FocusManager.instance.primaryFocus?.unfocus();
     if (page == next) return;
-    if (data.motion && !data.ink && !MediaQuery.disableAnimationsOf(context)) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (animated) {
       entrance.forward(from: 0);
     } else {
       _entrance?.value = 1;
     }
+    toaster.currentState?.clear();
     setState(() => page = next);
   }
 
-  void details(int id) => setState(() => book = id);
+  void details(int id) {
+    book = id;
+    show(PreviewSheet.book);
+  }
 
   @override
   Widget build(BuildContext context) => LabScope(
@@ -107,12 +146,12 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
   Widget frame(BuildContext context) {
     final s = AnxTheme.of(context);
     final l = Strings.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final wide = MediaQuery.sizeOf(context).width > 600;
     final margin = data.margin;
-    final title = [l.library, l.statistics, l.preferences][page.index];
+    final title = [l.library, l.navStats, l.preferences][page.index];
     final nav = _Destinations(current: page, wide: wide, onSelect: select);
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(margin, 10, margin - 8, 12),
+      padding: EdgeInsets.fromLTRB(margin, 2, margin - 8, 2),
       child: Row(
         children: [
           if (Navigator.canPop(context)) ...[
@@ -130,7 +169,7 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
                 fit: BoxFit.scaleDown,
                 child: Text(
                   title,
-                  style: type(29, color: s.text, weight: 760, spacing: -.65),
+                  style: type(17, color: s.text, weight: 720, spacing: -.25),
                 ),
               ),
             ),
@@ -139,6 +178,7 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
             s.dark ? AnxGlyph.sun : AnxGlyph.moon,
             s.dark ? l.light : l.dark,
             () => data.change(() {
+              data.followSystem = false;
               if (data.ink) {
                 data.ink = false;
                 data.dark = true;
@@ -150,7 +190,7 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
           PageAction(
             AnxGlyph.palette,
             l.pageDesign,
-            () => setState(() => design = true),
+            () => show(PreviewSheet.design),
           ),
         ],
       ),
@@ -162,10 +202,11 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
         children: [
           ShelfPage(
             openBook: details,
-            showStats: () => select(ReaderPage.statistics),
+            show: show,
+            active: page == ReaderPage.shelf && !modal,
           ),
           StatisticsPage(openBook: details),
-          SettingsPage(editStyle: () => setState(() => design = true)),
+          SettingsPage(show: show),
         ],
       ),
     );
@@ -183,80 +224,132 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
                 excluding: modal,
                 child: ExcludeSemantics(
                   excluding: modal,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1190),
-                      child: Row(
-                        children: [
-                          if (wide) nav,
-                          Expanded(
-                            child: Column(
-                              children: [
-                                header,
-                                Expanded(child: body),
-                                if (!wide &&
-                                    MediaQuery.viewInsetsOf(context).bottom ==
-                                        0)
-                                  nav,
-                              ],
+                  child: AnxToaster(
+                    key: toaster,
+                    bottom: wide ? 18 : 90,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1190),
+                        child: Row(
+                          children: [
+                            if (wide) nav,
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  header,
+                                  Expanded(child: body),
+                                  if (!wide &&
+                                      MediaQuery.viewInsetsOf(context).bottom ==
+                                          0)
+                                    nav,
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-              if (modal) ...[
-                ModalBarrier(
-                  color: s.ink
-                      ? const Color(0x26000000)
-                      : const Color(0x520f1820),
-                  dismissible: true,
+              if (modal)
+                AnxSheetLayer(
+                  animation: s.motion
+                      ? sheetMotion
+                      : const AlwaysStoppedAnimation(1.0),
+                  dismissLabel: l.close,
                   onDismiss: dismiss,
-                  semanticsLabel: l.close,
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      child: AnxSnapSheet(
-                        initialHeight: design ? .78 : .58,
-                        expandLabel: l.expandSheet,
-                        collapseLabel: l.collapseSheet,
-                        onDismiss: dismiss,
-                        header: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 10, 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  design ? l.pageDesign : l.bookInfo,
-                                  style: type(20, weight: 700, color: s.text),
-                                ),
-                              ),
-                              PageAction(AnxGlyph.close, l.close, dismiss),
-                            ],
-                          ),
-                        ),
-                        children: design
-                            ? [
-                                const AppearanceEditor(),
-                                const SizedBox(height: 16),
-                                AnxButton(label: l.confirm, onTap: dismiss),
-                              ]
-                            : [BookDetails(index: book!, close: dismiss)],
-                      ),
+                      child: _sheet(context, sheet!),
                     ),
                   ),
                 ),
-              ],
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _sheet(BuildContext context, PreviewSheet kind) {
+    final l = Strings.of(context);
+    final s = AnxTheme.of(context);
+    final (title, height, content) = switch (kind) {
+      PreviewSheet.book => (
+        l.bookInfo,
+        .58,
+        BookDetails(
+          index: book!,
+          close: dismiss,
+          onSaved: (i, old, previous) {
+            toaster.currentState!.show(
+              '${l.progressSaved} · ${data.readings[i]}%',
+              undo: () => data.change(() {
+                data.readings[i] = old;
+                data.readOrder
+                  ..remove(i)
+                  ..insert(previous, i);
+              }),
+            );
+          },
+        ),
+      ),
+      PreviewSheet.design => (l.pageDesign, .78, const AppearanceEditor()),
+      PreviewSheet.more => (l.moreSettings, .78, const MorePreferences()),
+      PreviewSheet.about => (
+        l.previewAbout,
+        .36,
+        Text(l.tryDesign, style: type(16, color: s.secondary)),
+      ),
+      PreviewSheet.sort => (l.sort, .57, const ShelfSorting()),
+      PreviewSheet.tags => (l.filterTags, .52, const TagFilters()),
+      PreviewSheet.importBook => (
+        l.importPreview,
+        .48,
+        SampleImport(
+          onSelect: (i) {
+            data.change(() {
+              data.library.insert(0, i);
+              data.readOrder.add(i);
+            });
+            dismiss();
+            toaster.currentState!.show(
+              '${l.imported} · ${bookTitle(l, i)}',
+              undo: () => data.change(() {
+                data.library.remove(i);
+                data.readOrder.remove(i);
+              }),
+            );
+          },
+        ),
+      ),
+    };
+    return AnxSnapSheet(
+      initialHeight: height,
+      expandLabel: l.expandSheet,
+      collapseLabel: l.collapseSheet,
+      onDismiss: clearSheet,
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 10, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(title, style: type(20, weight: 700, color: s.text)),
+            ),
+            PageAction(AnxGlyph.close, l.close, dismiss),
+          ],
+        ),
+      ),
+      children: [
+        content,
+        if (kind != PreviewSheet.book && kind != PreviewSheet.importBook) ...[
+          const SizedBox(height: 16),
+          AnxButton(label: l.confirm, onTap: dismiss),
+        ],
+      ],
     );
   }
 }
@@ -275,64 +368,54 @@ class _Destinations extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = Strings.of(context);
     final s = AnxTheme.of(context);
-    final items = [
-      for (final page in ReaderPage.values)
-        Builder(
-          builder: (context) {
-            final glyph = [
-              AnxGlyph.shelf,
-              AnxGlyph.bars,
-              AnxGlyph.settings,
-            ][page.index];
-            final label = [l.library, l.navStats, l.preferences][page.index];
-            final active = page == current;
-            final color = active ? s.onAccent : s.secondary;
-            return AnxPress(
-              label: label,
-              selected: active,
-              onTap: () => onSelect(page),
-              radius: 24,
-              key: ValueKey('tab-${page.name}'),
-              child: AnxTween(
-                active ? 1 : 0,
-                (t) => Container(
-                  alignment: Alignment.center,
-                  height: wide ? 78 : 50,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: s.accent.withValues(alpha: t),
-                    borderRadius: s.corners(24, scale: .78),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Flex(
-                      direction: wide ? Axis.vertical : Axis.horizontal,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnxLineIcon(
-                          glyph,
-                          size: 22,
-                          color: color,
-                          strokeWidth: active ? 2 : 1.75,
-                        ),
-                        SizedBox(width: wide ? 0 : 7, height: wide ? 6 : 0),
-                        Text(
-                          label,
-                          style: type(
-                            14,
-                            weight: active ? 680 : 520,
-                            color: color,
-                          ),
-                        ),
-                      ],
-                    ),
+    Widget destination(ReaderPage page, double position) {
+      final glyph = [
+        AnxGlyph.shelf,
+        AnxGlyph.bars,
+        AnxGlyph.settings,
+      ][page.index];
+      final label = [l.library, l.navStats, l.preferences][page.index];
+      final active = page == current;
+      final strength = (1 - (position - page.index).abs()).clamp(0.0, 1.0);
+      final color = Color.lerp(s.secondary, s.onAccent, strength)!;
+      return AnxPress(
+        label: label,
+        selected: active,
+        onTap: () => onSelect(page),
+        radius: 24,
+        key: ValueKey('tab-${page.name}'),
+        child: Container(
+          alignment: Alignment.center,
+          height: wide ? 78 : 50,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Flex(
+              direction: wide ? Axis.vertical : Axis.horizontal,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnxLineIcon(
+                  glyph,
+                  size: 22,
+                  color: color,
+                  strokeWidth: 1.75 + .3 * strength,
+                ),
+                SizedBox(width: wide ? 0 : 7, height: wide ? 6 : 0),
+                Text(
+                  label,
+                  style: type(
+                    14,
+                    weight: (520 + 160 * strength).round(),
+                    color: color,
                   ),
                 ),
-              ),
-            );
-          },
+              ],
+            ),
+          ),
         ),
-    ];
+      );
+    }
+
     final bar = Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
@@ -349,9 +432,37 @@ class _Destinations extends StatelessWidget {
                 ),
               ],
       ),
-      child: wide
-          ? Column(mainAxisSize: MainAxisSize.min, children: items)
-          : Row(children: [for (final item in items) Expanded(child: item)]),
+      child: AnxTween(current.index.toDouble(), (t) {
+        final items = [
+          for (final page in ReaderPage.values) destination(page, t),
+        ];
+        final fraction = 1 / items.length;
+        final align = 2 * t / (items.length - 1) - 1;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: FractionallySizedBox(
+                alignment: AlignmentDirectional(
+                  wide ? 0 : align,
+                  wide ? align : 0,
+                ),
+                widthFactor: wide ? 1 : fraction,
+                heightFactor: wide ? fraction : 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: s.accent,
+                    borderRadius: s.corners(24, scale: .78),
+                  ),
+                ),
+              ),
+            ),
+            if (wide)
+              Column(mainAxisSize: MainAxisSize.min, children: items)
+            else
+              Row(children: [for (final item in items) Expanded(child: item)]),
+          ],
+        );
+      }, ms: 385),
     );
     if (wide) {
       return SizedBox(

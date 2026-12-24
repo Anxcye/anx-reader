@@ -12,6 +12,8 @@ class AnxSearchField extends StatefulWidget {
     required this.query,
     this.strokeWidth = 1.75,
     this.autofocus = false,
+    this.onKeyEvent,
+    this.onSubmitted,
     required this.hint,
     required this.clearLabel,
     required this.onChanged,
@@ -19,6 +21,8 @@ class AnxSearchField extends StatefulWidget {
   });
   final String query, hint, clearLabel;
   final bool autofocus;
+  final FocusOnKeyEventCallback? onKeyEvent;
+  final VoidCallback? onSubmitted;
   final double strokeWidth;
   final ValueChanged<String> onChanged;
   @override
@@ -28,6 +32,14 @@ class AnxSearchField extends StatefulWidget {
 class _AnxSearchFieldState extends State<AnxSearchField> {
   late final input = TextEditingController(text: widget.query);
   final focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // A search shortcut may be invoked while a sibling already has focus.
+    if (widget.autofocus) focus.requestFocus();
+  }
+
   @override
   void didUpdateWidget(AnxSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -49,59 +61,67 @@ class _AnxSearchFieldState extends State<AnxSearchField> {
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
-    return ListenableBuilder(
-      listenable: focus,
-      builder: (context, _) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: CupertinoTextField(
-          controller: input,
-          autofocus: widget.autofocus,
-          focusNode: focus,
-          onChanged: widget.onChanged,
-          onTapOutside: (_) => focus.unfocus(),
-          cursorColor: s.accent,
-          cursorOpacityAnimates: s.motion,
-          textInputAction: TextInputAction.search,
-          placeholder: widget.hint,
-          placeholderStyle: type(15, color: s.secondary),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          style: type(15, color: s.text),
-          decoration: BoxDecoration(
-            color: s.liquid ? s.panel.withValues(alpha: .85) : s.panel,
-            border: Border.all(
-              color: focus.hasFocus
-                  ? s.accent
-                  : s.ink
-                  ? s.text
-                  : s.line,
-              width: focus.hasFocus ? 2 : 1,
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (node, event) {
+        if (!input.value.composing.isCollapsed) return KeyEventResult.ignored;
+        return widget.onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
+      },
+      child: ListenableBuilder(
+        listenable: focus,
+        builder: (context, _) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: CupertinoTextField(
+            controller: input,
+
+            focusNode: focus,
+            onChanged: widget.onChanged,
+            onSubmitted: (_) => widget.onSubmitted?.call(),
+            onTapOutside: (_) => focus.unfocus(),
+            cursorColor: s.accent,
+            cursorOpacityAnimates: s.motion,
+            textInputAction: TextInputAction.search,
+            placeholder: widget.hint,
+            placeholderStyle: type(15, color: s.secondary),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            style: type(15, color: s.text),
+            decoration: BoxDecoration(
+              color: s.liquid ? s.panel.withValues(alpha: .85) : s.panel,
+              border: Border.all(
+                color: focus.hasFocus
+                    ? s.accent
+                    : s.ink
+                    ? s.text
+                    : s.line,
+                width: focus.hasFocus ? 2 : 1,
+              ),
+              borderRadius: s.corners(24, scale: .8),
             ),
-            borderRadius: s.corners(24, scale: .8),
-          ),
-          prefix: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 14),
-            child: AnxLineIcon(
-              AnxGlyph.search,
-              strokeWidth: widget.strokeWidth,
-              color: s.secondary,
-              size: 21,
+            prefix: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 14),
+              child: AnxLineIcon(
+                AnxGlyph.search,
+                strokeWidth: widget.strokeWidth,
+                color: s.secondary,
+                size: 21,
+              ),
             ),
-          ),
-          suffix: widget.query.isEmpty
-              ? null
-              : AnxPress(
-                  label: widget.clearLabel,
-                  onTap: () => widget.onChanged(''),
-                  child: SizedBox.square(
-                    dimension: 44,
-                    child: AnxLineIcon(
-                      AnxGlyph.close,
-                      strokeWidth: widget.strokeWidth,
-                      size: 19,
-                      color: s.text,
+            suffix: widget.query.isEmpty
+                ? null
+                : AnxPress(
+                    label: widget.clearLabel,
+                    onTap: () => widget.onChanged(''),
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: AnxLineIcon(
+                        AnxGlyph.close,
+                        strokeWidth: widget.strokeWidth,
+                        size: 19,
+                        color: s.text,
+                      ),
                     ),
                   ),
-                ),
+          ),
         ),
       ),
     );
