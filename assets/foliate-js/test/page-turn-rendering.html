@@ -100,15 +100,16 @@
             'Preview lost inline stylesheet rules')
           if (type !== 'application/xhtml+xml') continue
           await checkShadow(doc, frame)
-          const spine = layer.querySelector('[data-curl-spine]')
+          const sheet = layer.querySelector('iframe').parentElement
           for (const direction of [-1, 1]) {
             assert(turn.begin({ mode: 'curl', spread: true, direction, width: 360,
               height: 400, offset: 0, bottom: true, dark: false }), 'Spread did not start')
             turn.paintNow(270, 20)
-            assert(spine.style.display !== 'none' && Number(spine.style.opacity) > 0,
-              'Missing binding on two-page curl')
+            assert(sheet.style.clipPath.includes('180px'), 'Half-page clipping lost the center')
+            assert(!Array.from(layer.children).some(child => child.style.left === '50%'
+              && child.style.backgroundImage), 'A fixed shadow covers the binding')
             turn.end()
-            assert(spine.style.display === 'none', 'Spine leaked into the next turn')
+            assert(layer.style.visibility === 'hidden', 'Spread visible after turn')
           }
 
           // Corrupt only the copy after it has loaded. The whole chapter still

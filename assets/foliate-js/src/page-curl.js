@@ -257,7 +257,6 @@ export class PageTurnController {
   #paperLighting = layer()
   #shadow = layer()
   #flatEdge = layer()
-  #spine = layer()
   #snapshot
   #ready = false
   #loadTimer
@@ -287,11 +286,7 @@ export class PageTurnController {
     this.#flatEdge.dataset.flatTurnEdge = ''
     Object.assign(this.#flatEdge.style, { right: 'auto', opacity: '0',
       display: 'none', pointerEvents: 'none' })
-    this.#spine.dataset.curlSpine = ''
-    Object.assign(this.#spine.style, { display: 'none', left: '50%', right: 'auto',
-      transform: 'translateX(-50%)', width: '3.2%', maxWidth: '34px',
-      backgroundImage: 'linear-gradient(to right, transparent, rgba(0,0,0,.16) 48%, rgba(0,0,0,.22) 50%, transparent)' })
-    this.#layer.append(this.#shadow, this.#front, this.#spine, this.#fold, this.#back,
+    this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back,
       this.#paperSurface, this.#flatEdge)
   }
   get ready() {
@@ -446,7 +441,6 @@ export class PageTurnController {
     if (plan && !globalThis.CSS?.supports('transform', 'translate3d(0,0,0)')) return false
 
     spread = spread && mode === 'curl'
-    this.#spine.style.display = spread ? '' : 'none'
     const texturedBack = !plan && Boolean(this.#appliedFoldWallpaper)
     this.#active = { mode, width, height, offset, direction, reverse: direction < 0, bottom, dark,
       distance: 0, lift: 0, frontPage, texturedBack, spread }
@@ -534,12 +528,11 @@ export class PageTurnController {
       // Only the receiving half may show new ink through the landing
       // page. Keep the rolled paper opaque over the departing text.
       const mask = shape.opacity === 1 ? '' : 'linear-gradient(to '
-        + (reverse ? 'left' : 'right') + ', rgba(0,0,0,' + shape.opacity + ') 48%, black 50%)'
+        + (reverse ? 'left' : 'right') + ', rgba(0,0,0,' + shape.opacity + ') 41%, black 50%)'
       const surface = active.texturedBack ? this.#paperSurface : this.#back
       surface.style.webkitMaskImage = surface.style.maskImage = mask
       if (shape.progress === 1) surface.style.opacity = '0'
       else surface.style.opacity = ''
-      this.#spine.style.opacity = String(Math.sin(Math.PI * shape.progress))
     }
     setPolygon(frontPage ?? this.#front, shape.front)
     setPolygon(this.#shadow, shape.exposed)
@@ -639,7 +632,6 @@ export class PageTurnController {
     this.#layer.style.visibility = 'hidden'
     const active = this.#active
     if (active?.spread) {
-      this.#spine.style.display = 'none'
       const surface = active.texturedBack ? this.#paperSurface : this.#back
       surface.style.webkitMaskImage = surface.style.maskImage = surface.style.opacity = ''
     }
