@@ -65,6 +65,31 @@ final GlobalKey<ReadingPageState> readingPageKey =
     GlobalKey<ReadingPageState>();
 final epubPlayerKey = GlobalKey<EpubPlayerState>();
 
+@visibleForTesting
+bool isPrimaryFocusEditingText() {
+  final focus = FocusManager.instance.primaryFocus;
+  final ctx = focus?.context;
+  if (ctx == null) return false;
+  return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+}
+
+@visibleForTesting
+bool shouldHandleGlobalReaderKey({
+  required bool mounted,
+  required bool bottomBarOffstage,
+  required bool isCurrentRoute,
+  required bool isDrawerOpen,
+  required bool isEditingText,
+  required bool readerHasFocus,
+}) {
+  if (!mounted || !bottomBarOffstage) return false;
+  if (!isCurrentRoute) return false;
+  if (isDrawerOpen) return false;
+  if (isEditingText) return false;
+  if (readerHasFocus) return false;
+  return true;
+}
+
 class ReadingPageState extends ConsumerState<ReadingPage>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   static const empty = SizedBox.shrink();
@@ -165,6 +190,14 @@ class ReadingPageState extends ConsumerState<ReadingPage>
     _readerFocusNode.requestFocus();
   }
 
+  void _scheduleReaderFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        requestReaderFocus();
+      }
+    });
+  }
+
   /// Public entry for overlays (note field, search) that need the keyboard.
   void releaseReaderFocusForChrome() => _releaseReaderFocus();
 
@@ -209,23 +242,27 @@ class ReadingPageState extends ConsumerState<ReadingPage>
   //   }
   // }
 
-  bool _isEditingText() {
-    final focus = FocusManager.instance.primaryFocus;
-    final ctx = focus?.context;
-    if (ctx == null) return false;
-    return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
+  bool _isEditingText() => isPrimaryFocusEditingText();
 
-  /// CEF steals GTK focus after clicks into the reader, so Flutter [Focus]
-  /// page-turn shortcuts stop after the first key. Handle them globally while
-  /// chrome is hidden, but never when a text field is focused (search, etc.).
+  /// Fallback global keyboard handler when the reader [Focus] node loses focus
+  /// (e.g. after closing the TOC drawer, dismissing the AI panel, or when
+  /// Linux CEF steals GTK focus). Handles page-turn shortcuts while chrome is
+  /// hidden, but never when a drawer, secondary route, modal, or text input
+  /// is active.
   bool _globalReaderKeyHandler(KeyEvent event) {
-    // Only needed on Linux CEF; other desktops keep focus on the Flutter view.
-    if (!AnxPlatform.isLinux) return false;
-    if (!mounted || !bottomBarOffstage) return false;
-    if (_isEditingText()) return false;
-    // When Flutter still has focus, the Focus widget handles keys.
-    if (_readerFocusNode.hasFocus) return false;
+    if (!mounted) return false;
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent == true;
+    final isDrawerOpen = _scaffoldKey.currentState?.isDrawerOpen ?? false;
+    if (!shouldHandleGlobalReaderKey(
+      mounted: mounted,
+      bottomBarOffstage: bottomBarOffstage,
+      isCurrentRoute: isCurrentRoute,
+      isDrawerOpen: isDrawerOpen,
+      isEditingText: _isEditingText(),
+      readerHasFocus: _readerFocusNode.hasFocus,
+    )) {
+      return false;
+    }
     if (event is! KeyDownEvent) return false;
     final result =
         _handleReaderKeyEvent(_readerFocusNode, event, requireFocus: false);
@@ -234,6 +271,11 @@ class ReadingPageState extends ConsumerState<ReadingPage>
 
   KeyEventResult _handleReaderKeyEvent(FocusNode node, KeyEvent event,
       {bool requireFocus = true}) {
+    if (!bottomBarOffstage ||
+        (_scaffoldKey.currentState?.isDrawerOpen ?? false)) {
+      return KeyEventResult.ignored;
+    }
+
     if (requireFocus && !_readerFocusNode.hasFocus) {
       return KeyEventResult.ignored;
     }
@@ -567,6 +609,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
           setState(() {
             _aiChat = null;
           });
+          _scheduleReaderFocus();
         },
         icon: const Icon(Icons.close),
       ),
@@ -672,7 +715,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                     ),
                   ),
                 ),
-              ));
+              )).whenComplete(_scheduleReaderFocus);
     } else {
       setState(() {
         final maxWidth = _aiChatMaxWidth(navigatorKey.currentContext!);
@@ -732,6 +775,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
           setState(() {
             _aiChat = null;
           });
+          _scheduleReaderFocus();
           return;
         }
 
@@ -892,6 +936,13 @@ class ReadingPageState extends ConsumerState<ReadingPage>
             child: Scaffold(
               key: _scaffoldKey,
               resizeToAvoidBottomInset: false,
+              onDrawerChanged: (isOpened) {
+                if (isOpened) {
+                  _releaseReaderFocus();
+                } else {
+                  _scheduleReaderFocus();
+                }
+              },
               drawer: PointerInterceptor(
                 child: Drawer(
                   width: math.min(
