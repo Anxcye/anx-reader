@@ -64,6 +64,18 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
                 );
               },
             ),
+            SettingsTile.switchTile(
+              leading: const Icon(Icons.memory_outlined),
+              title: Text(L10n.of(context).settingsAdvancedUseNativeBookEngine),
+              description: Text(
+                L10n.of(context).settingsAdvancedUseNativeBookEngineDesc,
+              ),
+              initialValue: Prefs().useNativeBookEngine,
+              onToggle: (value) {
+                Prefs().useNativeBookEngine = value;
+                setState(() {});
+              },
+            ),
           ],
         ),
         SettingsSection(

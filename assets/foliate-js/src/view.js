@@ -479,7 +479,7 @@ export class View extends HTMLElement {
   }
   deselect() {
     for (const { doc } of this.renderer.getContents())
-      doc.defaultView.getSelection().removeAllRanges()
+      doc?.defaultView?.getSelection?.()?.removeAllRanges()
   }
   getSectionFractions() {
     const hrefList = this.#tocProgress?.ids ?? []

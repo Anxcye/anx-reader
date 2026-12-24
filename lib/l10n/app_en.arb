@@ -966,5 +966,7 @@
   "annotationColorResetSuccess": "Preset colors reset to default",
   "annotationColorKeepAtLeastOne": "Keep at least one preset color",
   "annotationColorRemovePresetTitle": "Remove Preset Color",
-  "annotationColorRemovePresetConfirm": "Remove this color from quick presets? Existing highlights will not be affected."
+  "annotationColorRemovePresetConfirm": "Remove this color from quick presets? Existing highlights will not be affected.",
+  "settingsAdvancedUseNativeBookEngine": "Native book engine (Beta)",
+  "settingsAdvancedUseNativeBookEngineDesc": "Parse EPUB/MOBI/AZW3/FB2 and drive background TTS in Dart without relying on WebView. Turn off to fall back to the legacy WebView engine."
 }

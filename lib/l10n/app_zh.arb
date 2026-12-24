@@ -965,5 +965,7 @@
   "annotationColorResetSuccess": "已恢复默认预设颜色",
   "annotationColorKeepAtLeastOne": "至少保留一个预设颜色",
   "annotationColorRemovePresetTitle": "移除预设颜色",
-  "annotationColorRemovePresetConfirm": "从快捷栏移除该预设颜色？已有的标注不会受影响。"
+  "annotationColorRemovePresetConfirm": "从快捷栏移除该预设颜色？已有的标注不会受影响。",
+  "settingsAdvancedUseNativeBookEngine": "原生书籍解析与朗读引擎（测试）",
+  "settingsAdvancedUseNativeBookEngineDesc": "使用纯 Dart 引擎解析 EPUB/MOBI/AZW3/FB2 并驱动后台 TTS 朗读与全书搜索，不依赖 WebView；关闭后回退至旧版 WebView 引擎。"
 }
