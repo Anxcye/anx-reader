@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { backWallpaperMatrix, curledPaperOutline, curlGeometry, fitCurlWallpaper, pageCurlFrame, shouldCommitCurl } from '../src/page-curl.js'
+import { backWallpaperMatrix, curledPaperOutline, curlGeometry, fitCurlWallpaper, pageCurlFrame, spreadCurlFrame, shouldCommitCurl } from '../src/page-curl.js'
 
 for (const direction of [-1, 1]) {
   for (const bottom of [false, true]) {
@@ -135,3 +135,37 @@ test('wide projected contours are scaled only enough to keep the wallpaper fille
     assert.ok(x >= 0.999 && x <= 199.001 && y >= 0.999 && y <= 559.001)
   }
 })
+
+for (const bottom of [true, false]) {
+  test(`spread leaves share a fixed spine and mirror in both directions (bottom: ${bottom})`, () => {
+    for (const [width, height] of [[801, 601], [600, 960], [1320, 480]]) {
+      const half = width / 2
+      for (const fraction of [0, .05, .2, .45, .5, .76, .94, 1]) {
+        for (const lift of [-140, 0, 65, 1200]) {
+          const dist = fraction * width
+          const right = spreadCurlFrame(width, height, false, bottom, dist, lift)
+          const left = spreadCurlFrame(width, height, true, bottom, dist, lift)
+          assert.ok(Math.abs(left.tip.x - dist) < .02)
+          assert.ok(Math.abs(right.tip.x - width + dist) < .02)
+          for (const key of ['front', 'back', 'exposed', 'bend']) {
+            for (const [i, point] of right[key].entries()) {
+              assert.ok(Math.abs(point.x + left[key][i].x - width) < .01)
+              assert.equal(point.y, left[key][i].y)
+            }
+          }
+          assert.ok(right.exposed.every(p => p.x >= half - .001))
+          if (fraction <= .5) {
+            for (const y of [1, height / 2, height - 1]) {
+              assert.ok(winding(right.front, half - 1, y))
+              assert.ok(winding(left.front, half + 1, y))
+            }
+          }
+          if (fraction === 1) {
+            assert.deepEqual(right.front, [])
+            assert.equal(right.opacity, 0)
+          }
+        }
+      }
+    }
+  })
+}

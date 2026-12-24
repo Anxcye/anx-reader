@@ -1,4 +1,5 @@
 ## 1.15.0
+- Fix(reader): Turn one leaf at the center binding in two-column EPUB curl mode, including backward turns and chapter boundaries
 - Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs, including across chapters. Turning back lays the previous page back over the current one. Try it in Style → Page Turning Method (#1020) Thanks @stdinin
 - Feat(reader): Add Cover for left-to-right horizontal EPUBs: slide the current page away or bring the previous page back over it
 - Feat(reader): Add single-page and two-page layouts, continuous scrolling, and zoom for PDF and other fixed-layout books; fix rendering errors and restore the last reading position (#991) Thanks @Serprogramming
@@ -67,6 +68,7 @@
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
+- Fix(reader): 双栏 EPUB 仿真翻页沿中缝翻动单页，支持向前、向后和跨章翻页
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）
 - Feat(reader): PDF 等固定版式书籍新增单页、双页、连续滚动和缩放，并修复渲染错误与阅读位置恢复 (#991) 感谢 @Serprogramming

@@ -82,6 +82,40 @@ export function pageCurlFrame(width, height, reverse, bottom, distance, lift) {
   return curlGeometry(width, height, 1, bottom, reverse ? travel - dragged : dragged, lift)
 }
 
+// Work in the coordinates of one leaf. The fixed leaf is part of the
+// outgoing snapshot, so neither the text nor the gutter moves when we lift
+// the outer corner. Mirror the whole construction for a left-to-right drag.
+export function spreadCurlFrame(width, height, reverse, bottom, distance, lift) {
+  const half = width / 2
+  const travel = clamp(distance, 0, width)
+  const t = travel / width
+  // Limit twist near either endpoint. In particular, lifting vertically
+  // without horizontal travel must not pull the inner edge off the binding.
+  const maxLift = Math.min(height * .28, travel * .5, (width - travel) * .45)
+  const shape = curlGeometry(half, height, 1, bottom, travel, clamp(lift, 0, maxLift))
+  const place = ({ x, y }) => ({ x: half + (reverse ? -x : x), y })
+  const crease = place(shape.crease)
+  const angle = reverse ? Math.PI - shape.angle : shape.angle
+
+  // Intersect the projected free edge with the opposite page. As the leaf
+  // lands, reveal the destination underneath exactly up to that edge.
+  const [a, b, c, d, e, f] = backWallpaperMatrix(half, height,
+    shape.angle, shape.crease, shape.radius)
+  const edge = y => clamp(a * half + c * (y - b * half - f) / d + e,
+    Math.min(0, half - travel), 0)
+  const fixed = [{ x: -half, y: 0 }, { x: edge(0), y: 0 },
+    { x: edge(height), y: height }, { x: -half, y: height }]
+  const landing = clamp((t - .5) * 2, 0, 1)
+  return {
+    front: t === 1 ? [] : curledPaperOutline(fixed, shape.front).map(place),
+    exposed: shape.exposed.map(place),
+    bend: shape.bend.map(place),
+    back: shape.back.map(place),
+    tip: place(shape.tip), angle, crease, radius: shape.radius, progress: t,
+    opacity: 1 - landing * landing * (3 - 2 * landing),
+  }
+}
+
 // Connect the two consistently wound contours with an out-and-back bridge.
 // Nonzero filling then paints their union, even where the bend and back
 // overlap in the projection. One texture and one light pass cover both.
@@ -223,6 +257,7 @@ export class PageTurnController {
   #paperLighting = layer()
   #shadow = layer()
   #flatEdge = layer()
+  #spine = layer()
   #snapshot
   #ready = false
   #loadTimer
@@ -252,7 +287,11 @@ export class PageTurnController {
     this.#flatEdge.dataset.flatTurnEdge = ''
     Object.assign(this.#flatEdge.style, { right: 'auto', opacity: '0',
       display: 'none', pointerEvents: 'none' })
-    this.#layer.append(this.#shadow, this.#front, this.#fold, this.#back,
+    this.#spine.dataset.curlSpine = ''
+    Object.assign(this.#spine.style, { display: 'none', left: '50%', right: 'auto',
+      transform: 'translateX(-50%)', width: '3.2%', maxWidth: '34px',
+      backgroundImage: 'linear-gradient(to right, transparent, rgba(0,0,0,.16) 48%, rgba(0,0,0,.22) 50%, transparent)' })
+    this.#layer.append(this.#shadow, this.#front, this.#spine, this.#fold, this.#back,
       this.#paperSurface, this.#flatEdge)
   }
   get ready() {
@@ -396,7 +435,7 @@ export class PageTurnController {
     frame.style.transform = transform
     if (overlay) overlay.style.transform = transform
   }
-  begin({ mode, width, height, offset, direction, bottom, dark, frontPage, plan }) {
+  begin({ mode, width, height, offset, direction, bottom, dark, frontPage, plan, spread = false }) {
     if (this.#active || ![width, height].every(Number.isFinite) || width < 32 || height < 32
         || !globalThis.CSS?.supports('clip-path', 'polygon(0 0, 100% 0, 0 100%)')) return false
     const externalSheet = frontPage && (!plan || plan.kind === 'in')
@@ -406,9 +445,11 @@ export class PageTurnController {
         || offset > 1 || pageWidth - offset > this.#snapshot.width + 2)) return false
     if (plan && !globalThis.CSS?.supports('transform', 'translate3d(0,0,0)')) return false
 
+    spread = spread && mode === 'curl'
+    this.#spine.style.display = spread ? '' : 'none'
     const texturedBack = !plan && Boolean(this.#appliedFoldWallpaper)
     this.#active = { mode, width, height, offset, direction, reverse: direction < 0, bottom, dark,
-      distance: 0, lift: 0, frontPage, texturedBack }
+      distance: 0, lift: 0, frontPage, texturedBack, spread }
     this.#paperSurface.style.display = texturedBack ? '' : 'none'
     this.#shadow.style.visibility = plan ? 'hidden' : ''
     this.#flatEdge.style.display = plan ? '' : 'none'
@@ -486,11 +527,24 @@ export class PageTurnController {
       }
       return
     }
-    const shape = pageCurlFrame(width, height, reverse, bottom, distance, lift)
+    const shape = active.spread
+      ? spreadCurlFrame(width, height, reverse, bottom, distance, lift)
+      : pageCurlFrame(width, height, reverse, bottom, distance, lift)
+    if (active.spread) {
+      // Only the receiving half may show new ink through the landing
+      // page. Keep the rolled paper opaque over the departing text.
+      const mask = shape.opacity === 1 ? '' : 'linear-gradient(to '
+        + (reverse ? 'left' : 'right') + ', rgba(0,0,0,' + shape.opacity + ') 48%, black 50%)'
+      const surface = active.texturedBack ? this.#paperSurface : this.#back
+      surface.style.webkitMaskImage = surface.style.maskImage = mask
+      if (shape.progress === 1) surface.style.opacity = '0'
+      else surface.style.opacity = ''
+      this.#spine.style.opacity = String(Math.sin(Math.PI * shape.progress))
+    }
     setPolygon(frontPage ?? this.#front, shape.front)
     setPolygon(this.#shadow, shape.exposed)
     const { angle, crease, radius, progress } = shape
-    const shade = Math.min(1, (radius + 10 * progress) / 12)
+    const shade = Math.min(1, (radius + 10 * progress) / 12) * (shape.opacity ?? 1)
     gradient(this.#shadow, angle, crease, width, height, [
       ['rgba(0,0,0,' + (0.34 * shade) + ')', 0],
       ['transparent', Math.max(1, radius * 2.6)],
@@ -535,8 +589,8 @@ export class PageTurnController {
   }
   settle(commit) {
     if (!this.#active) return Promise.resolve(false)
-    const { distance, lift, width, reverse, flat } = this.#active
-    const target = commit ? (flat ? width : curlTravel(width)) : 0
+    const { distance, lift, width, reverse, flat, spread } = this.#active
+    const target = commit ? (flat || spread ? width : curlTravel(width)) : 0
     const automaticCurl = !flat && commit && distance === 0
     const duration = commit ? (flat ? 260 : 330) : 220
     cancelAnimationFrame(this.#frame)
@@ -566,7 +620,8 @@ export class PageTurnController {
         const t = Math.min(1, (now - start) / duration)
         // An automatic backward turn follows the forward easing in reverse,
         // even in time, rather than only reusing the same static shapes.
-        const eased = reverse && automaticCurl ? t ** 2 : 1 - (1 - t) ** 2
+        const eased = spread && automaticCurl ? t * t * (3 - 2 * t)
+          : reverse && automaticCurl ? t ** 2 : 1 - (1 - t) ** 2
         const nextDistance = mix(distance, target, eased)
         const nextLift = mix(lift, 0, eased)
           + (automaticCurl ? Math.sin(Math.PI * t) * Math.min(width * 0.26, 130) : 0)
@@ -583,6 +638,11 @@ export class PageTurnController {
     this.#frame = 0
     this.#layer.style.visibility = 'hidden'
     const active = this.#active
+    if (active?.spread) {
+      this.#spine.style.display = 'none'
+      const surface = active.texturedBack ? this.#paperSurface : this.#back
+      surface.style.webkitMaskImage = surface.style.maskImage = surface.style.opacity = ''
+    }
     if (active?.flat) {
       this.#front.style.transform = ''
       this.#front.style.left = '0'

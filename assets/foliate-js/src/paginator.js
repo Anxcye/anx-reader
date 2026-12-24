@@ -861,7 +861,7 @@ export class Paginator extends HTMLElement {
     // this.#header.replaceChildren(...heads)
     // this.#footer.replaceChildren(...feet)
 
-    return { height, width, margin, gap, columnWidth, topMargin, bottomMargin }
+    return { height, width, margin, gap, columnWidth, columns: divisor, topMargin, bottomMargin }
   }
   render() {
     if (!this.#view) return
@@ -970,6 +970,9 @@ export class Paginator extends HTMLElement {
     this.#container.scrollLeft = offset
     this.#silentTurnOffset = this.#container.scrollLeft
   }
+  get #spreadCurl() {
+    return this.#pageTurnMode === 'curl' && this.#view?.layout.columns === 2
+  }
   #beginPageTurn(direction, bottom, distance = 0, lift = 0) {
     if (!this.#canLayerTurn() || !this.#turnController || this.#pageTurn
       || this.#locked || this.#isSnapping || this.#ignoreNativeScroll) return
@@ -992,24 +995,27 @@ export class Paginator extends HTMLElement {
     const mode = this.#pageTurnMode
     const reverse = direction < 0
     const plan = mode === 'curl' ? null : flatTurnPlan(mode, direction, crossing)
-    // Curl and Cover in reverse begin with the previous sheet. The flat
+    const spread = this.#spreadCurl
+    // A spread always lifts the current outer leaf. Both adjacent chapters
+    // go underneath it, even when we turn the left leaf going backwards.
+    // Single-page Curl and Cover in reverse begin with the previous sheet. The flat
     // slide uses the same contiguous snapshot for two pages within a chapter.
-    const first = plan?.first ?? (reverse ? -1 : 0)
+    const first = plan?.first ?? (reverse && !spread ? -1 : 0)
     const offset = this.#view.iframe.getBoundingClientRect().left - viewport.left - first * size
     if (!this.#turnController.begin({
       mode, width: size, height: viewport.height, offset, direction, bottom,
-      dark: this.#mediaQuery.matches, frontPage: plan || reverse ? preview?.surface : undefined, plan,
+      dark: this.#mediaQuery.matches, frontPage: plan || (reverse && !spread) ? preview?.surface : undefined, plan, spread,
     })) return
 
     cancelAnimationFrame(this.#pendingScrollFrame)
     this.#pendingScrollFrame = null
-    const turn = { direction, bottom, width: size, original, target, preview }
+    const turn = { direction, bottom, width: spread ? size / 2 : size, original, target, preview }
     this.#pageTurn = turn
     this.#turnController.paintNow(distance, lift)
     if (preview) {
       preview.surface.style.visibility = 'visible'
       this.#chapterPreviewLayer.style.visibility = 'visible'
-    } else if (plan?.switchUnderlay || (!plan && !reverse)) {
+    } else if (spread || plan?.switchUnderlay || (!plan && !reverse)) {
       // Same-chapter forward Cover exposes a stationary next page just like
       // Curl. This one silent change is hidden by the outgoing snapshot and
       // does not commit a reading position.
@@ -1633,7 +1639,7 @@ export class Paginator extends HTMLElement {
         const deltaX = state.startTouch.x - touch.screenX
         const direction = deltaX < 0 ? -1 : 1
         const velocity = e.timeStamp - state.t < 90 ? state.vx * direction : 0
-        if (shouldCommitCurl(Math.abs(deltaX), this.size, velocity))
+        if (shouldCommitCurl(Math.abs(deltaX), this.#spreadCurl ? this.size / 2 : this.size, velocity))
           this.#queueSwipe(direction)
       }
       this.#drainSwipeQueue()
