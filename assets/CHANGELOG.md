@@ -65,6 +65,7 @@
 - Fix(ai): Make the Add Prompt button in AI settings full-width to match the surrounding rows
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
+- Feat(developer): Preview a new bookshelf, reading statistics and settings with sample data. Try a shared theme color, corner radius and spacing without changing your library or preferences
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
@@ -135,6 +136,7 @@
 - Fix(ai): AI 设置中“添加提示词”按钮改为占满整行，与上下设置项对齐
 - Fix(ai): 修复全新安装时 AI 设置页灰屏、供应商增删改无法保存的问题（恢复 AiProvider 生成式 JSON 序列化并保留宽松解析）
 - Chore(android): 目标 SDK 升级到 Android 16（API 36），并升级到 Google Play Billing Library 8，满足 Google Play 上架要求
+- Feat(developer): 开发者选项新增书架、统计和设置的模拟页面，支持统一调整主题色、圆角和间距，不影响真实书库和偏好
 - Feat(developer): 预览底部面板支持跟手拖动和两档高度，新增列表控件与书架间距预览，图标库增至 164 个可调线宽图形，支持对照 251 个原图标、按来源文件搜索和查看 13 个原始标识
 - Feat(developer): 开发者选项新增自适应设置页、可拖动的分段选择、带浮动步进器的滑块和可调线宽的矢量图标库。仅供预览，不会替换正式界面或改动已保存设置
 

@@ -362,6 +362,133 @@ class StringsZh extends Strings {
   @override
   String get logoNames =>
       'Telegram,GitHub,Markdown,Anx Reader,Claude,AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,Xiaohongshu';
+
+  @override
+  String get preferences => 'Settings';
+
+  @override
+  String get statistics => 'Reading stats';
+
+  @override
+  String get navStats => 'Stats';
+
+  @override
+  String get resume => 'Continue reading';
+
+  @override
+  String get timeToday => 'Today';
+
+  @override
+  String get dailyGoal => 'Daily goal';
+
+  @override
+  String get weekly => 'Week';
+
+  @override
+  String get monthly => 'Month';
+
+  @override
+  String get yearly => 'Year';
+
+  @override
+  String get weekdays => 'Mon,Tue,Wed,Thu,Fri,Sat,Sun';
+
+  @override
+  String get months => 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec';
+
+  @override
+  String get hour => 'h';
+
+  @override
+  String get minute => 'min';
+
+  @override
+  String get sessions => 'Sessions';
+
+  @override
+  String get readingDays => 'Days read';
+
+  @override
+  String get dailyMean => 'Daily average';
+
+  @override
+  String get readingTime => 'Time read';
+
+  @override
+  String get byBook => 'Time by book';
+
+  @override
+  String get moreBooks => 'Show all';
+
+  @override
+  String get lessBooks => 'Show less';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get themeSeed => 'Theme color';
+
+  @override
+  String get customColor => 'Custom color';
+
+  @override
+  String get hexHint => '6 hex digits';
+
+  @override
+  String get applyColor => 'Apply color';
+
+  @override
+  String get roundness => 'Corner radius';
+
+  @override
+  String get pageDesign => 'Page style';
+
+  @override
+  String get colorLabels => 'Pine,Lagoon,Iris,Berry,Persimmon,Ochre';
+
+  @override
+  String get showAuthors => 'Show authors';
+
+  @override
+  String get showProgress => 'Show progress';
+
+  @override
+  String get tryDesign => 'Sample data only. Nothing is saved or sent.';
+
+  @override
+  String get readingSample => 'Reading sample';
+
+  @override
+  String get sampleSentence =>
+      'At dawn, the sea folded the sky into a letter and sent it ashore.';
+
+  @override
+  String get fontSize => 'Text size';
+
+  @override
+  String get bookInfo => 'Book details';
+
+  @override
+  String get emptyShelf => 'No books match this filter';
+
+  @override
+  String get removeSaved => 'Remove from saved';
+
+  @override
+  String get saveBook => 'Save book';
+
+  @override
+  String get resetStyle => 'Reset appearance';
+
+  @override
+  String get webDav => 'WebDAV sync';
+
+  @override
+  String get assistant => 'AI assistant';
+
+  @override
+  String get narration => 'Read aloud';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -717,4 +844,130 @@ class StringsZhCn extends StringsZh {
   @override
   String get logoNames =>
       'Telegram,GitHub,Markdown,Anx Reader,Claude,通用 AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,小红书';
+
+  @override
+  String get preferences => '设置';
+
+  @override
+  String get statistics => '阅读统计';
+
+  @override
+  String get navStats => '统计';
+
+  @override
+  String get resume => '继续阅读';
+
+  @override
+  String get timeToday => '今日阅读';
+
+  @override
+  String get dailyGoal => '每日目标';
+
+  @override
+  String get weekly => '本周';
+
+  @override
+  String get monthly => '本月';
+
+  @override
+  String get yearly => '今年';
+
+  @override
+  String get weekdays => '一,二,三,四,五,六,日';
+
+  @override
+  String get months => '1月,2月,3月,4月,5月,6月,7月,8月,9月,10月,11月,12月';
+
+  @override
+  String get hour => '小时';
+
+  @override
+  String get minute => '分钟';
+
+  @override
+  String get sessions => '阅读次数';
+
+  @override
+  String get readingDays => '阅读天数';
+
+  @override
+  String get dailyMean => '日均时长';
+
+  @override
+  String get readingTime => '阅读时长';
+
+  @override
+  String get byBook => '书籍时长';
+
+  @override
+  String get moreBooks => '查看全部';
+
+  @override
+  String get lessBooks => '收起';
+
+  @override
+  String get appearance => '外观';
+
+  @override
+  String get themeSeed => '主题色';
+
+  @override
+  String get customColor => '自定义颜色';
+
+  @override
+  String get hexHint => '六位十六进制色值';
+
+  @override
+  String get applyColor => '应用颜色';
+
+  @override
+  String get roundness => '统一圆角';
+
+  @override
+  String get pageDesign => '页面风格';
+
+  @override
+  String get colorLabels => '松绿,湖蓝,鸢尾,莓红,柿橙,赭黄';
+
+  @override
+  String get showAuthors => '显示作者';
+
+  @override
+  String get showProgress => '显示阅读进度';
+
+  @override
+  String get tryDesign => '仅使用模拟数据，不联网，不保存设置。';
+
+  @override
+  String get readingSample => '阅读示例';
+
+  @override
+  String get sampleSentence => '清晨，海把天空折成了一封信，托潮水送到岸边。';
+
+  @override
+  String get fontSize => '文字大小';
+
+  @override
+  String get bookInfo => '书籍详情';
+
+  @override
+  String get emptyShelf => '没有符合条件的书籍';
+
+  @override
+  String get removeSaved => '取消收藏';
+
+  @override
+  String get saveBook => '收藏书籍';
+
+  @override
+  String get resetStyle => '重置外观';
+
+  @override
+  String get webDav => 'WebDAV 同步';
+
+  @override
+  String get assistant => 'AI 助手';
+
+  @override
+  String get narration => '语音朗读';
 }

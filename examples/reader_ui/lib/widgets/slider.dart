@@ -168,7 +168,7 @@ class _AnxSliderState extends State<AnxSlider> {
                     Widget handle(double t, double position) {
                       final x = position * width;
                       final thickness = s.ink ? 2.0 : 8.0;
-                      final rail = BorderRadius.circular(12);
+                      final rail = s.corners(12);
                       return Stack(
                         alignment: AlignmentDirectional.centerStart,
                         clipBehavior: Clip.none,

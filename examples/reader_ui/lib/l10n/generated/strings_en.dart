@@ -362,4 +362,131 @@ class StringsEn extends Strings {
   @override
   String get logoNames =>
       'Telegram,GitHub,Markdown,Anx Reader,Claude,AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,Xiaohongshu';
+
+  @override
+  String get preferences => 'Settings';
+
+  @override
+  String get statistics => 'Reading stats';
+
+  @override
+  String get navStats => 'Stats';
+
+  @override
+  String get resume => 'Continue reading';
+
+  @override
+  String get timeToday => 'Today';
+
+  @override
+  String get dailyGoal => 'Daily goal';
+
+  @override
+  String get weekly => 'Week';
+
+  @override
+  String get monthly => 'Month';
+
+  @override
+  String get yearly => 'Year';
+
+  @override
+  String get weekdays => 'Mon,Tue,Wed,Thu,Fri,Sat,Sun';
+
+  @override
+  String get months => 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec';
+
+  @override
+  String get hour => 'h';
+
+  @override
+  String get minute => 'min';
+
+  @override
+  String get sessions => 'Sessions';
+
+  @override
+  String get readingDays => 'Days read';
+
+  @override
+  String get dailyMean => 'Daily average';
+
+  @override
+  String get readingTime => 'Time read';
+
+  @override
+  String get byBook => 'Time by book';
+
+  @override
+  String get moreBooks => 'Show all';
+
+  @override
+  String get lessBooks => 'Show less';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get themeSeed => 'Theme color';
+
+  @override
+  String get customColor => 'Custom color';
+
+  @override
+  String get hexHint => '6 hex digits';
+
+  @override
+  String get applyColor => 'Apply color';
+
+  @override
+  String get roundness => 'Corner radius';
+
+  @override
+  String get pageDesign => 'Page style';
+
+  @override
+  String get colorLabels => 'Pine,Lagoon,Iris,Berry,Persimmon,Ochre';
+
+  @override
+  String get showAuthors => 'Show authors';
+
+  @override
+  String get showProgress => 'Show progress';
+
+  @override
+  String get tryDesign => 'Sample data only. Nothing is saved or sent.';
+
+  @override
+  String get readingSample => 'Reading sample';
+
+  @override
+  String get sampleSentence =>
+      'At dawn, the sea folded the sky into a letter and sent it ashore.';
+
+  @override
+  String get fontSize => 'Text size';
+
+  @override
+  String get bookInfo => 'Book details';
+
+  @override
+  String get emptyShelf => 'No books match this filter';
+
+  @override
+  String get removeSaved => 'Remove from saved';
+
+  @override
+  String get saveBook => 'Save book';
+
+  @override
+  String get resetStyle => 'Reset appearance';
+
+  @override
+  String get webDav => 'WebDAV sync';
+
+  @override
+  String get assistant => 'AI assistant';
+
+  @override
+  String get narration => 'Read aloud';
 }

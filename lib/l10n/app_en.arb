@@ -1,10 +1,8 @@
 {
   "@@locale": "en",
-  "developerShelfLayout": "Shelf layout preview",
-  "developerShelfLayoutHint": "Compare spacing, list and grid layouts with sample books.",
+  "developerPagePreview": "Page design preview",
+  "developerPagePreviewHint": "Try the shelf, stats and settings with sample data, custom colors and corners.",
   "developerUiPreview": "Anx UI preview",
-  "developerSettingsPreview": "Settings design preview",
-  "developerSettingsPreviewHint": "Try the new layout with sample values. It won't change your settings.",
   "developerIconGallery": "Line icon gallery",
   "developerIconGalleryHint": "Inspect the vector symbols and try different stroke widths.",
   "appName": "Anx Reader",

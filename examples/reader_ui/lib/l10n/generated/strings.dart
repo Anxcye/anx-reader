@@ -793,6 +793,258 @@ abstract class Strings {
   /// In en, this message translates to:
   /// **'Telegram,GitHub,Markdown,Anx Reader,Claude,AI,DeepSeek,Gemini,OpenAI,OpenRouter,QQ,Requesty,Xiaohongshu'**
   String get logoNames;
+
+  /// No description provided for @preferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get preferences;
+
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading stats'**
+  String get statistics;
+
+  /// No description provided for @navStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats'**
+  String get navStats;
+
+  /// No description provided for @resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue reading'**
+  String get resume;
+
+  /// No description provided for @timeToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get timeToday;
+
+  /// No description provided for @dailyGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily goal'**
+  String get dailyGoal;
+
+  /// No description provided for @weekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get weekly;
+
+  /// No description provided for @monthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get monthly;
+
+  /// No description provided for @yearly.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get yearly;
+
+  /// No description provided for @weekdays.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon,Tue,Wed,Thu,Fri,Sat,Sun'**
+  String get weekdays;
+
+  /// No description provided for @months.
+  ///
+  /// In en, this message translates to:
+  /// **'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec'**
+  String get months;
+
+  /// No description provided for @hour.
+  ///
+  /// In en, this message translates to:
+  /// **'h'**
+  String get hour;
+
+  /// No description provided for @minute.
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get minute;
+
+  /// No description provided for @sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get sessions;
+
+  /// No description provided for @readingDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days read'**
+  String get readingDays;
+
+  /// No description provided for @dailyMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily average'**
+  String get dailyMean;
+
+  /// No description provided for @readingTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time read'**
+  String get readingTime;
+
+  /// No description provided for @byBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Time by book'**
+  String get byBook;
+
+  /// No description provided for @moreBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get moreBooks;
+
+  /// No description provided for @lessBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get lessBooks;
+
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @themeSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme color'**
+  String get themeSeed;
+
+  /// No description provided for @customColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom color'**
+  String get customColor;
+
+  /// No description provided for @hexHint.
+  ///
+  /// In en, this message translates to:
+  /// **'6 hex digits'**
+  String get hexHint;
+
+  /// No description provided for @applyColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply color'**
+  String get applyColor;
+
+  /// No description provided for @roundness.
+  ///
+  /// In en, this message translates to:
+  /// **'Corner radius'**
+  String get roundness;
+
+  /// No description provided for @pageDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Page style'**
+  String get pageDesign;
+
+  /// No description provided for @colorLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Pine,Lagoon,Iris,Berry,Persimmon,Ochre'**
+  String get colorLabels;
+
+  /// No description provided for @showAuthors.
+  ///
+  /// In en, this message translates to:
+  /// **'Show authors'**
+  String get showAuthors;
+
+  /// No description provided for @showProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Show progress'**
+  String get showProgress;
+
+  /// No description provided for @tryDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample data only. Nothing is saved or sent.'**
+  String get tryDesign;
+
+  /// No description provided for @readingSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading sample'**
+  String get readingSample;
+
+  /// No description provided for @sampleSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'At dawn, the sea folded the sky into a letter and sent it ashore.'**
+  String get sampleSentence;
+
+  /// No description provided for @fontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get fontSize;
+
+  /// No description provided for @bookInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Book details'**
+  String get bookInfo;
+
+  /// No description provided for @emptyShelf.
+  ///
+  /// In en, this message translates to:
+  /// **'No books match this filter'**
+  String get emptyShelf;
+
+  /// No description provided for @removeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from saved'**
+  String get removeSaved;
+
+  /// No description provided for @saveBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Save book'**
+  String get saveBook;
+
+  /// No description provided for @resetStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset appearance'**
+  String get resetStyle;
+
+  /// No description provided for @webDav.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV sync'**
+  String get webDav;
+
+  /// No description provided for @assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'AI assistant'**
+  String get assistant;
+
+  /// No description provided for @narration.
+  ///
+  /// In en, this message translates to:
+  /// **'Read aloud'**
+  String get narration;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

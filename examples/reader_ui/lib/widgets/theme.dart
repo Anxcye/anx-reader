@@ -1,6 +1,18 @@
+import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 enum Display { liquid, soft, ink }
+
+/// Derive readable controls without changing the color selected by the user.
+Color readableAccent(Color seed, bool dark) {
+  final end = dark ? const Color(0xffffffff) : const Color(0xff000000);
+  for (var i = 0; i <= 20; i++) {
+    final tone = Color.lerp(seed, end, i / 20)!;
+    final light = tone.computeLuminance();
+    if (dark ? light >= .36 : light <= .145) return tone;
+  }
+  return end;
+}
 
 /// Render quality, brightness and motion are independent preferences.
 class AnxTheme extends InheritedWidget {
@@ -8,12 +20,24 @@ class AnxTheme extends InheritedWidget {
     required this.display,
     required bool motion,
     bool dark = false,
+    this.accentColor,
+    this.cornerRadius,
     required super.child,
     super.key,
   }) : motion = motion && display != Display.ink,
        dark = dark && display != Display.ink;
 
   final Display display;
+  final Color? accentColor;
+  final double? cornerRadius;
+
+  BorderRadius corners(double original, {double scale = 1}) =>
+      BorderRadius.circular(
+        cornerRadius == null
+            ? original
+            : math.min(original, cornerRadius! * scale),
+      );
+  Color tint(double amount) => ink ? panel : Color.lerp(panel, accent, amount)!;
   final bool dark, motion;
   bool get ink => display == Display.ink;
   bool get liquid => display == Display.liquid;
@@ -21,7 +45,17 @@ class AnxTheme extends InheritedWidget {
   static AnxTheme of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AnxTheme>()!;
 
-  Color get canvas => dark ? const Color(0xff121315) : const Color(0xfff8f9fb);
+  Color get canvas => ink
+      ? panel
+      : accentColor != null
+      ? Color.lerp(
+          dark ? const Color(0xff101213) : const Color(0xfffcfcfb),
+          accent,
+          dark ? .025 : .021,
+        )!
+      : dark
+      ? const Color(0xff121315)
+      : const Color(0xfff8f9fb);
   Color get panel => dark ? const Color(0xff25262c) : const Color(0xffffffff);
   Color get text => ink
       ? const Color(0xff000000)
@@ -35,17 +69,24 @@ class AnxTheme extends InheritedWidget {
       : const Color(0xff606574);
   Color get accent => ink
       ? text
+      : accentColor ??
+            (dark ? const Color(0xff9cafff) : const Color(0xff344cec));
+  Color get onAccent => dark && accentColor != null
+      ? const Color(0xff101213)
       : dark
-      ? const Color(0xff9cafff)
-      : const Color(0xff344cec);
-  Color get onAccent => dark ? const Color(0xff0e1c4c) : const Color(0xffffffff);
+      ? const Color(0xff0e1c4c)
+      : const Color(0xffffffff);
   Color get wash => ink
       ? panel
+      : accentColor != null
+      ? tint(dark ? .13 : .09)
       : dark
       ? const Color(0xff3c3d44)
       : const Color(0xffdfe2ea);
   Color get line => ink
       ? text
+      : accentColor != null
+      ? Color.lerp(panel, text, dark ? .14 : .095)!
       : dark
       ? const Color(0xff404148)
       : const Color(0xffe2e4ea);
@@ -57,10 +98,19 @@ class AnxTheme extends InheritedWidget {
 
   @override
   bool updateShouldNotify(AnxTheme oldWidget) =>
-      oldWidget.display != display || oldWidget.dark != dark || oldWidget.motion != motion;
+      oldWidget.accentColor != accentColor ||
+      oldWidget.cornerRadius != cornerRadius ||
+      oldWidget.display != display ||
+      oldWidget.dark != dark ||
+      oldWidget.motion != motion;
 }
 
-TextStyle type(double size, {Color? color, int weight = 500, double? spacing}) => TextStyle(
+TextStyle type(
+  double size, {
+  Color? color,
+  int weight = 500,
+  double? spacing,
+}) => TextStyle(
   decoration: TextDecoration.none,
   fontFamily: 'AnxSans',
   fontFamilyFallback: const ['packages/anx_reader_ui/AnxSans'],

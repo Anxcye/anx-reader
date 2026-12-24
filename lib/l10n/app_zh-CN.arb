@@ -1,10 +1,8 @@
 {
   "@@locale": "zh_CN",
-  "developerShelfLayout": "书架布局预览",
-  "developerShelfLayoutHint": "切换列表和网格，查看页边距和书籍间距。",
+  "developerPagePreview": "页面设计预览",
+  "developerPagePreviewHint": "用模拟数据体验书架、统计和设置，调节主题色与圆角。",
   "developerUiPreview": "Anx UI 组件预览",
-  "developerSettingsPreview": "设置设计预览",
-  "developerSettingsPreviewHint": "体验新版排版和控件，不会改动你的设置。",
   "developerIconGallery": "线框图标库",
   "developerIconGalleryHint": "查看矢量图标，试试不同的线宽。",
   "appName": "Anx Reader",

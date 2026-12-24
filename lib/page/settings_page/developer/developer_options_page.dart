@@ -1,10 +1,9 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/developer/vibration_test_page.dart';
-import 'package:anx_reader_ui/layout_preview.dart';
+import 'package:anx_reader_ui/reader_pages.dart';
 import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart' as lab;
-import 'package:anx_reader_ui/settings_preview.dart';
 import 'package:anx_reader_ui/widgets/line_icon.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -58,25 +57,20 @@ class DeveloperOptionsPage extends StatelessWidget {
               ),
               ListTile(
                 leading: const AnxLineIcon(AnxGlyph.shelf),
-                title: Text(l10n.developerShelfLayout),
-                subtitle: Text(l10n.developerShelfLayoutHint),
+                title: Text(l10n.developerPagePreview),
+                subtitle: Text(l10n.developerPagePreviewHint),
                 trailing: const AnxLineIcon(AnxGlyph.forward),
-                onTap: () => Navigator.of(context).push(
-                  CupertinoPageRoute<void>(
-                    builder: (_) => ShelfLayoutPreview(ink: Prefs().eInkMode),
-                  ),
-                ),
-              ),
-              ListTile(
-                leading: const AnxLineIcon(AnxGlyph.settings),
-                title: Text(l10n.developerSettingsPreview),
-                subtitle: Text(l10n.developerSettingsPreviewHint),
-                trailing: const AnxLineIcon(AnxGlyph.forward),
-                onTap: () => Navigator.of(context).push(
-                  CupertinoPageRoute<void>(
-                    builder: (_) => AnxSettingsPreview(ink: Prefs().eInkMode),
-                  ),
-                ),
+                onTap: () {
+                  final color = Theme.of(context).colorScheme.primary;
+                  Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) => ReaderPagesPreview(
+                        ink: Prefs().eInkMode,
+                        seedColor: color,
+                      ),
+                    ),
+                  );
+                },
               ),
               ListTile(
                 leading: const AnxLineIcon(AnxGlyph.sliders),

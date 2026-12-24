@@ -5,7 +5,12 @@ import 'theme.dart';
 /// The host owns the image. Sampling it avoids screen captures and works
 /// with CanvasKit as well as Impeller. It must cover the whole control group.
 class AnxBackdrop extends InheritedWidget {
-  const AnxBackdrop({required this.image, required this.program, required super.child, super.key});
+  const AnxBackdrop({
+    required this.image,
+    required this.program,
+    required super.child,
+    super.key,
+  });
   final ui.Image image;
   final ui.FragmentProgram program;
 
@@ -27,14 +32,20 @@ class LensTouch extends InheritedWidget {
 enum Finish { primary, neutral, inset, handle }
 
 class AnxSurface extends StatelessWidget {
-  const AnxSurface({this.finish = Finish.neutral, required this.child, super.key});
+  const AnxSurface({
+    this.finish = Finish.neutral,
+    required this.child,
+    super.key,
+  });
   final Finish finish;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
-    final backdrop = s.liquid ? context.dependOnInheritedWidgetOfExactType<AnxBackdrop>() : null;
+    final backdrop = s.liquid
+        ? context.dependOnInheritedWidgetOfExactType<AnxBackdrop>()
+        : null;
     final primary = finish == Finish.primary;
     final inset = finish == Finish.inset;
     final handle = finish == Finish.handle;
@@ -53,7 +64,7 @@ class AnxSurface extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: backdrop == null ? base : null,
-        borderRadius: BorderRadius.circular(100),
+        borderRadius: s.corners(100, scale: handle ? .68 : .82),
         border: s.ink ? Border.all(color: s.text, width: 1.45) : null,
         boxShadow: s.ink || inset
             ? null
@@ -75,7 +86,7 @@ class AnxSurface extends StatelessWidget {
           : DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(100),
+                borderRadius: s.corners(100, scale: handle ? .68 : .82),
                 border: s.ink || inset
                     ? null
                     : Border.all(
@@ -96,7 +107,11 @@ class AnxSurface extends StatelessWidget {
 }
 
 class _Lens extends StatefulWidget {
-  const _Lens({required this.backdrop, required this.tint, required this.child});
+  const _Lens({
+    required this.backdrop,
+    required this.tint,
+    required this.child,
+  });
   final AnxBackdrop backdrop;
   final Color tint;
   final Widget child;
@@ -124,7 +139,8 @@ class _LensState extends State<_Lens> {
   @override
   Widget build(BuildContext context) {
     final touch = context.dependOnInheritedWidgetOfExactType<LensTouch>();
-    final origin = context.getElementForInheritedWidgetOfExactType<AnxBackdrop>()!;
+    final origin = context
+        .getElementForInheritedWidgetOfExactType<AnxBackdrop>()!;
     return CustomPaint(
       painter: _GlassPainter(
         context,

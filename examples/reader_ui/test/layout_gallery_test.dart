@@ -1,9 +1,7 @@
 import 'package:anx_reader_ui/anx_ui.dart';
-import 'package:anx_reader_ui/cover.dart';
 import 'package:anx_reader_ui/icon_catalog.dart';
 import 'package:anx_reader_ui/icon_sources.dart';
 import 'package:anx_reader_ui/l10n/generated/strings.dart';
-import 'package:anx_reader_ui/layout_preview.dart';
 import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart';
 import 'package:flutter/material.dart';
@@ -55,45 +53,6 @@ void main() {
       'AnxSans',
     )..addFont(rootBundle.load('assets/Sans.ttf'))).load(),
   );
-  for (final width in [320.0, 390.0, 1024.0]) {
-    testWidgets('Density, grid, filters, search and progress at $width', (
-      t,
-    ) async {
-      await demo(
-        t,
-        const ShelfLayoutPreview(),
-        width: width,
-        scale: width == 320 ? 1.5 : 1,
-      );
-      final covers = find.byType(SampleCover);
-      expect(covers, findsNWidgets(9));
-      expect(t.getSize(covers.first).height, 64);
-      await press(t, 'Compact');
-      expect(t.getSize(covers.first).height, 52);
-      await press(t, 'Spacing guides');
-      expect(find.textContaining('Margin 12'), findsOneWidget);
-      await press(t, 'Grid');
-      expect(t.getTopLeft(covers.first).dy, t.getTopLeft(covers.at(1)).dy);
-      await press(t, 'Saved');
-      expect(covers, findsNWidgets(3));
-      await press(t, 'Saved · Tidal Letters');
-      expect(covers, findsNWidgets(2));
-      await press(t, 'All');
-      await press(t, 'Search');
-      await t.enterText(find.byType(EditableText), 'not in library');
-      await t.pumpAndSettle();
-      expect(find.text('No matches'), findsOneWidget);
-      await press(t, 'Clear filters');
-      await press(t, 'List');
-      await press(t, 'Tidal Letters · 64%');
-      await press(t, 'Expand sheet');
-      await press(t, 'Harbour');
-      await press(t, 'Done');
-      expect(named('Tidal Letters · 7%'), findsOneWidget);
-      expect(t.takeException(), isNull);
-    });
-  }
-
   testWidgets('Grouped inputs stay linked in all three columns', (t) async {
     await demo(t, const PreviewPage(), width: 1120, zh: true);
     await press(t, '列表与输入');

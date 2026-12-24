@@ -11,12 +11,14 @@ class AnxSearchField extends StatefulWidget {
   const AnxSearchField({
     required this.query,
     this.strokeWidth = 1.75,
+    this.autofocus = false,
     required this.hint,
     required this.clearLabel,
     required this.onChanged,
     super.key,
   });
   final String query, hint, clearLabel;
+  final bool autofocus;
   final double strokeWidth;
   final ValueChanged<String> onChanged;
   @override
@@ -53,6 +55,7 @@ class _AnxSearchFieldState extends State<AnxSearchField> {
         constraints: const BoxConstraints(minHeight: 48),
         child: CupertinoTextField(
           controller: input,
+          autofocus: widget.autofocus,
           focusNode: focus,
           onChanged: widget.onChanged,
           onTapOutside: (_) => focus.unfocus(),
@@ -73,7 +76,7 @@ class _AnxSearchFieldState extends State<AnxSearchField> {
                   : s.line,
               width: focus.hasFocus ? 2 : 1,
             ),
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: s.corners(24, scale: .8),
           ),
           prefix: Padding(
             padding: const EdgeInsetsDirectional.only(start: 14),

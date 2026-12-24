@@ -1,65 +1,66 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
-
+import 'l10n/generated/strings.dart';
 import 'widgets/theme.dart';
 
-/// A deterministic set of small editorial covers for layout testing.
-class SampleCover extends StatelessWidget {
-  const SampleCover(this.index, this.title, {super.key});
+/// Small print jackets. Keep their proportions independent of UI text scale.
+class BookJacket extends StatelessWidget {
+  const BookJacket(this.index, {super.key});
   final int index;
-  final String title;
   @override
   Widget build(BuildContext context) {
-    final ink = AnxTheme.of(context).ink;
+    final s = AnxTheme.of(context);
+    final l = Strings.of(context);
+    final radius = s.corners(9, scale: .31);
+    final fg = s.ink ? const Color(0xff111111) : const Color(0xfffffaea);
     return AspectRatio(
-      aspectRatio: .72,
+      aspectRatio: .70,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          boxShadow: ink
+          borderRadius: radius,
+          boxShadow: s.ink
               ? null
-              : const [
+              : [
                   BoxShadow(
-                    color: Color(0x25102239),
-                    offset: Offset(1, 4),
-                    blurRadius: 8,
+                    color: const Color(0xff1c2528).withValues(alpha: .18),
+                    blurRadius: 9,
+                    offset: const Offset(1, 4),
                   ),
                 ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: CustomPaint(
-            painter: _CoverArt(index, ink),
-            child: FittedBox(
-              child: SizedBox(
-                width: 144,
-                height: 200,
+          borderRadius: radius,
+          child: FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: 140,
+              height: 200,
+              child: CustomPaint(
+                painter: _JacketArt(index, s.ink),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 10, 0),
+                  padding: const EdgeInsets.fromLTRB(15, 21, 10, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'ANX   /   0${index + 1}',
-                        style: type(
-                          8,
-                          weight: 700,
-                          spacing: 1,
-                          color: const Color(0xffffffff),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          title,
-                          style: type(
-                            20,
-                            weight: 750,
-                            spacing: -.25,
-                            color: const Color(0xffffffff),
-                          ),
+                          l.books.split(',')[index],
+                          textScaler: TextScaler.noScaling,
+                          style: type(23, weight: 720, spacing: 1, color: fg),
                         ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        l.authors.split(',')[index],
+                        textScaler: TextScaler.noScaling,
+                        style: type(10, spacing: 1, color: fg),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'ANX     0${index + 1}',
+                        textScaler: TextScaler.noScaling,
+                        style: type(8, weight: 700, spacing: 1.5, color: fg),
                       ),
                     ],
                   ),
@@ -73,125 +74,187 @@ class SampleCover extends StatelessWidget {
   }
 }
 
-class _CoverArt extends CustomPainter {
-  const _CoverArt(this.index, this.ink);
+class _JacketArt extends CustomPainter {
+  const _JacketArt(this.index, this.ink);
   final int index;
   final bool ink;
   static const colors = [
-    [0xff193f7e, 0xff69c4dc, 0xffffcd86],
-    [0xff194d41, 0xff95bf81, 0xffeddf9d],
-    [0xffb54630, 0xffed9363, 0xffffdfa4],
-    [0xff35346b, 0xff9e8bdb, 0xfff0dcbe],
-    [0xff94482a, 0xffe2b37b, 0xffffede0],
-    [0xff123a51, 0xff73a1c7, 0xffd0e9fc],
-    [0xff792747, 0xffffb58f, 0xfffeead7],
-    [0xff18695c, 0xff9ebac5, 0xffffd899],
-    [0xff35402f, 0xff87ac77, 0xffece5b7],
+    [0xff133e57, 0xff4998a8, 0xfffbd18c],
+    [0xff204c38, 0xff8cb687, 0xffdfe9ad],
+    [0xff8d3525, 0xffe6794d, 0xffffd983],
+    [0xff302852, 0xff867bbd, 0xfff7cd8c],
+    [0xffb05322, 0xfff29748, 0xffffe8c4],
+    [0xff132e44, 0xff507899, 0xffbaf6eb],
+    [0xff5e3c61, 0xffbd86a9, 0xffffd4bd],
+    [0xff12605d, 0xff55a897, 0xffffda92],
+    [0xff544030, 0xffb3825a, 0xffefd1a8],
   ];
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 144, size.height / 200);
-    final palette = colors[index];
-    final bg = ink ? const Color(0xff000000) : Color(palette[0]);
-    final mid = ink ? const Color(0xffffffff) : Color(palette[1]);
-    final sun = ink ? mid : Color(palette[2]);
-    final brush = Paint()..color = bg;
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 144, 200), brush);
-    switch (index % 5) {
-      case 0:
-        canvas.drawCircle(const Offset(95, 113), 26, brush..color = sun);
-        for (int i = 0; i < 10; i++) {
-          final y = 133.0 + i * 8;
-          canvas.drawPath(
-            Path()
-              ..moveTo(-4, y)
-              ..cubicTo(45, y - 55 + i * 3, 100, y + 56 - i * 6, 150, y - 12),
-            brush
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 4
-              ..color = mid,
-          );
+  void paint(Canvas c, Size size) {
+    final bg = ink ? const Color(0xffffffff) : Color(colors[index][0]);
+    final mid = ink ? const Color(0xffbbbbbb) : Color(colors[index][1]);
+    final sun = ink ? const Color(0xff141414) : Color(colors[index][2]);
+    final brush = Paint();
+    c.drawRect(Offset.zero & size, brush..color = bg);
+    if (index == 0 || index == 5 || index == 8) {
+      c.drawCircle(
+        Offset(index == 0 ? 97 : 61, 106),
+        index == 0 ? 24 : 31,
+        brush..color = sun,
+      );
+      for (int k = 0; k < 6; k++) {
+        final path = Path()..moveTo(-6, 215);
+        for (int i = -1; i <= 30; i++) {
+          final x = i * 5.0;
+          final y =
+              116 +
+              k * 13 +
+              math.cos(i / 6.5 + k * 2) * 13 +
+              math.sin(i / 2.2 + k) * 3;
+          path.lineTo(x, y);
         }
-      case 1:
-        for (final side in [-1, 1]) {
-          for (int i = 0; i < 5; i++) {
-            final y = 110.0 + i * 24 + (side == 1 ? 7 : 0);
-            canvas.drawPath(
-              Path()
-                ..moveTo(72, y)
-                ..quadraticBezierTo(
-                  74 + side * 34,
-                  y - 1,
-                  72 + side * 60,
-                  y - 38,
-                )
-                ..quadraticBezierTo(74 + side * 13, y - 34, 72, y)
-                ..close(),
-              brush..color = i == 2 && side == 1 ? sun : mid,
-            );
-          }
-        }
-      case 2:
-        canvas.drawCircle(const Offset(42, 105), 24, brush..color = sun);
-        for (int i = 0; i < 6; i++) {
-          final y = 147.0 - ((i * 5) % 7) * 11;
-          canvas.drawRect(
-            Rect.fromLTWH(i * 25.0, y, 22, 150),
-            brush..color = mid,
-          );
-          for (int k = 0; k < 7; k++) {
-            canvas.drawRect(
-              Rect.fromLTWH(i * 25 + 5, y + 6 + 12 * k, 12, 4),
-              brush..color = bg,
-            );
-          }
-        }
-      case 3:
-        canvas.drawCircle(const Offset(73, 132), 42, brush..color = mid);
-        canvas.drawCircle(const Offset(92, 114), 38, brush..color = bg);
-        canvas.save();
-        canvas.translate(73, 132);
-        canvas.rotate(-.45);
-        canvas.drawOval(
-          Rect.fromCenter(center: Offset.zero, width: 161, height: 38),
-          brush
-            ..color = sun
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2,
+        path
+          ..lineTo(150, 215)
+          ..close();
+        c.drawPath(path, brush..color = Color.lerp(mid, bg, k / 5)!);
+      }
+    } else if (index == 1) {
+      for (int i = 0; i < 9; i++) {
+        c.save();
+        c.translate(70 - i * 5, 175 - i * 9);
+        c.rotate((i.isEven ? 1 : -1) * (1.2 - i * .06));
+        c.drawPath(
+          Path()
+            ..moveTo(0, 0)
+            ..quadraticBezierTo(-24, -39, 0, -60)
+            ..quadraticBezierTo(22, -25, 0, 0),
+          brush..color = i % 3 == 0 ? sun : mid,
         );
-        canvas.restore();
-        for (final p in [
-          const Offset(66, 108),
-          const Offset(110, 68),
-          const Offset(30, 177),
-        ]) {
-          canvas.drawCircle(p, 3, brush..style = PaintingStyle.fill);
-        }
-      case 4:
-        for (int i = 0; i < 11; i++) {
-          canvas.drawArc(
-            Rect.fromCircle(
-              center: const Offset(78, 175),
-              radius: 100.0 - i * 8,
-            ),
-            math.pi,
-            math.pi,
-            false,
-            brush
-              ..style = PaintingStyle.stroke
-              ..color = i == 5 ? sun : mid
-              ..strokeWidth = 4,
+        c.restore();
+      }
+      c.drawLine(
+        const Offset(78, 191),
+        const Offset(21, 80),
+        brush
+          ..color = sun
+          ..strokeWidth = 1.5,
+      );
+    } else if (index == 2) {
+      c.drawCircle(const Offset(85, 97), 32, brush..color = sun);
+      for (int i = 0; i < 9; i++) {
+        final top = 119.0 + math.sin(i * 7) * 29;
+        c.drawRect(
+          Rect.fromLTWH(i * 17 - 5, top, 17, 100),
+          brush..color = i.isEven ? mid : bg,
+        );
+        for (int j = 0; j < 4; j++) {
+          c.drawRect(
+            Rect.fromLTWH(i * 17, top + 6 + j * 10, 4, 4),
+            brush..color = j % 3 == 1 ? sun : bg,
           );
         }
+      }
+    } else if (index == 4) {
+      c.drawCircle(const Offset(70, 131), 48, brush..color = sun);
+      for (int i = 0; i < 9; i++) {
+        final x = 15.0 + i * 8;
+        c.drawPath(
+          Path()
+            ..moveTo(x, 200)
+            ..lineTo(80.0 + i * 6, 73)
+            ..lineTo(85.0 + i * 6, 73)
+            ..lineTo(x + 6, 200)
+            ..close(),
+          brush..color = i.isEven ? mid : bg,
+        );
+      }
+    } else if (index == 7) {
+      c.drawCircle(const Offset(98, 96), 22, brush..color = sun);
+      for (int i = 0; i < 12; i++) {
+        final y = 127.0 + i * 5;
+        c.drawLine(
+          Offset(0, y),
+          Offset(140, y),
+          brush
+            ..strokeWidth = 2
+            ..color = mid,
+        );
+      }
+      c.drawPath(
+        Path()
+          ..moveTo(8, 132)
+          ..quadraticBezierTo(48, 63, 91, 142)
+          ..lineTo(15, 142)
+          ..close(),
+        brush..color = mid,
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(60, 162)
+          ..lineTo(98, 155)
+          ..lineTo(140, 161)
+          ..close(),
+        brush..color = sun,
+      );
+    } else if (index == 3) {
+      c.drawCircle(const Offset(72, 130), 40, brush..color = mid);
+      c.drawCircle(const Offset(89, 111), 35, brush..color = bg);
+      for (int i = 0; i < 24; i++) {
+        c.drawCircle(
+          Offset((i * 39) % 139 + 1, 67 + (i * 77) % 104),
+          i % 5 == 0 ? 2.1 : 1,
+          brush..color = sun,
+        );
+      }
+      c.save();
+      c.translate(70, 128);
+      c.rotate(-.42);
+      c.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 144, height: 27),
+        brush
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+      c.restore();
+    } else {
+      for (int i = 0; i < 16; i++) {
+        final d = i * 6.0;
+        c.drawPath(
+          Path()
+            ..moveTo(-5, 172 - d)
+            ..cubicTo(45, 195 - d, 78, 32 + d, 150, 116 + d),
+          brush
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = i % 4 == 0 ? sun : mid,
+        );
+      }
     }
-    if (!ink) {
-      canvas.drawRect(
-        const Rect.fromLTWH(0, 0, 6, 200),
-        Paint()..color = const Color(0x28000000),
+    if (ink) {
+      c.drawRect(
+        const Rect.fromLTWH(.8, .8, 138.4, 198.4),
+        brush
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = sun,
+      );
+    } else {
+      c.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [
+              Color(0x32000000),
+              Color(0x1bffffff),
+              Color(0x29000000),
+              Color(0x00000000),
+            ],
+            stops: [0, .03, .05, .09],
+          ).createShader(Offset.zero & size),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_CoverArt old) => index != old.index || ink != old.ink;
+  bool shouldRepaint(_JacketArt old) => old.index != index || old.ink != ink;
 }

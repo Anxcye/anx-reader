@@ -100,7 +100,7 @@ class _AnxPressState extends State<AnxPress> {
                     color: hover && enabled && !style.ink
                         ? style.accent.withValues(alpha: .055)
                         : null,
-                    borderRadius: BorderRadius.circular(widget.radius),
+                    borderRadius: style.corners(widget.radius),
                     border: focus
                         ? Border.all(color: style.accent, width: 2)
                         : null,
@@ -251,7 +251,7 @@ class AnxSwitch extends StatelessWidget {
                       s.accent,
                       t,
                     ),
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: s.corners(22, scale: .8),
                     border: s.ink
                         ? Border.all(color: s.text, width: 1.4)
                         : null,
@@ -266,7 +266,7 @@ class AnxSwitch extends StatelessWidget {
                           )
                         : DecoratedBox(
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: s.corners(18, scale: .63),
                               color: s.ink && !value
                                   ? s.text
                                   : const Color(0xffffffff),

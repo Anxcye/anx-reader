@@ -118,7 +118,7 @@ class _AnxSnapSheetState extends State<AnxSnapSheet> {
           return DecoratedBox(
             key: const ValueKey('sheetBody'),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: s.corners(32),
               boxShadow: s.ink
                   ? null
                   : const [
@@ -130,14 +130,14 @@ class _AnxSnapSheetState extends State<AnxSnapSheet> {
                     ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: s.corners(32),
               child: BackdropFilter(
                 enabled: s.liquid,
                 filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: s.corners(32),
                     border: Border.all(
                       color: s.ink
                           ? s.text
