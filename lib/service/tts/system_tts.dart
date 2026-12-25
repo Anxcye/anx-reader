@@ -211,9 +211,12 @@ class SystemTts extends BaseTts {
     await flutterTts.setSpeechRate(rate);
     await flutterTts.setPitch(pitch);
 
-    // Apply the saved voice model
-    final selectedVoice = SystemTtsProvider().resolveVoice(null);
-    await _applyVoice(selectedVoice);
+    // Apply the saved voice model when one is configured; otherwise fall back
+    // to the OS default voice instead of throwing via resolveVoice().
+    final selectedVoice = SystemTtsProvider().getSelectedVoice();
+    if (selectedVoice.isNotEmpty) {
+      await _applyVoice(selectedVoice);
+    }
 
     await flutterTts.speak(_currentVoiceText!);
 

@@ -76,6 +76,7 @@ class Prefs extends ChangeNotifier {
   static const String _statisticsDashboardTilesKey = 'statisticsDashboardTiles';
   static const String _enabledAiToolsKey = 'enabledAiTools';
   static const String _userPromptsKey = 'userPrompts';
+  static const String _useNativeBookEngineKey = 'useNativeBookEngine';
 
   Future<void> initPrefs() async {
     prefs = await SharedPreferences.getInstance();
@@ -1833,6 +1834,17 @@ class Prefs extends ChangeNotifier {
     final engines = List<SearchEngine>.from(customSearchEngines);
     engines.add(engine);
     customSearchEngines = engines;
+  }
+
+  /// Feature toggle for the pure-Dart book content & background TTS engine
+  /// (Phase 1 rollout). Defaults to false until PR 2-4 wire up the full engine.
+  bool get useNativeBookEngine {
+    return prefs.getBool(_useNativeBookEngineKey) ?? false;
+  }
+
+  set useNativeBookEngine(bool value) {
+    prefs.setBool(_useNativeBookEngineKey, value);
+    notifyListeners();
   }
 
   void deleteCustomSearchEngine(String id) {
