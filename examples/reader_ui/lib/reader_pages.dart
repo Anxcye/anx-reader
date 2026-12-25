@@ -304,11 +304,10 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
         .36,
         Text(l.tryDesign, style: type(16, color: s.secondary)),
       ),
-      PreviewSheet.sort => (l.sort, .57, const ShelfSorting()),
       PreviewSheet.tags => (l.filterTags, .52, const TagFilters()),
       PreviewSheet.importBook => (
         l.importPreview,
-        .48,
+        .56,
         SampleImport(
           onSelect: (i) {
             data.change(() {

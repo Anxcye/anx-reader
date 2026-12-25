@@ -6,7 +6,7 @@ import '../widgets/theme.dart' show type;
 
 enum ReaderPage { shelf, statistics, settings }
 
-enum PreviewSheet { book, design, tags, sort, more, about, importBook }
+enum PreviewSheet { book, design, tags, more, about, importBook }
 
 /// This state belongs to a single preview route. No storage or services.
 class PreviewData extends ChangeNotifier {

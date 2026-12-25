@@ -1,0 +1,229 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'theme.dart';
+
+typedef AnxPopoverBuilder =
+    Widget Function(BuildContext context, VoidCallback action);
+
+/// Keeps the trigger in the page and the menu in the same route's overlay.
+/// Position and available height are recalculated on scroll or window resize.
+class AnxPopover extends StatefulWidget {
+  const AnxPopover({
+    required this.anchorBuilder,
+    required this.contentBuilder,
+    required this.dismissLabel,
+    required this.label,
+    this.width = 274,
+    this.preferredHeight = 360,
+    super.key,
+  });
+  final AnxPopoverBuilder anchorBuilder, contentBuilder;
+  final String dismissLabel, label;
+  final double width, preferredHeight;
+
+  @override
+  State<AnxPopover> createState() => _AnxPopoverState();
+}
+
+class _AnxPopoverState extends State<AnxPopover>
+    with SingleTickerProviderStateMixin {
+  final _portal = OverlayPortalController();
+  final _scope = FocusScopeNode(
+    traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+  );
+  FocusNode? _restore;
+  late final AnimationController _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 230),
+      reverseDuration: const Duration(milliseconds: 145),
+    );
+  }
+
+  bool _closing = false;
+
+  void _show() {
+    if (_portal.isShowing) return;
+    _restore = FocusManager.instance.primaryFocus;
+    _closing = false;
+    setState(_portal.show);
+    if (AnxTheme.of(context).motion) {
+      _animation.forward(from: 0);
+    } else {
+      _animation.value = 1;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _portal.isShowing && !_closing) _scope.nextFocus();
+    });
+  }
+
+  void _hide() {
+    if (_closing || !_portal.isShowing) return;
+    _closing = true;
+    void finish() {
+      if (!mounted) return;
+      setState(_portal.hide);
+      if (_restore?.context != null) _restore?.requestFocus();
+      _restore = null;
+    }
+
+    if (AnxTheme.of(context).motion) {
+      _animation.reverse().then((_) => finish());
+    } else {
+      finish();
+    }
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    _scope.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_portal.isShowing,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) _hide();
+    },
+    child: OverlayPortal.overlayChildLayoutBuilder(
+      controller: _portal,
+      overlayChildBuilder: _overlay,
+      child: widget.anchorBuilder(context, _show),
+    ),
+  );
+
+  Widget _overlay(BuildContext context, OverlayChildLayoutInfo info) {
+    final s = AnxTheme.of(context);
+    final anchor = MatrixUtils.transformRect(
+      info.childPaintTransform,
+      Offset.zero & info.childSize,
+    );
+    final size = info.overlaySize;
+    // SafeArea removes padding for descendants, but this child lives in the overlay.
+    final media = MediaQueryData.fromView(View.of(context));
+    final inset = media.padding + media.viewInsets + const EdgeInsets.all(12);
+    final width = math.min(
+      widget.width,
+      math.max(0.0, size.width - inset.horizontal),
+    );
+    final right = Directionality.of(context) == TextDirection.ltr;
+    final left = (right ? anchor.right - width : anchor.left).clamp(
+      inset.left,
+      math.max(inset.left, size.width - inset.right - width),
+    );
+    const gap = 7.0;
+    final below = size.height - inset.bottom - anchor.bottom - gap;
+    final above = anchor.top - gap - inset.top;
+    final flip = below < widget.preferredHeight && above > below;
+    final maxHeight = math.max(0.0, flip ? above : below);
+    final pivot = Alignment(
+      (2 * (anchor.center.dx - left) / math.max(1, width) - 1).clamp(-1.0, 1.0),
+      flip ? 1 : -1,
+    );
+    final radius = s.corners(23);
+    final menu = Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      label: widget.label,
+      explicitChildNodes: true,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): _hide,
+          const SingleActivator(LogicalKeyboardKey.arrowDown): _scope.nextFocus,
+          const SingleActivator(LogicalKeyboardKey.arrowUp):
+              _scope.previousFocus,
+        },
+        child: FocusScope(
+          node: _scope,
+          autofocus: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: s.ink
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: const Color(
+                          0xff00091c,
+                        ).withValues(alpha: s.dark ? .28 : .12),
+                        blurRadius: 32,
+                        offset: const Offset(0, 10),
+                      ),
+                      const BoxShadow(
+                        color: Color(0x0c061327),
+                        blurRadius: 5,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                enabled: s.liquid,
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: s.liquid ? s.panel.withValues(alpha: .89) : s.panel,
+                    border: Border.all(color: s.line, width: s.ink ? 1.4 : 1),
+                    borderRadius: radius,
+                  ),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsets.all(9),
+                    child: widget.contentBuilder(context, _hide),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ModalBarrier(
+          onDismiss: _hide,
+          semanticsLabel: widget.dismissLabel,
+          color: s.ink ? null : const Color(0x09041528),
+        ),
+        Positioned(
+          left: left.toDouble(),
+          width: width,
+          top: flip ? null : anchor.bottom + gap,
+          bottom: flip ? size.height - anchor.top + gap : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: !s.motion
+                ? menu
+                : AnimatedBuilder(
+                    animation: _animation,
+                    child: menu,
+                    builder: (_, child) {
+                      final t = AnxMotion.settle.transform(_animation.value);
+                      return Opacity(
+                        opacity: t,
+                        child: Transform.scale(
+                          alignment: pivot,
+                          scale: .88 + .12 * t,
+                          child: child,
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -68,6 +68,35 @@ void main() {
     expect(cards, findsNothing);
   });
 
+  testWidgets(
+    'messages follow the vertical drag and settle without disabling swipe',
+    (t) async {
+      await gallery(t, Display.soft);
+      for (var i = 0; i < 3; i++) {
+        await t.tap(action('叠放消息'));
+        await t.pumpAndSettle();
+      }
+      final oldest = find.textContaining('风起');
+      final first = find.textContaining('盐与雾');
+      final y = t.getCenter(oldest).dy;
+      final finger = await t.startGesture(t.getCenter(first));
+      await finger.moveBy(const Offset(0, -48));
+      await t.pump();
+      expect(y - t.getCenter(oldest).dy, inInclusiveRange(35, 60));
+      await finger.moveBy(const Offset(0, -60));
+      await finger.up();
+      await t.pumpAndSettle();
+      expect(action('撤销').hitTestable(), findsNWidgets(3));
+      await t.drag(oldest, const Offset(0, 125));
+      await t.pumpAndSettle();
+      expect(action('撤销').hitTestable(), findsOneWidget);
+      await t.drag(first, const Offset(-240, 0));
+      await t.pumpAndSettle();
+      expect(first, findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('ink and motion-off remove notification animations immediately', (
     t,
   ) async {

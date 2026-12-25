@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/widgets.dart';
 import '../l10n/generated/strings.dart';
 import 'controls.dart';
@@ -30,6 +31,20 @@ class _Message {
 class AnxToasterState extends State<AnxToaster> {
   final List<_Message> _stack = [];
   Timer? _timer;
+  double? _drag;
+
+  void _endDrag({double velocity = 0, bool cancel = false}) {
+    final spread = _drag;
+    if (spread == null) return;
+    setState(() {
+      _drag = null;
+      if (!cancel && _active.length > 1) {
+        _open = velocity.abs() > 350 ? velocity < 0 : spread >= .5;
+      }
+    });
+    _restart();
+  }
+
   bool _open = false, _pressed = false, _hover = false;
   bool _accessible = false, _motion = false;
   Iterable<_Message> get _active => _stack.where((m) => !m.leaving);
@@ -38,6 +53,7 @@ class AnxToasterState extends State<AnxToaster> {
     _timer?.cancel();
     setState(() {
       _stack.clear();
+      _drag = null;
       _open = _hover = _pressed = false;
     });
   }
@@ -70,7 +86,10 @@ class AnxToasterState extends State<AnxToaster> {
       } else {
         _stack.remove(m);
       }
-      if (_active.length < 2) _open = false;
+      if (_active.length < 2) {
+        _open = false;
+        _drag = null;
+      }
       _hover = _pressed = false;
     });
     _restart();
@@ -98,6 +117,8 @@ class AnxToasterState extends State<AnxToaster> {
     final height =
         MediaQuery.textScalerOf(context).scale(14).clamp(14.0, 30.0) + 46.0;
     final active = _active.toList();
+    final spreadTarget = _open ? 1.0 : 0.0;
+    final dragging = _motion && _drag != null;
     Widget card(_Message m) {
       final index = active.indexOf(m);
       final behind = index > 0 && !_open;
@@ -235,7 +256,7 @@ class AnxToasterState extends State<AnxToaster> {
         child: AnxTween(
           (index < 0 ? _stack.indexOf(m) : index).toDouble(),
           (depth) => AnxTween(
-            _open ? 1 : 0,
+            dragging ? _drag! : spreadTarget,
             (spread) => Padding(
               padding: EdgeInsets.only(
                 bottom: depth * (10 + (height - 1) * spread),
@@ -255,7 +276,7 @@ class AnxToasterState extends State<AnxToaster> {
                 ),
               ),
             ),
-            ms: 365,
+            ms: dragging ? 0 : 365,
           ),
           ms: 365,
         ),
@@ -296,12 +317,38 @@ class AnxToasterState extends State<AnxToaster> {
                       },
                       onPointerCancel: (_) {
                         _pressed = false;
+                        _endDrag(cancel: true);
                         _restart();
                       },
-                      child: Stack(
-                        fit: StackFit.expand,
-                        clipBehavior: Clip.none,
-                        children: [for (final m in _stack.reversed) card(m)],
+                      child: GestureDetector(
+                        dragStartBehavior: DragStartBehavior.down,
+                        onVerticalDragStart: active.length < 2
+                            ? null
+                            : (_) {
+                                _drag = spreadTarget;
+                              },
+                        onVerticalDragUpdate: active.length < 2
+                            ? null
+                            : (event) {
+                                if (_drag == null) return;
+                                _drag =
+                                    (_drag! -
+                                            event.delta.dy /
+                                                (height * (active.length - 1)))
+                                        .clamp(0.0, 1.0);
+                                if (_motion) setState(() {});
+                              },
+                        onVerticalDragEnd: active.length < 2
+                            ? null
+                            : (event) => _endDrag(
+                                velocity: event.primaryVelocity ?? 0,
+                              ),
+                        onVerticalDragCancel: () => _endDrag(cancel: true),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          clipBehavior: Clip.none,
+                          children: [for (final m in _stack.reversed) card(m)],
+                        ),
                       ),
                     ),
                   ),

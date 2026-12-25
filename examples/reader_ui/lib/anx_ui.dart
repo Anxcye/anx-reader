@@ -7,3 +7,7 @@ export 'widgets/line_icon.dart';
 export 'widgets/fields.dart';
 export 'widgets/number.dart';
 export 'widgets/toast.dart';
+export 'widgets/popover.dart';
+export 'widgets/carousel.dart';
+export 'widgets/reorder.dart';
+export 'widgets/bar_chart.dart';

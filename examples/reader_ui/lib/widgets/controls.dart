@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'line_icon.dart';
@@ -30,9 +31,57 @@ class AnxPress extends StatefulWidget {
   State<AnxPress> createState() => _AnxPressState();
 }
 
-class _AnxPressState extends State<AnxPress> {
+class _AnxPressState extends State<AnxPress>
+    with SingleTickerProviderStateMixin {
   bool down = false, hover = false, focus = false;
   Offset point = Offset.zero;
+  AnimationController? _pressure;
+
+  void _press() {
+    if (_pressure == null) {
+      setState(() => _pressure = AnimationController.unbounded(vsync: this));
+    }
+    down = true;
+    _pressure!.animateTo(
+      1,
+      duration: const Duration(milliseconds: 82),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _release({bool cancel = false}) {
+    if (!down) return;
+    down = false;
+    final controller = _pressure!;
+    // A quick tap can begin and end between two vsyncs. Keep that tap visible,
+    // but never synthesize a pulse if the enclosing scroll view won the drag.
+    final start = cancel ? controller.value : controller.value.clamp(.58, 1.0);
+    controller.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 560, damping: 34),
+        start,
+        0,
+        0,
+        snapToEnd: true,
+        tolerance: const Tolerance(distance: .001, velocity: .04),
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!AnxTheme.of(context).motion) {
+      down = false;
+      _pressure?.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pressure?.dispose();
+    super.dispose();
+  }
 
   void light(PointerEvent event) {
     final size = context.size!;
@@ -70,6 +119,10 @@ class _AnxPressState extends State<AnxPress> {
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
+              if (style.motion) {
+                _press();
+                _release();
+              }
               widget.onTap?.call();
               return null;
             },
@@ -79,41 +132,43 @@ class _AnxPressState extends State<AnxPress> {
           onPointerDown: enabled && style.motion
               ? (e) {
                   if (style.liquid) light(e);
-                  setState(() => down = true);
+                  _press();
                 }
               : null,
-          onPointerMove: enabled && style.motion && style.liquid ? light : null,
-          onPointerUp: (_) {
-            if (down) setState(() => down = false);
-          },
-          onPointerCancel: (_) {
-            if (down) setState(() => down = false);
-          },
+          onPointerMove: enabled && style.motion && style.liquid
+              ? (e) {
+                  if (down) light(e);
+                }
+              : null,
+          onPointerUp: (_) => _release(),
+          onPointerCancel: (_) => _release(cancel: true),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
-            onTapCancel: () {
-              if (down) setState(() => down = false);
-            },
-            child: AnxTween(
-              enabled && down && style.motion ? 1 : 0,
-              (t) => Transform.scale(
-                scale: 1 - t * (style.liquid ? .047 : .032),
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    color: hover && enabled && !style.ink
-                        ? style.accent.withValues(alpha: .055)
-                        : null,
-                    borderRadius: style.corners(widget.radius),
-                    border: focus
-                        ? Border.all(color: style.accent, width: 2)
-                        : null,
+            onTapCancel: () => _release(cancel: true),
+            child: AnimatedBuilder(
+              animation: _pressure ?? const AlwaysStoppedAnimation(0.0),
+              builder: (context, _) {
+                final t = style.motion && enabled
+                    ? _pressure?.value ?? 0.0
+                    : 0.0;
+                return Transform.scale(
+                  scale: 1 - t * (style.liquid ? .051 : .036),
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      color: hover && enabled && !style.ink
+                          ? style.accent.withValues(alpha: .055)
+                          : null,
+                      borderRadius: style.corners(widget.radius),
+                      border: focus
+                          ? Border.all(color: style.accent, width: 2)
+                          : null,
+                    ),
+                    child: LensTouch(t.clamp(0, 1), point, child: widget.child),
                   ),
-                  child: LensTouch(t, point, child: widget.child),
-                ),
-              ),
-              ms: down ? 75 : 245,
+                );
+              },
             ),
           ),
         ),
@@ -165,29 +220,22 @@ class AnxButton extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: round ? 0 : 18),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null || glyph != null)
-                      AnxTween(
-                        selected == true ? 1 : 0,
-                        (t) => Transform.scale(
-                          scale: 1 + .48 * t * (1 - t),
-                          child: glyph == null
-                              ? Icon(icon, size: round ? 20 : 18, color: fg)
-                              : AnxLineIcon(
-                                  glyph!,
-                                  size: round ? 23 : 20,
-                                  color: fg,
-                                ),
-                        ),
-                      ),
-                    if (!round) ...[
-                      if (icon != null || glyph != null)
-                        const SizedBox(width: 8),
-                      Text(label, style: type(15, weight: 600, color: fg)),
+                child: AnxSwap(
+                  value: (label, glyph, icon, selected),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (glyph != null)
+                        AnxLineIcon(glyph!, size: round ? 23 : 20, color: fg)
+                      else if (icon != null)
+                        Icon(icon, size: round ? 20 : 18, color: fg),
+                      if (!round) ...[
+                        if (icon != null || glyph != null)
+                          const SizedBox(width: 8),
+                        Text(label, style: type(15, weight: 600, color: fg)),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -503,4 +551,50 @@ class AnxStepper extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Short, interruptible replacement for a changed label or glyph. The outgoing
+/// face is excluded from semantics while the new value comes into view.
+class AnxSwap extends StatelessWidget {
+  const AnxSwap({required this.value, required this.child, super.key});
+  final Object value;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AnxTheme.of(context).motion) return child;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 245),
+      reverseDuration: const Duration(milliseconds: 125),
+      switchInCurve: AnxMotion.settle,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: _transition,
+      layoutBuilder: (current, old) => Stack(
+        alignment: Alignment.center,
+        children: [
+          for (final entry in old)
+            ExcludeSemantics(child: IgnorePointer(child: entry)),
+          if (current != null) current,
+        ],
+      ),
+      child: KeyedSubtree(key: ValueKey(value), child: child),
+    );
+  }
+
+  static Widget _transition(Widget child, Animation<double> animation) =>
+      AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (_, child) {
+          final t = animation.value;
+          final leaving = animation.status == AnimationStatus.reverse;
+          return Opacity(
+            opacity: t,
+            child: FractionalTranslation(
+              translation: Offset(0, (leaving ? -.22 : .28) * (1 - t)),
+              child: Transform.scale(scale: .93 + .07 * t, child: child),
+            ),
+          );
+        },
+      );
 }

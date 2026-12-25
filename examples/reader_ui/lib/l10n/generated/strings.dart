@@ -1327,6 +1327,66 @@ abstract class Strings {
   /// In en, this message translates to:
   /// **'Title,Author,Last Read Time,Progress,Import Time'**
   String get sortFields;
+
+  /// No description provided for @interactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Gestures'**
+  String get interactions;
+
+  /// No description provided for @covers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers'**
+  String get covers;
+
+  /// No description provided for @reorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get reorder;
+
+  /// No description provided for @popover.
+  ///
+  /// In en, this message translates to:
+  /// **'Popover'**
+  String get popover;
+
+  /// No description provided for @chartSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart'**
+  String get chartSample;
+
+  /// No description provided for @importBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Import book'**
+  String get importBook;
+
+  /// No description provided for @previousBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous book'**
+  String get previousBook;
+
+  /// No description provided for @nextBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Next book'**
+  String get nextBook;
+
+  /// No description provided for @moveChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder chapter'**
+  String get moveChapter;
+
+  /// No description provided for @readingQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Play queue'**
+  String get readingQueue;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

@@ -631,6 +631,36 @@ class StringsZh extends Strings {
 
   @override
   String get sortFields => 'Title,Author,Last Read Time,Progress,Import Time';
+
+  @override
+  String get interactions => 'Gestures';
+
+  @override
+  String get covers => 'Covers';
+
+  @override
+  String get reorder => 'Reorder';
+
+  @override
+  String get popover => 'Popover';
+
+  @override
+  String get chartSample => 'Chart';
+
+  @override
+  String get importBook => 'Import book';
+
+  @override
+  String get previousBook => 'Previous book';
+
+  @override
+  String get nextBook => 'Next book';
+
+  @override
+  String get moveChapter => 'Reorder chapter';
+
+  @override
+  String get readingQueue => 'Play queue';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -1253,4 +1283,34 @@ class StringsZhCn extends StringsZh {
 
   @override
   String get sortFields => '书名,作者,上次阅读时间,阅读进度,导入时间';
+
+  @override
+  String get interactions => '交互';
+
+  @override
+  String get covers => '封面轮播';
+
+  @override
+  String get reorder => '拖拽排序';
+
+  @override
+  String get popover => '浮层菜单';
+
+  @override
+  String get chartSample => '图表';
+
+  @override
+  String get importBook => '导入书架';
+
+  @override
+  String get previousBook => '上一本';
+
+  @override
+  String get nextBook => '下一本';
+
+  @override
+  String get moveChapter => '调整顺序';
+
+  @override
+  String get readingQueue => '听书队列';
 }

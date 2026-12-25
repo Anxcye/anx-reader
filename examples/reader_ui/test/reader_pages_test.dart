@@ -185,7 +185,8 @@ void main() {
     await press(t, 'Close');
     await press(t, 'Close search');
     await press(t, 'Import sample');
-    await press(t, 'A Letter from Winter');
+    expect(find.text('A Letter from Winter'), findsWidgets);
+    await press(t, 'Import book');
     expect(data(t).library, contains(9));
     await press(t, 'Undo');
     expect(data(t).library, isNot(contains(9)));

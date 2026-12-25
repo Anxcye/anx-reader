@@ -6,7 +6,7 @@ import '../anx_ui.dart';
 import '../cover.dart';
 import '../home_layouts.dart';
 import '../l10n/generated/strings.dart';
-import '../widgets/theme.dart' show type, AnxTween;
+import '../widgets/theme.dart' show type;
 import 'design.dart';
 
 class StatisticsPage extends StatefulWidget {
@@ -179,7 +179,8 @@ class _StatisticsPageState extends State<StatisticsPage> {
               select: (i) => setState(() => selected = i),
             )
           else
-            _Bars(
+            AnxBarChart(
+              describe: (i) => '${labels[i]} · ${timeLabel(l, points[i])}',
               points: points,
               labels: labels,
               selected: focus,
@@ -192,7 +193,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
             label: range,
             onTap: () => setState(() => selected = null),
             child: Text(
-              '${labels[focus]} · ${timeLabel(l, points[focus])}',
+              period == 3
+                  ? '${labels[focus]} · ${timeLabel(l, points[focus])}'
+                  : '${periods[period]} · ${timeLabel(l, total)}',
               style: type(13, color: s.accent, weight: 660),
             ),
           ),
@@ -662,133 +665,6 @@ class _Heatmap extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class _Bars extends StatelessWidget {
-  const _Bars({
-    required this.points,
-    required this.labels,
-    required this.selected,
-    required this.onSelect,
-  });
-  final List<int> points;
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onSelect;
-  @override
-  Widget build(BuildContext context) {
-    final l = Strings.of(context);
-    final s = AnxTheme.of(context);
-    final max = math.max(1, points.reduce(math.max));
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final n = points.length;
-        final step = box.maxWidth / n;
-        final stride = n == 7
-            ? 1
-            : n > 12
-            ? 5
-            : box.maxWidth < 420
-            ? 2
-            : 1;
-        void pick(double x) => onSelect(
-          (((rtl ? box.maxWidth - x : x) / step).floor()).clamp(0, n - 1),
-        );
-        return GestureDetector(
-          onHorizontalDragUpdate: (event) => pick(event.localPosition.dx),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 135,
-                child: Stack(
-                  children: [
-                    for (final y in [1.0, .67, .34, 0.0])
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 129 * y,
-                        child: ColoredBox(
-                          color: s.ink ? s.panel : s.line,
-                          child: const SizedBox(height: 1),
-                        ),
-                      ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (final (i, v) in points.indexed)
-                          Expanded(
-                            child: AnxPress(
-                              label: '${labels[i]} · ${timeLabel(l, v)}',
-                              selected: selected == i,
-                              onTap: () => onSelect(i),
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: AnxTween(
-                                  v / max,
-                                  (t) => Container(
-                                    width: math.min(
-                                      32,
-                                      step * (n == 7 ? .58 : .67),
-                                    ),
-                                    height: math.max(2, 129 * t),
-                                    decoration: BoxDecoration(
-                                      color: selected == i
-                                          ? s.accent
-                                          : s.tint(s.dark ? .32 : .25),
-                                      borderRadius: s.corners(9, scale: .4),
-                                      border: s.ink
-                                          ? Border.all(color: s.text)
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 22,
-                child: Stack(
-                  children: [
-                    for (int i = 0; i < n; i += stride)
-                      PositionedDirectional(
-                        start: (i * step).clamp(
-                          0,
-                          math.max(0.0, box.maxWidth - step * stride),
-                        ),
-                        width: step * stride,
-                        child: Align(
-                          alignment: stride == 1
-                              ? Alignment.center
-                              : AlignmentDirectional.centerStart,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              labels[i],
-                              style: type(
-                                12,
-                                color: selected == i ? s.accent : s.secondary,
-                                weight: selected == i ? 710 : 480,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

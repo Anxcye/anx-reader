@@ -11,6 +11,7 @@ import 'widgets/lens.dart' show AnxSurface, Finish;
 
 import 'surfaces.dart';
 import 'list_samples.dart';
+import 'interaction_samples.dart';
 import 'lab_scope.dart';
 export 'widgets/theme.dart' show Display;
 
@@ -37,6 +38,7 @@ class _PreviewPageState extends State<PreviewPage> {
   Display messageMode = Display.soft;
   final toaster = GlobalKey<AnxToasterState>();
   ListSampleState lists = ListSampleState();
+  InteractionSamples interactions = InteractionSamples();
   late bool dark = widget.initiallyDark;
   int border = 0;
   PanelStyle surfaceStyle = PanelStyle.raised;
@@ -60,6 +62,7 @@ class _PreviewPageState extends State<PreviewPage> {
     border = 0;
     surfaceStyle = PanelStyle.raised;
     lists = ListSampleState();
+    interactions = InteractionSamples();
     fiction = false;
     rating = 3;
   });
@@ -98,12 +101,10 @@ class _PreviewPageState extends State<PreviewPage> {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 510;
     final pad = narrow ? 14.0 : 32.0;
-    final rowHeight = ((size.height - (single ? 265 : 285)) / 7).clamp(
-      65.0,
-      86.0,
-    );
     const inset = 16.0;
-    final labels = tab == 2
+    final labels = tab == 3
+        ? [l.covers, l.popover, l.reorder, l.chartSample]
+        : tab == 2
         ? [l.search, l.choice, l.multi, l.status, l.group]
         : tab == 1
         ? [l.notifications, l.border, l.panelStyle, l.card, l.sheet, l.dialog]
@@ -119,11 +120,20 @@ class _PreviewPageState extends State<PreviewPage> {
             l.rating,
             l.download,
           ];
-    final heights = tab == 2
+    final heights = tab == 3
+        ? [2.95, .94, 2.75, 2.52]
+        : tab == 2
         ? [1.45, 2.05, 2.05, 1.0, 2.0]
         : tab == 1
         ? [1.0, 1.2, 1.0, 2.3, 1.0, 1.0]
         : List.filled(labels.length, 1.0);
+    final rows = heights.reduce((a, b) => a + b);
+    final rowHeight = tab == 3
+        ? ((size.height - (single && narrow ? 246 : 305)) / rows).clamp(
+            65.0,
+            86.0,
+          )
+        : ((size.height - (single ? 265 : 285)) / 7).clamp(65.0, 86.0);
     const radius = BorderRadius.all(Radius.circular(30));
     final caption = type(narrow ? 12 : 14, color: s.secondary, weight: 500);
 
@@ -133,7 +143,9 @@ class _PreviewPageState extends State<PreviewPage> {
         child: Column(
           children: [
             for (final (i, child)
-                in (tab == 2
+                in (tab == 3
+                        ? interactions.build(l, setState)
+                        : tab == 2
                         ? listSamples(l, lists, setState)
                         : tab == 1
                         ? [
@@ -184,8 +196,7 @@ class _PreviewPageState extends State<PreviewPage> {
                     : const Color(0x00000000),
               ),
             ),
-            height:
-                heights.reduce((a, b) => a + b) * rowHeight + (inset + 1) * 2,
+            height: rows * rowHeight + (inset + 1) * 2,
             child: mode == Display.liquid
                 ? GlassSample(
                     embedded: widget.embedded,
@@ -346,10 +357,15 @@ class _PreviewPageState extends State<PreviewPage> {
                   SizedBox(height: narrow ? 14 : 22),
                   Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 360),
+                      constraints: const BoxConstraints(maxWidth: 410),
                       child: AnxSegments(
                         options: [
-                          for (final name in [l.controls, l.surfaces, l.lists])
+                          for (final name in [
+                            l.controls,
+                            l.surfaces,
+                            l.lists,
+                            l.interactions,
+                          ])
                             (label: name, child: Text(name)),
                         ],
                         selected: tab,

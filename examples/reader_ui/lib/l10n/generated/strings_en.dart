@@ -631,4 +631,34 @@ class StringsEn extends Strings {
 
   @override
   String get sortFields => 'Title,Author,Last Read Time,Progress,Import Time';
+
+  @override
+  String get interactions => 'Gestures';
+
+  @override
+  String get covers => 'Covers';
+
+  @override
+  String get reorder => 'Reorder';
+
+  @override
+  String get popover => 'Popover';
+
+  @override
+  String get chartSample => 'Chart';
+
+  @override
+  String get importBook => 'Import book';
+
+  @override
+  String get previousBook => 'Previous book';
+
+  @override
+  String get nextBook => 'Next book';
+
+  @override
+  String get moveChapter => 'Reorder chapter';
+
+  @override
+  String get readingQueue => 'Play queue';
 }

@@ -204,5 +204,15 @@
   "week": "week",
   "month": "month",
   "year": "year",
-  "sortFields": "Title,Author,Last Read Time,Progress,Import Time"
+  "sortFields": "Title,Author,Last Read Time,Progress,Import Time",
+  "interactions": "Gestures",
+  "covers": "Covers",
+  "reorder": "Reorder",
+  "popover": "Popover",
+  "chartSample": "Chart",
+  "importBook": "Import book",
+  "previousBook": "Previous book",
+  "nextBook": "Next book",
+  "moveChapter": "Reorder chapter",
+  "readingQueue": "Play queue"
 }

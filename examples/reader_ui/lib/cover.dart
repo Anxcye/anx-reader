@@ -126,6 +126,53 @@ class _JacketArt extends CustomPainter {
           ..close();
         c.drawPath(path, brush..color = Color.lerp(mid, bg, k / 5)!);
       }
+    } else if (index == 9) {
+      // A paper envelope in gently falling snow.
+      for (int i = 0; i < 44; i++) {
+        c.drawCircle(
+          Offset((i * 41) % 141 + 1, 64 + (i * 29) % 110),
+          i % 5 == 0 ? 1.8 : .95,
+          brush..color = mid,
+        );
+      }
+      c.save();
+      c.translate(70, 126);
+      c.rotate(-.17);
+      c.drawRect(const Rect.fromLTWH(-45, -28, 90, 56), brush..color = mid);
+      c.drawPath(
+        Path()
+          ..moveTo(-45, 28)
+          ..lineTo(0, -5)
+          ..lineTo(45, 28)
+          ..close(),
+        brush..color = Color.lerp(mid, sun, .42)!,
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(-45, -28)
+          ..lineTo(0, 7)
+          ..lineTo(45, -28)
+          ..close(),
+        brush..color = sun,
+      );
+      c.drawCircle(const Offset(0, 5), 6, brush..color = bg);
+      c.restore();
+    } else if (index == 10) {
+      c.drawCircle(const Offset(77, 107), 28, brush..color = sun);
+      for (int i = 0; i < 5; i++) {
+        final y = 88.0 + i * 16;
+        final x = i.isEven ? 88.0 : 59.0;
+        c.drawPath(
+          Path()
+            ..moveTo(-2, y)
+            ..lineTo(x, y + 52)
+            ..lineTo(142, y - 13)
+            ..lineTo(142, 202)
+            ..lineTo(-2, 202)
+            ..close(),
+          brush..color = Color.lerp(mid, bg, i / 4)!,
+        );
+      }
     } else if (index == 1) {
       for (int i = 0; i < 9; i++) {
         c.save();

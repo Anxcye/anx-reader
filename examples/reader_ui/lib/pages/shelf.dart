@@ -6,6 +6,7 @@ import '../home_layouts.dart';
 import '../l10n/generated/strings.dart';
 import '../widgets/theme.dart' show type, AnxTween;
 import 'design.dart';
+import 'shelf_components.dart';
 
 class ShelfPage extends StatefulWidget {
   const ShelfPage({
@@ -234,10 +235,12 @@ class _ShelfPageState extends State<ShelfPage> {
               l.importPreview,
               () => widget.show(PreviewSheet.importBook),
             ),
-            PageAction(
-              AnxGlyph.sort,
-              l.sort,
-              () => widget.show(PreviewSheet.sort),
+            SortMenu(
+              field: d.sort,
+              ascending: d.ascending,
+              onField: (i) => d.change(() => d.sort = i),
+              onDirection: (v) => d.change(() => d.ascending = v),
+              anchor: (_, open) => PageAction(AnxGlyph.sort, l.sort, open),
             ),
           ],
         ],
@@ -338,32 +341,6 @@ class _ShelfPageState extends State<ShelfPage> {
   }
 }
 
-class ShelfSorting extends StatelessWidget {
-  const ShelfSorting({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final l = Strings.of(context);
-    final d = PageScope.of(context);
-    return Column(
-      children: [
-        for (final (i, name) in l.sortFields.split(',').indexed)
-          AnxChoiceRow(
-            label: name,
-            selected: d.sort == i,
-            radio: true,
-            onTap: () => d.change(() => d.sort = i),
-          ),
-        const SizedBox(height: 8),
-        choices(
-          [l.ascending, l.descending],
-          d.ascending ? 0 : 1,
-          (i) => d.change(() => d.ascending = i == 0),
-        ),
-      ],
-    );
-  }
-}
-
 class TagFilters extends StatelessWidget {
   const TagFilters({super.key});
   @override
@@ -384,40 +361,47 @@ class TagFilters extends StatelessWidget {
   }
 }
 
-class SampleImport extends StatelessWidget {
+class SampleImport extends StatefulWidget {
   const SampleImport({required this.onSelect, super.key});
   final ValueChanged<int> onSelect;
+
+  @override
+  State<SampleImport> createState() => _SampleImportState();
+}
+
+class _SampleImportState extends State<SampleImport> {
+  static const books = [9, 10, 11];
+  int? selected;
+
   @override
   Widget build(BuildContext context) {
     final d = PageScope.of(context);
     final l = Strings.of(context);
-    final s = AnxTheme.of(context);
+    selected ??= books
+        .indexWhere((id) => !d.library.contains(id))
+        .clamp(0, books.length - 1);
+    final id = books[selected!];
+    final imported = d.library.contains(id);
     return Column(
       children: [
-        for (var i = 9; i < d.readings.length; i++)
-          AnxPress(
-            label: bookTitle(l, i),
-            onTap: d.library.contains(i) ? null : () => onSelect(i),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
-                children: [
-                  SizedBox(width: 36, child: BookJacket(i)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      bookTitle(l, i),
-                      style: type(16, color: s.text),
-                    ),
-                  ),
-                  AnxLineIcon(
-                    d.library.contains(i) ? AnxGlyph.check : AnxGlyph.add,
-                    color: s.accent,
-                  ),
-                ],
-              ),
-            ),
+        SizedBox(
+          height: (MediaQuery.sizeOf(context).height * .29).clamp(176.0, 258.0),
+          child: CoverStrip(
+            books: books,
+            index: selected!,
+            onChanged: (i) => setState(() => selected = i),
           ),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: AnxButton(
+            label: imported ? l.imported : l.importBook,
+            glyph: imported ? AnxGlyph.check : AnxGlyph.add,
+            style: imported ? AnxButtonStyle.secondary : AnxButtonStyle.filled,
+            onTap: imported ? null : () => widget.onSelect(id),
+          ),
+        ),
       ],
     );
   }

@@ -65,6 +65,7 @@
 - Fix(ai): Make the Add Prompt button in AI settings full-width to match the surrounding rows
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
+- Feat(developer): Swipe through sample covers, sort books from a popover, drag to reorder a play queue and scrub reading charts in the new interaction preview
 - Feat(developer): Preview new controls in the existing bookshelf, statistics and settings layouts with sample data, custom colors, corner radii and spacing
 - Feat(developer): Try stacked notifications with undo, rolling numbers, draggable switches and a sheet backdrop that fades as you pull down. Motion can be disabled and is off on e-ink
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
@@ -137,6 +138,7 @@
 - Fix(ai): AI 设置中“添加提示词”按钮改为占满整行，与上下设置项对齐
 - Fix(ai): 修复全新安装时 AI 设置页灰屏、供应商增删改无法保存的问题（恢复 AiProvider 生成式 JSON 序列化并保留宽松解析）
 - Chore(android): 目标 SDK 升级到 Android 16（API 36），并升级到 Google Play Billing Library 8，满足 Google Play 上架要求
+- Feat(developer): 新增交互预览，可横滑样书封面、展开排序菜单、拖动听书队列调整顺序、划过统计图查看读数
 - Feat(developer): 在现有书架、统计和设置布局中用模拟数据预览新组件，支持统一调整主题色、圆角和间距，不影响真实书库和偏好
 - Feat(developer): 预览支持消息堆叠与撤销、数字滚动、跟手开关和随下拉渐隐的底部面板遮罩。可一键关闭动效，墨水屏自动关闭
 - Feat(developer): 预览底部面板支持跟手拖动和两档高度，新增列表控件与书架间距预览，图标库增至 164 个可调线宽图形，支持对照 251 个原图标、按来源文件搜索和查看 13 个原始标识

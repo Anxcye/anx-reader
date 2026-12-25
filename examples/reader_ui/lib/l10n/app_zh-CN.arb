@@ -204,5 +204,15 @@
   "week": "周",
   "month": "月",
   "year": "年",
-  "sortFields": "书名,作者,上次阅读时间,阅读进度,导入时间"
+  "sortFields": "书名,作者,上次阅读时间,阅读进度,导入时间",
+  "interactions": "交互",
+  "covers": "封面轮播",
+  "reorder": "拖拽排序",
+  "popover": "浮层菜单",
+  "chartSample": "图表",
+  "importBook": "导入书架",
+  "previousBook": "上一本",
+  "nextBook": "下一本",
+  "moveChapter": "调整顺序",
+  "readingQueue": "听书队列"
 }
