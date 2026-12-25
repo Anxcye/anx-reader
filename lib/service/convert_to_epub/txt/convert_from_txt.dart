@@ -23,8 +23,19 @@ String readFileWithEncoding(File file) {
     return garbledCount / sampleContent.length > 20 / 500;
   }
 
+  final bytes = file.readAsBytesSync();
+
+  // Text in another encoding practically never passes the strict UTF-8 decoder,
+  // so there is nothing to guess here. checkGarbled must not see this text: it
+  // counts letters like á, ä or ê, which are common in many languages.
+  try {
+    AnxLog.info('Convert: Reading file with encoding: utf8');
+    return utf8.decode(bytes);
+  } on FormatException {
+    AnxLog.warning('Convert: Failed to read file with encoding: utf8');
+  }
+
   final decoder = {
-    'utf8': utf8.decode,
     'gbk': gbk.decode,
     'latin1': latin1.decode,
     'utf16': utf16.decode,
@@ -34,7 +45,7 @@ String readFileWithEncoding(File file) {
   for (final entry in decoder.entries) {
     try {
       AnxLog.info('Convert: Reading file with encoding: ${entry.key}');
-      final content = entry.value(file.readAsBytesSync());
+      final content = entry.value(bytes);
       if (!checkGarbled(content)) {
         return content;
       }
