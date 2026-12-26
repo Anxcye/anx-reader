@@ -41,7 +41,11 @@ The unsigned JSON5 templates contain no credentials.
 Mongol is kept at the standard-build version 9.3.0: the preparation
 script fetches its exact pub.dev archive, verifies the pinned SHA-256 and
 applies a narrow tracked patch for the OHOS TargetPlatform enum. Older
-Anxcye OH math and native plugin forks are locked by commit. The build uses
+Anxcye OH math and native plugin forks are locked by commit. The pinned
+WebView Git repositories only reference Git LFS for their standalone
+examples' ICU file; the build disables LFS smudging for fetching OH
+dependencies (not for the Anx Reader checkout), because fetching these
+unused examples otherwise requires GitCode credentials. The build uses
 `isOhosStore=true` to preserve the store-specific feature restrictions.
 Use `ohos/pubspec.lock` for the independently resolved OH package versions
 after they are verified. Never commit temporary generated overrides or

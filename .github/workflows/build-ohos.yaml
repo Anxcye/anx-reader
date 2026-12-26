@@ -37,6 +37,10 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/flutter-ohos" rev-parse HEAD)" = "$revision"
           echo "$RUNNER_TEMP/flutter-ohos/bin" >> "$GITHUB_PATH"
       - name: Verify Dart dependencies without DevEco credentials
+        # Pinned WebView repositories only use LFS for their standalone examples.
+        # The public GitCode LFS endpoint needs auth, but app assets do not.
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -53,6 +57,8 @@ jobs:
           dart run build_runner build --delete-conflicting-outputs 2>&1 | tee build/ohos-logs/generate.txt
           flutter analyze lib --no-fatal-infos --no-fatal-warnings 2>&1 | tee build/ohos-logs/analyze.txt
       - name: Compile OHOS release Dart AOT
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
         shell: bash
         run: |
           set -euo pipefail

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Run in a disposable checkout with the HarmonyOS Flutter and DevEco SDKs.
 set -euo pipefail
+# The pinned WebView forks have LFS resources only in example projects.
+# They are not used by Anx Reader and the GitCode LFS endpoint needs auth.
+export GIT_LFS_SKIP_SMUDGE=1
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ruby scripts/prepare_ohos.rb
 if [[ -f ohos/pubspec.lock ]]; then
