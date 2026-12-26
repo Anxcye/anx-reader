@@ -1,6 +1,7 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/developer/developer_options_page.dart';
+import 'package:anx_reader_ui/advanced_samples.dart';
 import 'package:anx_reader_ui/reader_pages.dart';
 import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart';
@@ -32,6 +33,15 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(developerApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Anx UI · Advanced controls'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdvancedSamples), findsOneWidget);
+    await tester.tap(find.text('E-Ink'));
+    await tester.pumpAndSettle();
+    expect(Prefs().eInkMode, isFalse);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Page design preview'));

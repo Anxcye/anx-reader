@@ -9,6 +9,162 @@ class StringsEn extends Strings {
   StringsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get advancedTitle => 'Advanced controls';
+
+  @override
+  String get feedbackTab => 'Status';
+
+  @override
+  String get actionTab => 'Actions';
+
+  @override
+  String get pickerTab => 'Pickers';
+
+  @override
+  String get layoutTab => 'Layout';
+
+  @override
+  String get shelfTab => 'Shelf';
+
+  @override
+  String get dataState => 'Library states';
+
+  @override
+  String get emptyLabel => 'Empty';
+
+  @override
+  String get errorLabel => 'Error';
+
+  @override
+  String get retryLabel => 'Retry';
+
+  @override
+  String get errorTitle => 'Couldn’t load the library';
+
+  @override
+  String get errorDetail => 'Check your connection and try again.';
+
+  @override
+  String get emptyDetail => 'Add a book to start reading.';
+
+  @override
+  String get syncLabel => 'Sync reading progress';
+
+  @override
+  String get syncReady => 'All changes synced';
+
+  @override
+  String get syncDetail => 'Bookmarks, notes and reading positions';
+
+  @override
+  String get startSync => 'Run demo';
+
+  @override
+  String get showNotice => 'Show notice';
+
+  @override
+  String get badgeTitle => 'Unread count';
+
+  @override
+  String get activityHeading => 'Sync and notifications';
+
+  @override
+  String get disclosureTitle => 'What gets synced?';
+
+  @override
+  String get menuHeading => 'Book actions';
+
+  @override
+  String get menuHelp =>
+      'Hold or right-click a book for more actions. Swipe to reveal shortcuts.';
+
+  @override
+  String get moveLabel => 'Move to';
+
+  @override
+  String get removeItem => 'Remove';
+
+  @override
+  String get movedLabel => 'Moved';
+
+  @override
+  String get sampleFolders => 'Reading,Later,Archive';
+
+  @override
+  String get readerTools => 'Reading tools';
+
+  @override
+  String get askSample => 'Ask about this passage';
+
+  @override
+  String get askHint => 'Enter a question';
+
+  @override
+  String get sendLabel => 'Send';
+
+  @override
+  String get localAnswer =>
+      'Sample reply · The author imagines the sky as a letter and the tide as its messenger.';
+
+  @override
+  String get localHint => 'Local demo only. No requests are sent.';
+
+  @override
+  String get timeLabel => 'Reading reminder';
+
+  @override
+  String get hoursLabel => 'Hours';
+
+  @override
+  String get minutesLabel => 'Minutes';
+
+  @override
+  String get dateRangeLabel => 'Reading period';
+
+  @override
+  String get chooseEnd => 'Choose an end date';
+
+  @override
+  String get pickLabels => 'Filter by tag';
+
+  @override
+  String get topicNames =>
+      'Literature,Travel,History,Nature,Art,Design,Fiction,Essays';
+
+  @override
+  String get splitLabel => 'Resize columns';
+
+  @override
+  String get splitHelp =>
+      'Drag the divider or focus it and use the arrow keys.';
+
+  @override
+  String get addCard => 'Add card';
+
+  @override
+  String get resizeCard => 'Change width';
+
+  @override
+  String get cardHelp =>
+      'Drag cards to reorder. Switch between half and full width.';
+
+  @override
+  String get shelfHelp =>
+      'Hold and drag a cover to another position or folder. Tap a cover for more options.';
+
+  @override
+  String get moveEarlier => 'Move earlier';
+
+  @override
+  String get moveLater => 'Move later';
+
+  @override
+  String get showTools => 'Show actions';
+
+  @override
+  String get hideTools => 'Hide actions';
+
+  @override
   String get studyPaper => 'Folio';
 
   @override

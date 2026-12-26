@@ -9,6 +9,162 @@ class StringsZh extends Strings {
   StringsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get advancedTitle => 'Advanced controls';
+
+  @override
+  String get feedbackTab => 'Status';
+
+  @override
+  String get actionTab => 'Actions';
+
+  @override
+  String get pickerTab => 'Pickers';
+
+  @override
+  String get layoutTab => 'Layout';
+
+  @override
+  String get shelfTab => 'Shelf';
+
+  @override
+  String get dataState => 'Library states';
+
+  @override
+  String get emptyLabel => 'Empty';
+
+  @override
+  String get errorLabel => 'Error';
+
+  @override
+  String get retryLabel => 'Retry';
+
+  @override
+  String get errorTitle => 'Couldn’t load the library';
+
+  @override
+  String get errorDetail => 'Check your connection and try again.';
+
+  @override
+  String get emptyDetail => 'Add a book to start reading.';
+
+  @override
+  String get syncLabel => 'Sync reading progress';
+
+  @override
+  String get syncReady => 'All changes synced';
+
+  @override
+  String get syncDetail => 'Bookmarks, notes and reading positions';
+
+  @override
+  String get startSync => 'Run demo';
+
+  @override
+  String get showNotice => 'Show notice';
+
+  @override
+  String get badgeTitle => 'Unread count';
+
+  @override
+  String get activityHeading => 'Sync and notifications';
+
+  @override
+  String get disclosureTitle => 'What gets synced?';
+
+  @override
+  String get menuHeading => 'Book actions';
+
+  @override
+  String get menuHelp =>
+      'Hold or right-click a book for more actions. Swipe to reveal shortcuts.';
+
+  @override
+  String get moveLabel => 'Move to';
+
+  @override
+  String get removeItem => 'Remove';
+
+  @override
+  String get movedLabel => 'Moved';
+
+  @override
+  String get sampleFolders => 'Reading,Later,Archive';
+
+  @override
+  String get readerTools => 'Reading tools';
+
+  @override
+  String get askSample => 'Ask about this passage';
+
+  @override
+  String get askHint => 'Enter a question';
+
+  @override
+  String get sendLabel => 'Send';
+
+  @override
+  String get localAnswer =>
+      'Sample reply · The author imagines the sky as a letter and the tide as its messenger.';
+
+  @override
+  String get localHint => 'Local demo only. No requests are sent.';
+
+  @override
+  String get timeLabel => 'Reading reminder';
+
+  @override
+  String get hoursLabel => 'Hours';
+
+  @override
+  String get minutesLabel => 'Minutes';
+
+  @override
+  String get dateRangeLabel => 'Reading period';
+
+  @override
+  String get chooseEnd => 'Choose an end date';
+
+  @override
+  String get pickLabels => 'Filter by tag';
+
+  @override
+  String get topicNames =>
+      'Literature,Travel,History,Nature,Art,Design,Fiction,Essays';
+
+  @override
+  String get splitLabel => 'Resize columns';
+
+  @override
+  String get splitHelp =>
+      'Drag the divider or focus it and use the arrow keys.';
+
+  @override
+  String get addCard => 'Add card';
+
+  @override
+  String get resizeCard => 'Change width';
+
+  @override
+  String get cardHelp =>
+      'Drag cards to reorder. Switch between half and full width.';
+
+  @override
+  String get shelfHelp =>
+      'Hold and drag a cover to another position or folder. Tap a cover for more options.';
+
+  @override
+  String get moveEarlier => 'Move earlier';
+
+  @override
+  String get moveLater => 'Move later';
+
+  @override
+  String get showTools => 'Show actions';
+
+  @override
+  String get hideTools => 'Hide actions';
+
+  @override
   String get studyPaper => 'Folio';
 
   @override
@@ -765,6 +921,156 @@ class StringsZh extends Strings {
 /// The translations for Chinese, as used in China (`zh_CN`).
 class StringsZhCn extends StringsZh {
   StringsZhCn() : super('zh_CN');
+
+  @override
+  String get advancedTitle => '进阶组件';
+
+  @override
+  String get feedbackTab => '反馈';
+
+  @override
+  String get actionTab => '操作';
+
+  @override
+  String get pickerTab => '选择';
+
+  @override
+  String get layoutTab => '布局';
+
+  @override
+  String get shelfTab => '书架';
+
+  @override
+  String get dataState => '书架状态';
+
+  @override
+  String get emptyLabel => '空状态';
+
+  @override
+  String get errorLabel => '出错';
+
+  @override
+  String get retryLabel => '重试';
+
+  @override
+  String get errorTitle => '书架加载失败';
+
+  @override
+  String get errorDetail => '检查网络连接后重试。';
+
+  @override
+  String get emptyDetail => '添加一本书，开启阅读。';
+
+  @override
+  String get syncLabel => '同步阅读进度';
+
+  @override
+  String get syncReady => '阅读进度已同步';
+
+  @override
+  String get syncDetail => '书签、笔记与阅读位置';
+
+  @override
+  String get startSync => '模拟同步';
+
+  @override
+  String get showNotice => '显示通知';
+
+  @override
+  String get badgeTitle => '未读徽标';
+
+  @override
+  String get activityHeading => '同步与通知';
+
+  @override
+  String get disclosureTitle => '同步哪些内容？';
+
+  @override
+  String get menuHeading => '书籍操作';
+
+  @override
+  String get menuHelp => '长按或右键打开菜单，向左滑动显示快捷操作。';
+
+  @override
+  String get moveLabel => '移至';
+
+  @override
+  String get removeItem => '移除';
+
+  @override
+  String get movedLabel => '已移动';
+
+  @override
+  String get sampleFolders => '在读,待读,归档';
+
+  @override
+  String get readerTools => '阅读工具';
+
+  @override
+  String get askSample => '提问这段文字';
+
+  @override
+  String get askHint => '输入问题';
+
+  @override
+  String get sendLabel => '发送';
+
+  @override
+  String get localAnswer => '示例回答 · 作者把天空比作信纸，把潮水想象成了送信的人。';
+
+  @override
+  String get localHint => '本地演示，不会发送请求。';
+
+  @override
+  String get timeLabel => '阅读提醒';
+
+  @override
+  String get hoursLabel => '小时';
+
+  @override
+  String get minutesLabel => '分钟';
+
+  @override
+  String get dateRangeLabel => '阅读日期范围';
+
+  @override
+  String get chooseEnd => '请选择结束日期';
+
+  @override
+  String get pickLabels => '筛选标签';
+
+  @override
+  String get topicNames => '文学,旅行,历史,自然,艺术,设计,小说,随笔';
+
+  @override
+  String get splitLabel => '调整分栏宽度';
+
+  @override
+  String get splitHelp => '拖动分隔条，或聚焦后按左右方向键调整。';
+
+  @override
+  String get addCard => '添加卡片';
+
+  @override
+  String get resizeCard => '切换宽度';
+
+  @override
+  String get cardHelp => '长按拖动卡片可排序，点宽度按钮切换半行或整行。';
+
+  @override
+  String get shelfHelp => '长按封面可拖动排序或移入上方文件夹，轻点封面查看更多操作。';
+
+  @override
+  String get moveEarlier => '前移';
+
+  @override
+  String get moveLater => '后移';
+
+  @override
+  String get showTools => '展开操作';
+
+  @override
+  String get hideTools => '收起操作';
 
   @override
   String get studyPaper => '纸墨';

@@ -98,6 +98,306 @@ abstract class Strings {
     Locale('zh'),
   ];
 
+  /// No description provided for @advancedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced controls'**
+  String get advancedTitle;
+
+  /// No description provided for @feedbackTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get feedbackTab;
+
+  /// No description provided for @actionTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get actionTab;
+
+  /// No description provided for @pickerTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickers'**
+  String get pickerTab;
+
+  /// No description provided for @layoutTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get layoutTab;
+
+  /// No description provided for @shelfTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf'**
+  String get shelfTab;
+
+  /// No description provided for @dataState.
+  ///
+  /// In en, this message translates to:
+  /// **'Library states'**
+  String get dataState;
+
+  /// No description provided for @emptyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get emptyLabel;
+
+  /// No description provided for @errorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get errorLabel;
+
+  /// No description provided for @retryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryLabel;
+
+  /// No description provided for @errorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the library'**
+  String get errorTitle;
+
+  /// No description provided for @errorDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get errorDetail;
+
+  /// No description provided for @emptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a book to start reading.'**
+  String get emptyDetail;
+
+  /// No description provided for @syncLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync reading progress'**
+  String get syncLabel;
+
+  /// No description provided for @syncReady.
+  ///
+  /// In en, this message translates to:
+  /// **'All changes synced'**
+  String get syncReady;
+
+  /// No description provided for @syncDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks, notes and reading positions'**
+  String get syncDetail;
+
+  /// No description provided for @startSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Run demo'**
+  String get startSync;
+
+  /// No description provided for @showNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Show notice'**
+  String get showNotice;
+
+  /// No description provided for @badgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread count'**
+  String get badgeTitle;
+
+  /// No description provided for @activityHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync and notifications'**
+  String get activityHeading;
+
+  /// No description provided for @disclosureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What gets synced?'**
+  String get disclosureTitle;
+
+  /// No description provided for @menuHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Book actions'**
+  String get menuHeading;
+
+  /// No description provided for @menuHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold or right-click a book for more actions. Swipe to reveal shortcuts.'**
+  String get menuHelp;
+
+  /// No description provided for @moveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to'**
+  String get moveLabel;
+
+  /// No description provided for @removeItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get removeItem;
+
+  /// No description provided for @movedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved'**
+  String get movedLabel;
+
+  /// No description provided for @sampleFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading,Later,Archive'**
+  String get sampleFolders;
+
+  /// No description provided for @readerTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading tools'**
+  String get readerTools;
+
+  /// No description provided for @askSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about this passage'**
+  String get askSample;
+
+  /// No description provided for @askHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a question'**
+  String get askHint;
+
+  /// No description provided for @sendLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get sendLabel;
+
+  /// No description provided for @localAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample reply · The author imagines the sky as a letter and the tide as its messenger.'**
+  String get localAnswer;
+
+  /// No description provided for @localHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Local demo only. No requests are sent.'**
+  String get localHint;
+
+  /// No description provided for @timeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading reminder'**
+  String get timeLabel;
+
+  /// No description provided for @hoursLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get hoursLabel;
+
+  /// No description provided for @minutesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get minutesLabel;
+
+  /// No description provided for @dateRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading period'**
+  String get dateRangeLabel;
+
+  /// No description provided for @chooseEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an end date'**
+  String get chooseEnd;
+
+  /// No description provided for @pickLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by tag'**
+  String get pickLabels;
+
+  /// No description provided for @topicNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Literature,Travel,History,Nature,Art,Design,Fiction,Essays'**
+  String get topicNames;
+
+  /// No description provided for @splitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize columns'**
+  String get splitLabel;
+
+  /// No description provided for @splitHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the divider or focus it and use the arrow keys.'**
+  String get splitHelp;
+
+  /// No description provided for @addCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Add card'**
+  String get addCard;
+
+  /// No description provided for @resizeCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Change width'**
+  String get resizeCard;
+
+  /// No description provided for @cardHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag cards to reorder. Switch between half and full width.'**
+  String get cardHelp;
+
+  /// No description provided for @shelfHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold and drag a cover to another position or folder. Tap a cover for more options.'**
+  String get shelfHelp;
+
+  /// No description provided for @moveEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Move earlier'**
+  String get moveEarlier;
+
+  /// No description provided for @moveLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Move later'**
+  String get moveLater;
+
+  /// No description provided for @showTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Show actions'**
+  String get showTools;
+
+  /// No description provided for @hideTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide actions'**
+  String get hideTools;
+
   /// No description provided for @studyPaper.
   ///
   /// In en, this message translates to:

@@ -1,4 +1,5 @@
 ## 1.15.0
+- Feat(developer): Try notifications, nested menus, date ranges, adjustable columns and drag-and-drop in the Advanced controls preview
 - Feat(developer): Compare Folio, Bare and Lumen across the same shelf, statistics, settings and controls in Anx UI
 - Feat(developer): Preview continuous sliders, editable forms, searchable sheets, reading charts, file selection and sortable lists in Anx UI → More
 - Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
@@ -141,6 +142,7 @@
 - Fix(ai): AI 设置中“添加提示词”按钮改为占满整行，与上下设置项对齐
 - Fix(ai): 修复全新安装时 AI 设置页灰屏、供应商增删改无法保存的问题（恢复 AiProvider 生成式 JSON 序列化并保留宽松解析）
 - Chore(android): 目标 SDK 升级到 Android 16（API 36），并升级到 Google Play Billing Library 8，满足 Google Play 上架要求
+- Feat(developer): 在进阶组件中试用通知、级联菜单、日期范围、可调分栏和拖放交互
 - Feat(developer): 在 Anx UI 风格对比中切换纸墨、留白、浮光，共用书架、统计、设置和组件示例
 - Feat(developer): 在 Anx UI 组件预览的「扩展」中试用连续滑块、可编辑表单、搜索面板、阅读图表、文件选择和长列表排序
 - Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效

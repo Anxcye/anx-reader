@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'advanced_samples.dart';
 import 'reader_pages.dart';
 import 'line_icon_gallery.dart';
 import 'l10n/generated/strings.dart';
@@ -9,6 +10,7 @@ void main() {
   final page = Uri.base.queryParameters['page'];
   final ink = mode == 'ink';
   final Widget? demo = switch (page) {
+    'advanced' => AdvancedSamples(ink: ink),
     'study' => ReaderPagesPreview(compareStyles: true, ink: ink),
     'layout' || 'shelf' || 'settings' || 'stats' => ReaderPagesPreview(
       ink: ink,

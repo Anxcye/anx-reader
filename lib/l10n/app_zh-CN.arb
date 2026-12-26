@@ -1,5 +1,6 @@
 {
   "@@locale": "zh_CN",
+  "developerAdvancedControls": "Anx UI · 进阶组件",
   "developerVisualStudy": "Anx UI · 风格对比",
   "developerPagePreview": "页面设计预览",
   "developerPagePreviewHint": "用模拟数据体验书架、统计和设置，调节主题色与圆角。",

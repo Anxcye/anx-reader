@@ -2,6 +2,7 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/developer/vibration_test_page.dart';
 import 'package:anx_reader/service/book.dart' show allowBookExtensions;
+import 'package:anx_reader_ui/advanced_samples.dart';
 import 'package:anx_reader_ui/reader_pages.dart';
 import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart' as lab;
@@ -72,6 +73,25 @@ class DeveloperOptionsPage extends StatelessWidget {
                           ),
                           child: child,
                         ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const AnxLineIcon(AnxGlyph.spark),
+                title: Text(l10n.developerAdvancedControls),
+                trailing: const AnxLineIcon(AnxGlyph.forward),
+                onTap: () {
+                  final theme = Theme.of(context);
+                  Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) => AdvancedSamples(
+                        ink: Prefs().eInkMode,
+                        dark: theme.brightness == Brightness.dark,
+                        motion: Prefs().componentMotion,
+                        radius: Prefs().componentRadius,
+                        seed: theme.colorScheme.primary,
                       ),
                     ),
                   );

@@ -144,11 +144,13 @@ class AnxProgress extends StatefulWidget {
     super.key,
     required this.label,
     this.value,
+    this.trackColor,
     this.trackKey,
     this.fillKey,
   }) : assert(value == null || (value >= 0 && value <= 1));
   final String label;
   final double? value;
+  final Color? trackColor;
   final Key? trackKey, fillKey;
   @override
   State<AnxProgress> createState() => _ProgressState();
@@ -204,7 +206,7 @@ class _ProgressState extends State<AnxProgress>
         width: double.infinity,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: s.ink ? s.panel : s.wash,
+          color: s.ink ? s.panel : widget.trackColor ?? s.wash,
           border: s.ink ? Border.all(color: s.text) : null,
           borderRadius: s.corners(6),
         ),

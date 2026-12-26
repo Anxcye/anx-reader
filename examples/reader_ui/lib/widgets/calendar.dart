@@ -19,12 +19,15 @@ class AnxCalendar extends StatefulWidget {
     required this.onChanged,
     this.intensity,
     this.dayLabel,
+    this.rangeStart,
+    this.rangeEnd,
   }) : assert(weekdays.length == 7),
        assert(
          !_date(value).isBefore(_date(firstDate)) &&
              !_date(value).isAfter(_date(lastDate)),
        );
   final DateTime value, firstDate, lastDate;
+  final DateTime? rangeStart, rangeEnd;
   final List<String> weekdays;
   final String previousLabel, nextLabel;
   final ValueChanged<DateTime> onChanged;
@@ -78,22 +81,44 @@ class _CalendarState extends State<AnxCalendar> {
       );
     }
 
+    final start = widget.rangeStart == null ? null : _date(widget.rangeStart!);
+    final end = widget.rangeEnd == null ? null : _date(widget.rangeEnd!);
     Widget day(int number) {
       if (number < 1 || number > days) return const SizedBox.shrink();
       final date = DateTime(month.year, month.month, number);
       final enabled =
           !date.isBefore(_date(widget.firstDate)) &&
           !date.isAfter(_date(widget.lastDate));
-      final selected = date == _date(widget.value);
+      final selected = start == null
+          ? date == _date(widget.value)
+          : date == start || date == end;
+      final inside =
+          start != null &&
+          end != null &&
+          date.isAfter(start) &&
+          date.isBefore(end);
       final level = enabled
           ? widget.intensity?.call(date).clamp(0.0, 1.0) ?? 0.0
           : 0.0;
-      final color = s.ink ? s.panel : s.tint(level * (s.dark ? .37 : .28));
-      return Padding(
-        padding: const EdgeInsets.all(1.5),
+      final color = inside
+          ? s.tint(.16)
+          : s.ink
+          ? s.panel
+          : s.tint(level * (s.dark ? .37 : .28));
+      final band =
+          !s.ink &&
+          start != null &&
+          end != null &&
+          start != end &&
+          (inside || selected);
+      final radius = s.corners(11, scale: .6).topLeft;
+      final cell = Padding(
+        padding: band
+            ? const EdgeInsets.symmetric(vertical: 1.5)
+            : const EdgeInsets.all(1.5),
         child: AnxPress(
           label: widget.dayLabel?.call(date) ?? format.format(date),
-          selected: selected,
+          selected: selected || inside,
           onTap: enabled ? () => widget.onChanged(date) : null,
           child: AnxTween(
             selected ? 1 : 0,
@@ -102,8 +127,17 @@ class _CalendarState extends State<AnxCalendar> {
               height: 38,
               decoration: BoxDecoration(
                 color: Color.lerp(color, s.accent, t),
-                borderRadius: s.corners(11, scale: .6),
-                border: s.ink && level > 0
+                borderRadius: inside && band
+                    ? BorderRadiusDirectional.horizontal(
+                        start: date.weekday == 1 || number == 1
+                            ? radius
+                            : Radius.zero,
+                        end: date.weekday == 7 || number == days
+                            ? radius
+                            : Radius.zero,
+                      )
+                    : s.corners(11, scale: .6),
+                border: s.ink && (inside || level > 0)
                     ? Border.all(color: s.text, width: level > .5 ? 2 : 1)
                     : null,
               ),
@@ -122,6 +156,26 @@ class _CalendarState extends State<AnxCalendar> {
             ),
           ),
         ),
+      );
+      if (!band || !selected) return cell;
+      final joinsNext = date == start && date.weekday != 7 && number != days;
+      final joinsPrevious = date == end && date.weekday != 1 && number != 1;
+      if (!joinsNext && !joinsPrevious) return cell;
+      return Stack(
+        children: [
+          Positioned.fill(
+            top: 1.5,
+            bottom: 1.5,
+            child: FractionallySizedBox(
+              alignment: joinsNext
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
+              widthFactor: .5,
+              child: ColoredBox(color: s.tint(.16)),
+            ),
+          ),
+          cell,
+        ],
       );
     }
 

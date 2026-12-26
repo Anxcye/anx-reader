@@ -18,3 +18,7 @@ export 'widgets/indicators.dart';
 export 'widgets/calendar.dart';
 export 'widgets/collections.dart';
 export 'widgets/panel.dart';
+export 'widgets/actions.dart';
+export 'widgets/feedback.dart';
+export 'widgets/layout.dart';
+export 'widgets/pickers.dart';

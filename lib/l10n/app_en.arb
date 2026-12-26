@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "developerAdvancedControls": "Anx UI · Advanced controls",
   "developerVisualStudy": "Anx UI · Style comparison",
   "developerPagePreview": "Page design preview",
   "developerPagePreviewHint": "Try the shelf, stats and settings with sample data, custom colors and corners.",
