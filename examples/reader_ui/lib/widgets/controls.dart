@@ -252,6 +252,53 @@ class AnxButton extends StatelessWidget {
   }
 }
 
+/// A compact, shadow-free option for horizontal lists and quick actions.
+class AnxChip extends StatelessWidget {
+  const AnxChip({
+    required this.label,
+    required this.onTap,
+    this.selected,
+    super.key,
+  });
+  final String label;
+  final bool? selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    final active = selected == true;
+    final ink = active ? s.onAccent : s.text;
+    return AnxPress(
+      label: label,
+      onTap: onTap,
+      selected: selected,
+      radius: 24,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: active
+              ? s.accent
+              : s.liquid
+              ? s.panel.withValues(alpha: .54)
+              : s.wash,
+          borderRadius: s.corners(24),
+          border: Border.all(color: active ? s.accent : s.line),
+        ),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: type(14, color: ink, weight: active ? 650 : 530),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class AnxSwitch extends StatelessWidget {
   const AnxSwitch({
     required this.label,

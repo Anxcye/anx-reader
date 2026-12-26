@@ -948,7 +948,7 @@ class Prefs extends ChangeNotifier {
     notifyListeners();
   }
 
-  void saveAiProviders(List<dynamic> providers) {
+  void saveAiProviders(List<dynamic> providers, {bool notify = true}) {
     final jsonList = providers.map((p) {
       // Handle both AiProvider objects and already-serialized maps
       if (p is Map<String, dynamic>) {
@@ -958,7 +958,7 @@ class Prefs extends ChangeNotifier {
       }
     }).toList();
     prefs.setString('aiProviders', jsonEncode(jsonList));
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   List<dynamic> getAiProviders() {

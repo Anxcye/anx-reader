@@ -5,6 +5,82 @@ import 'package:flutter/widgets.dart';
 import 'controls.dart';
 import 'theme.dart';
 
+bool _dockSheet(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
+
+/// Shares the same edge treatment between modal sheets and shelf drag actions.
+/// The material extends behind the home indicator while controls remain safe.
+class AnxSheetSurface extends StatelessWidget {
+  const AnxSheetSurface({
+    required this.child,
+    this.minimumBottomInset = 0,
+    super.key,
+  });
+  final double minimumBottomInset;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    final corners = s.corners(32);
+    final radius = _dockSheet(context)
+        ? BorderRadius.vertical(top: corners.topLeft)
+        : corners;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: s.ink
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x24091631),
+                  blurRadius: 30,
+                  offset: Offset(0, 8),
+                ),
+              ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          enabled: s.liquid,
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            decoration: BoxDecoration(
+              color: s.liquid ? null : s.panel,
+              gradient: s.liquid
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        s.panel.withValues(alpha: .83),
+                        s.panel.withValues(alpha: .72),
+                      ],
+                    )
+                  : null,
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: s.ink
+                    ? s.text
+                    : s.liquid
+                    ? const Color(0x60ffffff)
+                    : s.line,
+                width: s.ink ? 1.5 : 1,
+              ),
+            ),
+            child: SafeArea(
+              minimum: EdgeInsets.only(bottom: minimumBottomInset),
+              top: false,
+              left: false,
+              right: false,
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A single scroll position moves the sheet before scrolling its content.
 /// Heights are fractions of the available area after SafeArea and keyboard.
 class AnxSnapSheet extends StatefulWidget {
@@ -134,92 +210,56 @@ class _AnxSnapSheetState extends State<AnxSnapSheet> {
         // Flutter requires a positive duration. A single frame has no intermediate poses.
         snapAnimationDuration: Duration(milliseconds: s.motion ? 205 : 1),
         builder: (context, scroll) {
-          final surface = s.panel;
-          return DecoratedBox(
+          return AnxSheetSurface(
             key: const ValueKey('sheetBody'),
-            decoration: BoxDecoration(
-              borderRadius: s.corners(32),
-              boxShadow: s.ink
-                  ? null
-                  : const [
-                      BoxShadow(
-                        color: Color(0x28091631),
-                        blurRadius: 30,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
-            ),
-            child: ClipRRect(
-              borderRadius: s.corners(32),
-              child: BackdropFilter(
-                enabled: s.liquid,
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    borderRadius: s.corners(32),
-                    border: Border.all(
-                      color: s.ink
-                          ? s.text
-                          : s.liquid
-                          ? const Color(0x90ffffff)
-                          : s.line,
-                      width: s.ink ? 1.5 : 1,
-                    ),
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: s.liquid ? null : surface,
-                      gradient: s.liquid
-                          ? LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: const [0, .25, 1],
-                              colors: [
-                                surface,
-                                surface.withValues(alpha: .86),
-                                surface.withValues(alpha: .72),
-                              ],
-                            )
-                          : null,
-                    ),
-                    child: ScrollConfiguration(
-                      behavior: behavior.copyWith(
-                        overscroll: false,
-                        dragDevices: {
-                          ...behavior.dragDevices,
-                          PointerDeviceKind.mouse,
-                        },
-                      ),
-                      child: CustomScrollView(
-                        controller: scroll,
-                        physics: const ClampingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics(),
-                        ),
-                        slivers: [
-                          PinnedHeaderSliver(
-                            child: ColoredBox(
-                              color: surface,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _grip(s, scroll),
-                                  if (widget.header != null) widget.header!,
-                                ],
-                              ),
-                            ),
-                          ),
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                            sliver:
-                                widget.bodySliver ??
-                                SliverList.list(children: widget.children),
-                          ),
+            child: ScrollConfiguration(
+              behavior: behavior.copyWith(
+                overscroll: false,
+                dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+              ),
+              child: CustomScrollView(
+                controller: scroll,
+                physics: const ClampingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                slivers: [
+                  PinnedHeaderSliver(
+                    child: ListenableBuilder(
+                      listenable: scroll,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _grip(s, scroll),
+                          if (widget.header != null) widget.header!,
                         ],
                       ),
+                      builder: (context, child) {
+                        // Add contrast only when list items pass beneath the pinned controls.
+                        final overlap = scroll.hasClients && scroll.offset > 0;
+                        return ClipRect(
+                          child: BackdropFilter(
+                            enabled: s.liquid && overlap,
+                            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                            child: ColoredBox(
+                              color: !s.liquid
+                                  ? s.panel
+                                  : s.panel.withValues(
+                                      alpha: overlap ? .16 : 0,
+                                    ),
+                              child: child!,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                    sliver:
+                        widget.bodySliver ??
+                        SliverList.list(children: widget.children),
+                  ),
+                ],
               ),
             ),
           );
@@ -358,13 +398,18 @@ Future<T?> showAnxSheetRoute<T>(
             dismissLabel: closeLabel,
             onDismiss: close,
             child: SafeArea(
-              minimum: const EdgeInsets.all(8),
+              bottom: !_dockSheet(context),
+              minimum: _dockSheet(context)
+                  ? const EdgeInsets.only(top: 8)
+                  : const EdgeInsets.all(8),
               child: Padding(
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.viewInsetsOf(context).bottom,
                 ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
+                  constraints: BoxConstraints(
+                    maxWidth: _dockSheet(context) ? double.infinity : 560,
+                  ),
                   child: Builder(builder: builder),
                 ),
               ),

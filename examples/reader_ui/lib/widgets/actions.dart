@@ -216,7 +216,7 @@ class _SwipeState extends State<AnxSwipeActions>
     int getSign() => leading ? forward : -forward;
     return LayoutBuilder(
       builder: (context, c) {
-        final extent = math.min(c.maxWidth * .8, widget.actions.length * 62.0);
+        final extent = math.min(c.maxWidth * .8, widget.actions.length * 54.0);
         return TapRegion(
           onTapOutside: (_) {
             if (open) settle(false);
@@ -285,22 +285,7 @@ class _SwipeState extends State<AnxSwipeActions>
                                                     settle(false);
                                                     action.onTap!();
                                                   },
-                                            child: Container(
-                                              alignment: Alignment.center,
-                                              margin: const EdgeInsets.all(3),
-                                              decoration: BoxDecoration(
-                                                color: s.ink
-                                                    ? s.panel
-                                                    : Color.lerp(
-                                                        s.panel,
-                                                        action.color(s),
-                                                        .12,
-                                                      ),
-                                                borderRadius: s.corners(15),
-                                                border: s.ink
-                                                    ? Border.all(color: s.text)
-                                                    : null,
-                                              ),
+                                            child: Center(
                                               child: AnxLineIcon(
                                                 action.glyph,
                                                 color: action.color(s),

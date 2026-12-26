@@ -659,6 +659,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
           context: navigatorKey.currentContext!,
           initialHeight: .8,
           fill: true,
+          minFillHeight: 160,
           builder: (context) => PointerInterceptor(
                   child: AiChatStream(
                 key: aiChatKey,

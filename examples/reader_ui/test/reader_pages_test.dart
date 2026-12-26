@@ -256,7 +256,9 @@ void main() {
     await press(t, 'Sort');
     await press(t, 'Progress');
     await press(t, 'Ascending');
-    await press(t, 'Done');
+    expect(find.text('Done'), findsNothing);
+    await t.tapAt(const Offset(2, 2));
+    await t.pumpAndSettle();
     expect(t.widget<BookTile>(find.byType(BookTile).first).index, 5);
     await tab(t, 'statistics');
     await tab(t, 'shelf');

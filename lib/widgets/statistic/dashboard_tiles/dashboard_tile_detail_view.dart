@@ -122,7 +122,13 @@ class _DashboardTileDetailViewState
             onPanEnd: _handleDragEnd,
             child: Heroine(
               tag: widget.heroTag,
-              child: widget.tile.buildFlipSide(context, ref),
+              child: Material(
+                type: MaterialType.transparency,
+                textStyle: Theme.of(context).textTheme.bodyMedium,
+                child: Builder(
+                    builder: (context) =>
+                        widget.tile.buildFlipSide(context, ref)),
+              ),
             ),
           ),
         ),

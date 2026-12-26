@@ -12,6 +12,7 @@ class AnxSearchField extends StatefulWidget {
     required this.query,
     this.strokeWidth = 1.75,
     this.autofocus = false,
+    this.embedded = false,
     this.onKeyEvent,
     this.onSubmitted,
     required this.hint,
@@ -20,7 +21,7 @@ class AnxSearchField extends StatefulWidget {
     super.key,
   });
   final String query, hint, clearLabel;
-  final bool autofocus;
+  final bool autofocus, embedded;
   final FocusOnKeyEventCallback? onKeyEvent;
   final VoidCallback? onSubmitted;
   final double strokeWidth;
@@ -86,7 +87,9 @@ class _AnxSearchFieldState extends State<AnxSearchField> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             style: type(15, color: s.text),
             decoration: BoxDecoration(
-              color: s.liquid ? s.panel.withValues(alpha: .85) : s.panel,
+              color: s.liquid
+                  ? s.panel.withValues(alpha: widget.embedded ? .46 : .85)
+                  : s.panel,
               border: Border.all(
                 color: focus.hasFocus
                     ? s.accent

@@ -160,7 +160,8 @@ class _ExcerptShareBottomSheetState
                 scrollDirection: Axis.horizontal,
                 itemCount: count,
                 separatorBuilder: (_, __) => const SizedBox(width: 9),
-                itemBuilder: buildChoice,
+                itemBuilder: (context, i) =>
+                    Center(child: buildChoice(context, i)),
               ),
             ),
           ]),
@@ -250,9 +251,8 @@ class _ExcerptShareBottomSheetState
                       choices(l10n.readingPageShareTemplate,
                           ExcerptShareTemplateEnum.values.length, (context, i) {
                         final template = ExcerptShareTemplateEnum.values[i];
-                        return anx.AnxButton(
+                        return anx.AnxChip(
                             label: template.getL10n(context),
-                            style: anx.AnxButtonStyle.secondary,
                             selected: template == _template,
                             onTap: () => setState(() => _template = template));
                       }),
@@ -264,9 +264,8 @@ class _ExcerptShareBottomSheetState
                             choices(l10n.readingPageShareFont, fonts.length,
                                 (context, i) {
                           final font = fonts[i];
-                          return anx.AnxButton(
+                          return anx.AnxChip(
                               label: font.label,
-                              style: anx.AnxButtonStyle.secondary,
                               selected: font == _font,
                               onTap: () => setState(() => _font = font));
                         }),

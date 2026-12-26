@@ -10,6 +10,7 @@ Future<T?> showReaderSheet<T>({
   WidgetBuilder? sliverBuilder,
   WidgetBuilder? headerBuilder,
   bool fill = false,
+  double minFillHeight = 220,
   double initialHeight = .46,
 }) {
   assert((builder == null) != (sliverBuilder == null));
@@ -32,7 +33,7 @@ Future<T?> showReaderSheet<T>({
               16;
           return SliverToBoxAdapter(
             child: SizedBox(
-              height: height.clamp(220.0, double.infinity),
+              height: height.clamp(minFillHeight, double.infinity),
               child: MediaQuery.removeViewInsets(
                 context: context,
                 removeBottom: true,

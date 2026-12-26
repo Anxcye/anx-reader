@@ -321,6 +321,7 @@ Future<bool?> showTranslationLanguageSheet(BuildContext context,
         child: ValueListenableBuilder(
             valueListenable: filter,
             builder: (context, query, _) => ui.AnxSearchField(
+                  embedded: true,
                   query: query,
                   hint: L10n.of(context).contextMenuSearch,
                   clearLabel:

@@ -78,8 +78,8 @@ class AiProviders extends _$AiProviders {
       );
     }).toList();
 
-    // Save to storage
-    Prefs().saveAiProviders(providers);
+    // The initial provider list is already returned to listeners during build.
+    Prefs().saveAiProviders(providers, notify: false);
 
     return providers;
   }

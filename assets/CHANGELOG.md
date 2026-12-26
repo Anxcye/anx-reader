@@ -1,4 +1,6 @@
 ## 1.15.0
+- Fix(ui): Restore page-turn controls, statistics detail text and folder scrolling, and keep bottom sheet actions clear of the home indicator
+- Improve(ui): Refine AI chat, shelf sorting and book actions, note shortcuts and excerpt sharing
 - Feat(ui): Enable Liquid Glass by default with independent material, e-ink and motion controls; preserve corner radius when adjusting the slider
 - Feat(ui): Use Anx dialogs, sheets, swipe actions and loading states across the reader, with live style values, half-star ratings and an adaptive excerpt preview
 - Feat(developer): Try notifications, nested menus, date ranges, adjustable columns and drag-and-drop in the Advanced controls preview
@@ -77,6 +79,8 @@
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
+- Fix(ui): 恢复翻页方式选择、统计详情文字样式和书架文件夹滚动，修复底部面板安全区和手柄背景
+- Improve(ui): 优化 AI 对话、书架排序和书籍操作栏，简化笔记侧滑操作与摘录分享选项
 - Fix(reader): 双栏 EPUB 仿真翻页沿中缝翻动单页，支持向前、向后和跨章翻页
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）

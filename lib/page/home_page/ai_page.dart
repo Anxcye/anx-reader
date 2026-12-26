@@ -7,12 +7,7 @@ class AiPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: AiChatStream(
-          quickPromptChips: buildDefaultAiQuickPromptChips(context),
-        ),
-      ),
-    );
+    return AiChatStream(
+        quickPromptChips: buildDefaultAiQuickPromptChips(context));
   }
 }

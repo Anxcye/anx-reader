@@ -7,20 +7,31 @@ import 'package:anx_reader/enums/sync_protocol.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart' show navigatorKey;
 import 'package:anx_reader/models/ai_provider.dart';
+import 'package:anx_reader/models/book.dart';
+import 'package:anx_reader/models/sync_status.dart';
+import 'package:anx_reader/providers/sync_status.dart';
+import 'package:anx_reader/page/home_page/ai_page.dart';
 import 'package:anx_reader/page/settings_page/ai.dart';
 import 'package:anx_reader/page/settings_page/sync.dart';
 import 'package:anx_reader/page/settings_page/translate.dart';
+import 'package:anx_reader/widgets/ai/chat_controls.dart';
 import 'package:anx_reader/widgets/ai/model_picker_dialog.dart';
+import 'package:anx_reader/widgets/bookshelf/book_bottom_sheet.dart';
+import 'package:anx_reader/widgets/bookshelf/book_opened_folder.dart';
 import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'package:anx_reader/widgets/common/reader_swipe_row.dart';
 import 'package:anx_reader/widgets/common/reader_tab_view.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/more_settings.dart';
+import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/page_turn_dropdown.dart';
+import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_detail_view.dart';
+import 'package:anx_reader/widgets/statistic/dashboard_tiles/tiles/top_book_tile.dart';
 import 'package:anx_reader/widgets/statistic/statistic_card.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,15 +51,199 @@ Future<BuildContext> host(
     locale: const Locale('zh', 'CN'),
     supportedLocales: L10n.supportedLocales,
     localizationsDelegates: L10n.localizationsDelegates,
-    builder: (context, child) =>
-        ReaderComponentTheme(motion: motion, ink: ink, child: child!),
+    builder: (context, child) => ProviderScope(
+        child: ReaderComponentTheme(motion: motion, ink: ink, child: child!)),
     home: Scaffold(body: Center(child: child)),
   ));
   await tester.pumpAndSettle();
   return tester.element(find.byType(Scaffold));
 }
 
+class _LocalSyncStatus extends SyncStatus {
+  @override
+  Future<SyncStatusModel> build() async => const SyncStatusModel(
+        localOnly: [],
+        remoteOnly: [],
+        both: [],
+        nonExistent: [],
+        downloading: [],
+        uploading: [],
+      );
+}
+
+class _DetailTile extends TopBookTile {
+  const _DetailTile();
+
+  @override
+  Widget buildFlipSide(BuildContext context, WidgetRef ref) =>
+      const Text('Book title', style: TextStyle(fontSize: 20));
+}
+
 void main() {
+  testWidgets('page-turn presets and custom cells work on a narrow phone',
+      (t) async {
+    final context = await host(t);
+    t.view.physicalSize = const Size(320, 568);
+    final l10n = L10n.of(context);
+    showReaderDialog<void>(
+        context: context,
+        builder: (_) =>
+            const ReadingSettingsPanel(initial: ReadingSettings.style));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.readingPageOther));
+    await t.pumpAndSettle();
+    final scroll = find.byKey(const PageStorageKey('other'));
+    await t.drag(scroll, const Offset(0, -1200));
+    await t.pumpAndSettle();
+    final preset = find.byWidgetPredicate((w) =>
+        w is ui.AnxPress &&
+        w.label == '${l10n.readingPagePageTurningMethod} 2');
+    await t.tap(preset);
+    await t.pumpAndSettle();
+    expect(Prefs().pageTurningType, 1);
+    final custom = find.text(l10n.pageTurnModeCustom);
+    await t.ensureVisible(custom);
+    await t.pumpAndSettle();
+    await t.tap(custom);
+    await t.pumpAndSettle();
+    expect(Prefs().pageTurnMode, 'custom');
+    expect(find.byType(PageTurnDropdown), findsNWidgets(9));
+    await t.tap(find.byType(PageTurnDropdown).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.pageTurnActionNone).last);
+    await t.pumpAndSettle();
+    expect(Prefs().customPageTurnConfig.first, 0);
+    await t.tap(find.text(l10n.pageTurnModeSimple));
+    await t.pumpAndSettle();
+    expect(Prefs().pageTurnMode, 'simple');
+    expect(find.byType(PageTurnDropdown), findsNothing);
+  });
+
+  testWidgets(
+      'a flipped statistics tile inherits normal text on an overlay route',
+      (t) async {
+    final context = await host(t);
+    Navigator.of(context).push(PageRouteBuilder<void>(
+      opaque: false,
+      pageBuilder: (_, __, ___) =>
+          const DashboardTileDetailView(tile: _DetailTile(), heroTag: 'detail'),
+    ));
+    await t.pumpAndSettle();
+    final style = DefaultTextStyle.of(t.element(find.text('Book title'))).style;
+    expect(style.color, Theme.of(context).textTheme.bodyMedium!.color);
+    expect(style.decoration, isNot(TextDecoration.underline));
+  });
+
+  testWidgets('a long folder scrolls to the last book with the footer pinned',
+      (t) async {
+    final context = await host(t);
+    final books = List.generate(
+        30,
+        (i) => Book.mock()
+            .copyWith(id: i + 1, title: 'Book $i', coverPath: 'cover-$i.png'));
+    showReaderDialog<void>(
+        context: context,
+        builder: (_) => ProviderScope(
+            overrides: [syncStatusProvider.overrideWith(_LocalSyncStatus.new)],
+            child: BookOpenedFolder(books: books, groupName: 'Folder')));
+    await t.pumpAndSettle();
+    final footer = find.text(L10n.of(context).commonEdit);
+    final before = t.getTopLeft(footer);
+    expect(find.byKey(const ValueKey(30)).hitTestable(), findsNothing);
+    await t.drag(
+        find.byKey(const ValueKey('folder-books')), const Offset(0, -3600));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey(30)).hitTestable(), findsOneWidget);
+    expect(t.getTopLeft(footer), before);
+    await t.tap(footer);
+    await t.pumpAndSettle();
+    expect(find.text(L10n.of(context).commonCancel), findsOneWidget);
+  });
+
+  testWidgets(
+      'phone sheets paint through the bottom inset and keep controls clear',
+      (t) async {
+    final context = await host(t);
+    t.view.padding = const FakeViewPadding(top: 42, bottom: 34);
+    t.view.viewPadding = const FakeViewPadding(top: 42, bottom: 34);
+    await t.pumpAndSettle();
+    showReaderSheet<void>(
+        context: context,
+        fill: true,
+        headerBuilder: (_) => const Text('Header'),
+        builder: (_) => const Align(
+            alignment: Alignment.bottomCenter, child: Text('Apply')));
+    await t.pumpAndSettle();
+    final surface = find.byType(ui.AnxSheetSurface);
+    expect(t.getBottomLeft(surface), const Offset(0, 720));
+    expect(t.getBottomLeft(find.text('Apply')).dy, lessThanOrEqualTo(686));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    final controller =
+        showBookDragActions(t.element(find.text('Home')), Book.mock());
+    await t.pumpAndSettle();
+    expect(t.getBottomLeft(surface), const Offset(0, 720));
+    expect(t.getBottomLeft(find.byType(BookBottomSheet)).dy,
+        lessThanOrEqualTo(686));
+    expect(find.text('Home').hitTestable(), findsOneWidget);
+    controller.close();
+    await t.pumpAndSettle();
+  });
+
+  testWidgets(
+      'first chat opening and keyboard resize keep the draft and controls',
+      (t) async {
+    final context = await host(t);
+    final l10n = L10n.of(context);
+    var notifications = 0;
+    void countChanges() => notifications++;
+    Prefs().addListener(countChanges);
+    addTearDown(() => Prefs().removeListener(countChanges));
+    showReaderSheet<void>(
+        context: context,
+        fill: true,
+        initialHeight: .89,
+        minFillHeight: 160,
+        builder: (_) => const AiPage());
+    await t.pumpAndSettle();
+    expect(Prefs().getAiProviders(), isNotEmpty);
+    expect(notifications, 0);
+    await t.tap(find.text(l10n.aiQuickPromptExplain));
+    await t.pumpAndSettle();
+    t.view.viewInsets = const FakeViewPadding(bottom: 310);
+    await t.pumpAndSettle();
+    final field = find.byType(EditableText);
+    expect(t.widget<EditableText>(field).controller.text,
+        l10n.aiQuickPromptExplainText);
+    expect(
+        t.getBottomLeft(find.byType(ChatComposer)).dy, lessThanOrEqualTo(410));
+    expect(find.byType(ChatStarters), findsOneWidget);
+    t.view.physicalSize = const Size(320, 568);
+    t.view.padding = const FakeViewPadding(top: 47);
+    t.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await t.pumpAndSettle();
+    expect(
+        t.getBottomLeft(find.byType(ChatComposer)).dy, lessThanOrEqualTo(268));
+    expect(t.widget<EditableText>(field).controller.text,
+        l10n.aiQuickPromptExplainText);
+  });
+
+  testWidgets('chat suggestions distinguish preview from immediate send',
+      (t) async {
+    final calls = <(String, bool)>[];
+    await host(t,
+        child: ChatStarters(
+            chips: const [],
+            suggestions: const ['Summarize'],
+            onPrompt: (prompt, {sendImmediately = false}) =>
+                calls.add((prompt, sendImmediately))));
+    await t.tap(find.text('Summarize'));
+    await t.pumpAndSettle();
+    await t.longPress(find.text('Summarize'));
+    await t.pumpAndSettle();
+    expect(calls, [('Summarize', false), ('Summarize', true)]);
+  });
+
   testWidgets('loading owns only its route, even under a later confirmation',
       (t) async {
     await host(t, motion: true);

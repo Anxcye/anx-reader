@@ -76,138 +76,77 @@ class _OtherSettingsState extends State<OtherSettings> {
     }
 
     Widget pageTurningControl() {
-      int currentType = Prefs().pageTurningType;
-      ScrollController scrollController = ScrollController();
-      PageTurnMode currentMode = PageTurnMode.fromCode(Prefs().pageTurnMode);
+      final prefs = Prefs();
+      final currentMode = PageTurnMode.fromCode(prefs.pageTurnMode);
+      final config = prefs.customPageTurnConfig;
+      final l10n = L10n.of(context);
+      Widget cell(int index) => Expanded(
+            child: PageTurnDropdown(
+              value: PageTurningType.values[config[index]],
+              onChanged: (type) => setState(() {
+                config[index] = type.index;
+                prefs.customPageTurnConfig = config;
+              }),
+            ),
+          );
 
-      return StatefulBuilder(builder: (
-        BuildContext context,
-        void Function(void Function()) setState,
-      ) {
-        void onTap(int index) {
-          setState(() {
-            Prefs().pageTurningType = index;
-            currentType = index;
-          });
-        }
-
-        void onModeChanged(Set<PageTurnMode> selected) {
-          setState(() {
-            currentMode = selected.first;
-            Prefs().pageTurnMode = selected.first.code;
-          });
-        }
-
-        void onCustomConfigChanged(int index, PageTurningType type) {
-          List<int> config = Prefs().customPageTurnConfig;
-          config[index] = type.index;
-          Prefs().customPageTurnConfig = config;
-        }
-
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                L10n.of(context).readingPagePageTurningMethod,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Spacer(),
-              AnxSegmentedButton<PageTurnMode>(
-                segments: [
-                  SegmentButtonItem(
-                    value: PageTurnMode.simple,
-                    label: L10n.of(context).pageTurnModeSimple,
-                  ),
-                  SegmentButtonItem(
-                    value: PageTurnMode.custom,
-                    label: L10n.of(context).pageTurnModeCustom,
-                  ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.readingPagePageTurningMethod,
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          AnxSegmentedButton<PageTurnMode>(
+            showSelectedIcon: false,
+            segments: [
+              SegmentButtonItem(
+                  value: PageTurnMode.simple, label: l10n.pageTurnModeSimple),
+              SegmentButtonItem(
+                  value: PageTurnMode.custom, label: l10n.pageTurnModeCustom),
+            ],
+            selected: {currentMode},
+            onSelectionChanged: (value) =>
+                setState(() => prefs.pageTurnMode = value.first.code),
+          ),
+          const SizedBox(height: 12),
+          if (currentMode == PageTurnMode.simple) ...[
+            LayoutBuilder(builder: (context, box) {
+              final columns = ((box.maxWidth + 8) / 90)
+                  .floor()
+                  .clamp(2, pageTurningTypes.length);
+              final size = (box.maxWidth - (columns - 1) * 8) / columns;
+              return Wrap(spacing: 8, runSpacing: 8, children: [
+                for (var i = 0; i < pageTurningTypes.length; i++)
+                  SizedBox.square(
+                      dimension: size,
+                      child: getPageTurningDiagram(
+                        context,
+                        pageTurningTypes[i],
+                        pageTurningIcons[i],
+                        prefs.pageTurningType == i,
+                        () => setState(() => prefs.pageTurningType = i),
+                        "${l10n.readingPagePageTurningMethod} ${i + 1}",
+                      )),
+              ]);
+            }),
+          ] else ...[
+            Text(
+              L10n.of(context).customPageTurnConfig,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            for (var row = 0; row < 3; row++) ...[
+              Row(
+                spacing: 8,
+                children: [
+                  for (var col = 0; col < 3; col++) cell(row * 3 + col)
                 ],
-                selected: {currentMode},
-                onSelectionChanged: onModeChanged,
               ),
+              const SizedBox(height: 8),
             ],
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 12),
-              if (currentMode == PageTurnMode.simple) ...[
-                SizedBox(
-                  height: 120,
-                  child: ListView.builder(
-                    controller: scrollController,
-                    itemCount: pageTurningTypes.length,
-                    shrinkWrap: true,
-                    scrollDirection: Axis.horizontal,
-                    itemBuilder: (context, index) {
-                      return Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: getPageTurningDiagram(
-                          context,
-                          pageTurningTypes[index],
-                          pageTurningIcons[index],
-                          currentType == index,
-                          () {
-                            onTap(index);
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ] else ...[
-                Text(
-                  L10n.of(context).customPageTurnConfig,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 8),
-                Column(
-                  children: [
-                    for (int row = 0; row < 3; row++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: Row(
-                          children: [
-                            for (int col = 0; col < 3; col++)
-                              Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.only(
-                                    right: col < 2 ? 8.0 : 0,
-                                  ),
-                                  child: Builder(
-                                    builder: (context) {
-                                      int index = row * 3 + col;
-                                      List<int> config =
-                                          Prefs().customPageTurnConfig;
-                                      return PageTurnDropdown(
-                                        value: PageTurningType
-                                            .values[config[index]],
-                                        onChanged: (type) {
-                                          if (type != null) {
-                                            setState(() {
-                                              onCustomConfigChanged(
-                                                  index, type);
-                                            });
-                                          }
-                                        },
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        );
-      });
+          ],
+        ],
+      );
     }
 
     Widget autoTranslateSelection() {
@@ -395,8 +334,6 @@ class _OtherSettingsState extends State<OtherSettings> {
         children: [
           fullScreen(),
           if (AnxPlatform.isAndroid) keyboardTurnPage(),
-          // if (PageTurnMode.fromCode(Prefs().pageTurnMode) ==
-          //     PageTurnMode.simple)
           swapPageTurnArea(),
           showMenuOnHover(),
           if (AnxPlatform.isDesktop) keyboardShortcutTurnPage(),

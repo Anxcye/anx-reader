@@ -22,9 +22,9 @@ import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/widgets/ai/ai_chat_stream.dart';
 import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'package:anx_reader/widgets/settings/about.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_floating_bottom_bar/flutter_floating_bottom_bar.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -189,8 +189,13 @@ class _HomePageState extends ConsumerState<HomePage> {
     void onBottomTap(int index, bool fromRail) {
       VibrationService.heavy();
       if (navBarItems[index]['identifier'] == 'ai' && !fromRail) {
-        showCupertinoSheet(
-            context: context, builder: (context) => const AiPage());
+        showReaderSheet<void>(
+          context: context,
+          initialHeight: .89,
+          fill: true,
+          minFillHeight: 160,
+          builder: (_) => const AiPage(),
+        );
         return;
       }
       setState(() {

@@ -94,9 +94,11 @@ class BookItem extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 7),
-          SizedBox(
-            height: 44,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                minHeight: MediaQuery.textScalerOf(context).scale(48)),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,6 +111,7 @@ class BookItem extends ConsumerWidget {
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
+                          height: 1.2,
                         ),
                       ),
                     ),

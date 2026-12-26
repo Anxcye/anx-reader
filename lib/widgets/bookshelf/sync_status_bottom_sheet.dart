@@ -22,8 +22,13 @@ import 'package:path/path.dart';
 Future<void> showSyncStatusBottomSheet(BuildContext context) async {
   final dbPath = await getAnxDataBasesPath();
   if (!context.mounted) return;
+  final media = MediaQuery.of(context);
+  final availableHeight = media.size.height - media.padding.top;
+  // Make both actions visible on a phone and avoid a half-empty tall sheet.
+  final targetHeight = 440 + media.padding.bottom;
   await showReaderSheet<void>(
     context: context,
+    initialHeight: (targetHeight / availableHeight).clamp(.42, .88),
     builder: (context) => SyncStatusBottomSheet(dbPath: dbPath),
   );
 }

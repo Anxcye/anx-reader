@@ -6,7 +6,6 @@ import 'package:anx_reader/enums/hint_key.dart';
 import 'package:anx_reader/enums/sort_field.dart';
 import 'package:anx_reader/enums/sort_order.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/tag.dart';
 import 'package:anx_reader/providers/book_list.dart';
 import 'package:anx_reader/providers/book_filters.dart';
@@ -359,13 +358,6 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
       );
     }
 
-    void handleBottomSheet(BuildContext context, Book book) {
-      showBottomSheet(
-        context: context,
-        builder: (context) => BookBottomSheet(book: book),
-      );
-    }
-
     List<int> lockedIndices = [];
 
     Widget buildBookshelfBody = ref.watch(bookListProvider).when(
@@ -387,7 +379,7 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
                     scrollController: _scrollController,
                     onDragStarted: (index) {
                       if (books[index].length == 1) {
-                        handleBottomSheet(context, books[index].first);
+                        showBookDragActions(context, books[index].first);
                         // add other books to lockedIndices
                         for (int i = 0; i < books.length; i++) {
                           if (i != index) {
@@ -574,7 +566,6 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
             labels: (
               title: L10n.of(context).componentSort,
               dismiss: MaterialLocalizations.of(context).closeButtonTooltip,
-              done: MaterialLocalizations.of(context).okButtonLabel,
               fields: [
                 for (final field in SortFieldEnum.values) field.getL10n(context)
               ],

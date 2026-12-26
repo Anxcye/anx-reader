@@ -19,13 +19,36 @@ import 'package:anx_reader/utils/share_file.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
-import 'package:anx_reader/widgets/delete_confirm.dart';
-import 'package:anx_reader/widgets/icon_and_text.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:path/path.dart' as p;
+
+/// Keep the shelf interactive: a dragged book must still reach another folder.
+PersistentBottomSheetController showBookDragActions(
+    BuildContext context, Book book) {
+  final theme = ui.AnxTheme.of(context);
+  // Scaffold strips bottom padding from persistent sheets. Read the inset
+  // from its parent so actions clear the home indicator.
+  final scaffold = Scaffold.of(context);
+  return showBottomSheet(
+    context: context,
+    elevation: 0,
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
+    shape: const RoundedRectangleBorder(),
+    sheetAnimationStyle: theme.motion ? null : AnimationStyle.noAnimation,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: (context) => ui.AnxSheetSurface(
+      minimumBottomInset: MediaQuery.paddingOf(scaffold.context).bottom,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 16, 14),
+        child: BookBottomSheet(book: book),
+      ),
+    ),
+  );
+}
 
 class BookBottomSheet extends ConsumerWidget {
   const BookBottomSheet({
@@ -38,6 +61,7 @@ class BookBottomSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> handleDelete(BuildContext context) async {
+      final list = ref.read(bookListProvider.notifier);
       Navigator.pop(context);
       await bookDao.updateBook(Book(
         id: book.id,
@@ -54,7 +78,7 @@ class BookBottomSheet extends ConsumerWidget {
         createTime: book.createTime,
         updateTime: DateTime.now(),
       ));
-      ref.read(bookListProvider.notifier).refresh();
+      list.refresh();
       File(book.fileFullPath).delete();
       File(book.coverFullPath).delete();
     }
@@ -154,7 +178,7 @@ class BookBottomSheet extends ConsumerWidget {
         return;
       }
 
-      if (result == null) return;
+      if (result == null || !context.mounted) return;
       PlatformFile newFile = result.files.first;
       String extension =
           p.extension(newFile.name).replaceAll('.', '').toLowerCase();
@@ -165,8 +189,6 @@ class BookBottomSheet extends ConsumerWidget {
       }
 
       File newFileObj = File(newFile.path!);
-
-      if (!context.mounted) return;
 
       int newSize = await newFileObj.length();
       int oldSize = 0;
@@ -270,87 +292,130 @@ class BookBottomSheet extends ConsumerWidget {
           ref.read(syncProvider.notifier).syncData(SyncDirection.upload, ref);
         }
       } catch (e) {
+        if (!context.mounted) return;
         AnxToast.show(
             L10n.of(context).bookBottomSheetReplaceFailed(e.toString()));
       }
     }
 
-    final actions = [
-      {
-        "icon": EvaIcons.share,
-        "text": L10n.of(context).shareFile,
-        "onTap": () => handleShare()
-      },
-      {
-        "icon": EvaIcons.refresh,
-        "text": L10n.of(context).bookBottomSheetReplaceFile,
-        "onTap": () => handleReplace(context)
-      },
-      {
-        "icon": EvaIcons.cloud_upload,
-        "text": L10n.of(context).bookSyncStatusReleaseSpace,
-        "onTap": () => handleUpload(context)
-      },
-      {
-        "icon": EvaIcons.more_vertical,
-        "text": L10n.of(context).notesPageDetail,
-        "onTap": () => handleDetail(context)
-      },
-    ];
+    final l10n = L10n.of(context);
+    final theme = ui.AnxTheme.of(context);
+    return Row(
+      children: [
+        BookCover(
+            book: book,
+            width: 44,
+            height: 64,
+            radius: theme.corners(8).topLeft.x),
+        const SizedBox(width: 12),
+        Expanded(
+            child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(book.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: theme.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600)),
+            if (book.author.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(book.author,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: theme.secondary, fontSize: 13)),
+            ],
+          ],
+        )),
+        const SizedBox(width: 6),
+        _DeleteBookAction(onConfirm: () => handleDelete(context)),
+        ui.AnxContextMenu(
+          label: l10n.more,
+          closeLabel: MaterialLocalizations.of(context).closeButtonTooltip,
+          anchorBuilder: (context, open) => _BookAction(
+              label: l10n.more, glyph: ui.AnxGlyph.more, onTap: open),
+          items: [
+            ui.AnxMenuItem(l10n.shareFile, ui.AnxGlyph.share, handleShare),
+            ui.AnxMenuItem(l10n.bookBottomSheetReplaceFile, ui.AnxGlyph.refresh,
+                () => handleReplace(context)),
+            ui.AnxMenuItem(l10n.bookSyncStatusReleaseSpace, ui.AnxGlyph.cloudUp,
+                () => handleUpload(context)),
+            ui.AnxMenuItem(l10n.notesPageDetail, ui.AnxGlyph.info,
+                () => handleDetail(context)),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      height: 100,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          BookCover(book: book, width: 40),
-          const SizedBox(width: 10),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Text(book.title,
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-          ),
-          DeleteConfirm(
-            delete: () {
-              handleDelete(context);
-            },
-            deleteIcon: IconAndText(
-              icon: const Icon(EvaIcons.trash),
-              text: L10n.of(context).commonDelete,
-            ),
-            confirmIcon: IconAndText(
-              icon: const Icon(
-                EvaIcons.checkmark_circle_2,
-                color: Colors.red,
-              ),
-              text: L10n.of(context).commonConfirm,
-            ),
-          ),
-          PopupMenuButton(
-              itemBuilder: (context) {
-                return actions.map((action) {
-                  return PopupMenuItem(
-                      onTap: () {
-                        (action["onTap"] as Function())();
-                      },
-                      child: Row(
-                        children: [
-                          Icon(action["icon"] as IconData),
-                          const SizedBox(width: 8),
-                          Text(action["text"] as String),
-                        ],
-                      ));
-                }).toList();
-              },
-              child: IconAndText(
-                icon: const Icon(EvaIcons.more_vertical),
-                text: L10n.of(context).more,
-              ))
-        ],
+class _DeleteBookAction extends StatefulWidget {
+  const _DeleteBookAction({required this.onConfirm});
+  final VoidCallback onConfirm;
+  @override
+  State<_DeleteBookAction> createState() => _DeleteBookActionState();
+}
+
+class _DeleteBookActionState extends State<_DeleteBookAction> {
+  bool confirming = false;
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return TapRegion(
+      onTapOutside: (_) {
+        if (confirming) setState(() => confirming = false);
+      },
+      child: _BookAction(
+        label: confirming ? l10n.commonConfirm : l10n.commonDelete,
+        glyph: confirming ? ui.AnxGlyph.check : ui.AnxGlyph.trash,
+        destructive: confirming,
+        onTap: () {
+          if (confirming) {
+            widget.onConfirm();
+          } else {
+            setState(() => confirming = true);
+          }
+        },
       ),
     );
+  }
+}
+
+class _BookAction extends StatelessWidget {
+  const _BookAction(
+      {required this.label,
+      required this.glyph,
+      required this.onTap,
+      this.destructive = false});
+  final String label;
+  final ui.AnxGlyph glyph;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ui.AnxTheme.of(context);
+    final color = destructive && !theme.ink
+        ? Theme.of(context).colorScheme.error
+        : theme.text;
+    return ui.AnxPress(
+        label: label,
+        onTap: onTap,
+        child: SizedBox(
+            width: 60,
+            height: 60,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ui.AnxLineIcon(glyph, size: 21, color: color),
+                const SizedBox(height: 5),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label,
+                        style: TextStyle(fontSize: 13, color: color))),
+              ],
+            )));
   }
 }

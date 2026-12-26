@@ -26,7 +26,6 @@ class SortMenu extends StatelessWidget {
   final ({
     String title,
     String dismiss,
-    String done,
     List<String> fields,
     String ascending,
     String descending,
@@ -42,7 +41,6 @@ class SortMenu extends StatelessWidget {
         (
           title: strings!.sort,
           dismiss: strings.close,
-          done: strings.confirm,
           fields: strings.sortFields.split(','),
           ascending: strings.ascending,
           descending: strings.descending,
@@ -62,32 +60,14 @@ class SortMenu extends StatelessWidget {
       contentBuilder: (_, close) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    copy.title,
-                    style: type(14, color: s.secondary, weight: 620),
-                  ),
-                ),
-                AnxPress(
-                  label: copy.done,
-                  onTap: close,
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      minHeight: 44,
-                      minWidth: 48,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      copy.done,
-                      style: type(15, color: s.accent, weight: 680),
-                    ),
-                  ),
-                ),
-              ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Text(
+                copy.title,
+                style: type(14, color: s.secondary, weight: 620),
+              ),
             ),
           ),
           for (final (i, name) in copy.fields.indexed)
@@ -106,7 +86,11 @@ class SortMenu extends StatelessWidget {
                   height: 44,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: Color.lerp(s.panel, s.ink ? s.text : s.wash, t),
+                    color: Color.lerp(
+                      s.panel.withValues(alpha: 0),
+                      s.ink ? s.text : s.wash,
+                      t,
+                    ),
                     borderRadius: s.corners(14, scale: .65),
                   ),
                   child: Row(

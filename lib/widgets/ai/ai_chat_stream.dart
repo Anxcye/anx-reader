@@ -15,6 +15,7 @@ import 'package:anx_reader/service/ai/index.dart';
 import 'package:anx_reader/utils/ai_reasoning_parser.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/ai/chat_controls.dart';
 import 'package:anx_reader/widgets/ai/model_picker_dialog.dart';
 import 'package:anx_reader/widgets/ai/thinking_panel.dart';
 import 'package:anx_reader/widgets/ai/tool_step_tile.dart';
@@ -27,6 +28,7 @@ import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:anx_reader/widgets/markdown/styled_markdown.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,30 +64,28 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
   late List<String> _starterPrompts;
   double _fontSize = 14.0;
 
-  List<Map<String, String>> _getQuickPrompts(BuildContext context) {
-    return [
-      {
-        'label': L10n.of(context).aiQuickPromptExplain,
-        'prompt': L10n.of(context).aiQuickPromptExplainText,
-      },
-      {
-        'label': L10n.of(context).aiQuickPromptOpinion,
-        'prompt': L10n.of(context).aiQuickPromptOpinionText,
-      },
-      {
-        'label': L10n.of(context).aiQuickPromptSummary,
-        'prompt': L10n.of(context).aiQuickPromptSummaryText,
-      },
-      {
-        'label': L10n.of(context).aiQuickPromptAnalyze,
-        'prompt': L10n.of(context).aiQuickPromptAnalyzeText,
-      },
-      {
-        'label': L10n.of(context).aiQuickPromptSuggest,
-        'prompt': L10n.of(context).aiQuickPromptSuggestText,
-      },
-    ];
-  }
+  List<({String label, String prompt})> _getQuickPrompts(L10n l10n) => [
+        (
+          label: l10n.aiQuickPromptExplain,
+          prompt: l10n.aiQuickPromptExplainText
+        ),
+        (
+          label: l10n.aiQuickPromptOpinion,
+          prompt: l10n.aiQuickPromptOpinionText
+        ),
+        (
+          label: l10n.aiQuickPromptSummary,
+          prompt: l10n.aiQuickPromptSummaryText
+        ),
+        (
+          label: l10n.aiQuickPromptAnalyze,
+          prompt: l10n.aiQuickPromptAnalyzeText
+        ),
+        (
+          label: l10n.aiQuickPromptSuggest,
+          prompt: l10n.aiQuickPromptSuggestText
+        ),
+      ];
 
   @override
   void initState() {
@@ -161,7 +161,11 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
+      if (mounted && _scrollController.hasClients) {
+        if (ui.AnxTheme.maybeOf(context)?.motion == false) {
+          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+          return;
+        }
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
           duration: const Duration(milliseconds: 300),
@@ -280,11 +284,18 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
   Widget? _providerLogo(AiProvider? provider) {
     final logo = provider?.logoAsset;
     if (logo == null || logo.isEmpty) return null;
-    return Image.asset(
-      logo,
+    final dark = ui.AnxTheme.of(context).dark;
+    return Container(
       width: 20,
       height: 20,
-      errorBuilder: (_, __, ___) => const SizedBox(),
+      padding: dark ? const EdgeInsets.all(2) : null,
+      decoration: dark
+          ? const BoxDecoration(shape: BoxShape.circle, color: Colors.white)
+          : null,
+      child: Image.asset(
+        logo,
+        errorBuilder: (_, __, ___) => const SizedBox(),
+      ),
     );
   }
 
@@ -326,6 +337,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     if (controller != null && !controller.isClosed) {
       await controller.close();
     }
+    if (!mounted || !context.mounted) return;
     _messageController = null;
 
     ref.read(aiChatProvider.notifier).loadHistoryEntry(entry);
@@ -487,64 +499,90 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     });
   }
 
-  void _showFontSizeMenu(BuildContext context) {
-    final renderBox = context.findRenderObject() as RenderBox?;
-    final offset = renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
-    final size = renderBox?.size ?? Size.zero;
-
-    showMenu(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        offset.dx,
-        offset.dy + size.height,
-        offset.dx + size.width,
-        offset.dy + size.height + 1,
+  Widget _fontSizeMenu(BuildContext context) {
+    final label = L10n.of(context).aiChatFontSize;
+    return ui.AnxPopover(
+      dismissLabel: MaterialLocalizations.of(context).closeButtonTooltip,
+      label: label,
+      preferredHeight: 130,
+      anchorBuilder: (_, open) =>
+          ChatToolButton(label: label, glyph: ui.AnxGlyph.more, onTap: open),
+      contentBuilder: (context, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: Text(label)),
+            Text('${_fontSize.round()}')
+          ]),
+          ReaderSlider(
+              label: label,
+              value: _fontSize,
+              min: 10,
+              max: 24,
+              divisions: 14,
+              onChanged: (v) {
+                setState(() => _fontSize = v);
+                Prefs().aiChatFontSize = v;
+              }),
+        ]),
       ),
-      items: [
-        PopupMenuItem(
-          enabled: false,
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: StatefulBuilder(
-            builder: (context, setMenuState) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    L10n.of(context).aiChatFontSize,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  Row(
-                    children: [
-                      Text(
-                        '${_fontSize.round()}',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      Expanded(
-                        child: ReaderSlider(
-                          label: L10n.of(context).aiChatFontSize,
-                          value: _fontSize,
-                          min: 10.0,
-                          max: 24.0,
-                          divisions: 14,
-                          onChanged: (value) {
-                            setMenuState(() {});
-                            setState(() {
-                              _fontSize = value;
-                            });
-                            Prefs().aiChatFontSize = value;
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              );
+    );
+  }
+
+  Widget _providerPicker(
+      BuildContext context, List<AiProvider> providers, AiProvider? current) {
+    final s = ui.AnxTheme.of(context);
+    final l10n = L10n.of(context);
+    String label(AiProvider provider) {
+      final model = _modelLabel(provider);
+      return model.isEmpty ? provider.title : '${provider.title} · $model';
+    }
+
+    final name = current == null ? l10n.aiServiceNotConfigured : label(current);
+    final logo = _providerLogo(current);
+    return ui.AnxPopover(
+      label: l10n.settingsAiServices,
+      dismissLabel: MaterialLocalizations.of(context).closeButtonTooltip,
+      anchorBuilder: (context, open) => ui.AnxPress(
+        label: name,
+        onTap: _isStreaming || providers.isEmpty ? null : open,
+        child: SizedBox(
+            height: 44,
+            child: Row(children: [
+              if (logo != null) ...[logo, const SizedBox(width: 6)],
+              Flexible(
+                  child: Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: s.secondary))),
+              const SizedBox(width: 5),
+              ui.AnxLineIcon(ui.AnxGlyph.down, size: 14, color: s.secondary),
+            ])),
+      ),
+      contentBuilder: (context, close) =>
+          Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final provider in providers)
+          ui.AnxChoiceRow(
+            radio: true,
+            label: label(provider),
+            selected: provider.id == current?.id,
+            onTap: () {
+              close();
+              _onProviderSelected(provider.id);
             },
           ),
-        ),
-      ],
+      ]),
     );
+  }
+
+  Future<void> _editModel(AiProvider provider) async {
+    final selected = await showModelPickerDialog(
+        context: context, provider: provider, currentModel: provider.model);
+    if (mounted && selected != null && selected != provider.model) {
+      ref
+          .read(aiProvidersProvider.notifier)
+          .updateProvider(provider.copyWith(model: selected));
+    }
   }
 
   ChatMessage? _getLastAssistantMessage() {
@@ -563,255 +601,42 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
 
   @override
   Widget build(BuildContext context) {
-    final quickPrompts = _getQuickPrompts(context);
-    final allProviders = ref.watch(aiProvidersProvider);
-    final enabledProviders = allProviders.where((p) => p.enabled).toList();
-    final currentProvider = _currentProvider(enabledProviders);
-    final selectedId = Prefs().selectedAiService;
-
-    var aiService = PopupMenuButton<String>(
-      enabled: !_isStreaming,
-      onSelected: _onProviderSelected,
-      itemBuilder: (context) {
-        return enabledProviders.map((provider) {
-          final isSelected = provider.id == selectedId;
-          final label = _modelLabel(provider);
-          final logo = _providerLogo(provider);
-          return PopupMenuItem<String>(
-            value: provider.id,
-            child: Row(
-              children: [
-                if (logo != null) logo else const SizedBox(width: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label.isNotEmpty
-                        ? '${provider.title} · $label'
-                        : provider.title,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (isSelected) const Icon(Icons.check, size: 16),
-              ],
-            ),
-          );
-        }).toList(growable: false);
-      },
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_providerLogo(currentProvider) != null)
-            _providerLogo(currentProvider)!,
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              currentProvider != null
-                  ? () {
-                      final label = _modelLabel(currentProvider);
-                      return label.isNotEmpty
-                          ? '${currentProvider.title} · $label'
-                          : currentProvider.title;
-                    }()
-                  : '',
-              style: Theme.of(context).textTheme.bodySmall,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 4),
-          const Icon(Icons.expand_more, size: 16),
-        ],
-      ),
-    );
-    Widget inputBox = FilledContainer(
-      padding: const EdgeInsets.all(4),
-      radius: 15,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                SizedBox.shrink(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    child: Row(
-                      spacing: 8,
-                      children: quickPrompts.map((prompt) {
-                        return ActionChip(
-                          // labelPadding: EdgeInsets.all(0),
-                          label: Text(prompt['label']!),
-                          onPressed: () => _useQuickPrompt(prompt['prompt']!),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 4),
-            TextField(
-              controller: inputController,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: L10n.of(context).aiHintInputPlaceholder,
-                border: InputBorder.none,
-              ),
-              maxLines: 5,
-              minLines: 1,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _sendMessage(),
-            ),
-            SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(child: aiService),
-                      if (currentProvider != null)
-                        IconButton(
-                          icon: const Icon(Icons.tune, size: 16),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () async {
-                            final selected = await showModelPickerDialog(
-                              context: context,
-                              provider: currentProvider,
-                              currentModel: currentProvider.model,
-                            );
-                            if (selected != null &&
-                                selected != currentProvider.model) {
-                              ref
-                                  .read(aiProvidersProvider.notifier)
-                                  .updateProvider(
-                                    currentProvider.copyWith(model: selected),
-                                  );
-                            }
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(_isStreaming ? Icons.stop : Icons.send, size: 18),
-                  onPressed: _isStreaming ? _cancelStreaming : _sendMessage,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-
-    Widget buildEmptyState() {
-      final theme = Theme.of(context);
-
-      Widget buildQuickChipColumn() {
-        if (widget.quickPromptChips.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        final chips = <Widget>[];
-        for (var i = 0; i < widget.quickPromptChips.length; i++) {
-          final chip = widget.quickPromptChips[i];
-          chips.add(
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 8.0),
-              child: GestureDetector(
-                onLongPress: () =>
-                    _useQuickPrompt(chip.prompt, sendImmediately: true),
-                child: ActionChip(
-                  avatar: Icon(chip.icon, size: 18),
-                  label: Text(chip.label),
-                  onPressed: () => _useQuickPrompt(chip.prompt),
-                ),
-              ),
-            ),
-          );
-        }
-
-        return Positioned(
-          right: 16,
-          bottom: 16,
-          child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.3,
-            child: SingleChildScrollView(
-              // scrollDirection: Axis.horizontal,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: chips,
-              ),
-            ),
-          ),
-        );
-      }
-
-      return Stack(
-        children: [
-          if (widget.quickPromptChips.isEmpty)
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    L10n.of(context).tryAQuickPrompt,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _suggestedPrompts
-                        .map(
-                          (prompt) => GestureDetector(
-                            onLongPress: () => _useQuickPrompt(
-                              prompt,
-                              sendImmediately: true,
-                            ),
-                            child: ActionChip(
-                              label: Text(prompt),
-                              onPressed: () => _useQuickPrompt(prompt),
-                            ),
-                          ),
-                        )
-                        .toList(growable: false),
-                  ),
-                ],
-              ),
-            ),
-          buildQuickChipColumn(),
-        ],
-      );
-    }
+    final l10n = L10n.of(context);
+    final s = ui.AnxTheme.of(context);
+    final providers =
+        ref.watch(aiProvidersProvider).where((p) => p.enabled).toList();
+    final current = _currentProvider(providers);
+    Widget buildEmptyState() => ChatStarters(
+        chips: widget.quickPromptChips,
+        suggestions: _suggestedPrompts,
+        onPrompt: _useQuickPrompt);
 
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: Text(L10n.of(context).aiChat),
-        leading: IconButton(
-          icon: const Icon(Icons.insert_drive_file),
-          tooltip: L10n.of(context).history,
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_document),
-            onPressed: _clearMessage,
-          ),
-          Builder(
-            builder: (context) => IconButton(
-              icon: const Icon(Icons.more_vert),
-              onPressed: () => _showFontSizeMenu(context),
-            ),
-          ),
-          if (widget.trailing != null) ...widget.trailing!,
-        ],
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(48),
+        child: SafeArea(
+            bottom: false,
+            child: Row(children: [
+              ChatToolButton(
+                  label: l10n.history,
+                  glyph: ui.AnxGlyph.clock,
+                  onTap: () => _scaffoldKey.currentState?.openDrawer()),
+              Expanded(
+                  child: Text(l10n.aiChat,
+                      style: TextStyle(
+                          color: s.text,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis)),
+              ChatToolButton(
+                  label: l10n.aiNewChat,
+                  glyph: ui.AnxGlyph.edit,
+                  onTap: _isStreaming ? null : _clearMessage),
+              _fontSizeMenu(context),
+              ...?widget.trailing,
+            ])),
       ),
       drawer: Drawer(
         child: _buildHistoryDrawer(context),
@@ -819,41 +644,54 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
       body: EnvVar.isAppStore &&
               Prefs().shouldShowHint(HintKey.aiDataSharingConsent)
           ? _buildDataSharingConsent(context)
-          : Column(
-              children: [
-                Expanded(
-                  child: _messageStream != null
-                      ? StreamBuilder<List<ChatMessage>>(
-                          stream: _messageStream,
-                          builder: (context, snapshot) {
-                            if (!snapshot.hasData) {
-                              return const ReaderSkeleton();
-                            }
+          : LayoutBuilder(
+              builder: (context, box) => Column(
+                    children: [
+                      Expanded(
+                        child: _messageStream != null
+                            ? StreamBuilder<List<ChatMessage>>(
+                                stream: _messageStream,
+                                builder: (context, snapshot) {
+                                  if (!snapshot.hasData) {
+                                    return const ReaderSkeleton();
+                                  }
 
-                            final messages = snapshot.data!;
-                            if (messages.isEmpty) {
-                              return buildEmptyState();
-                            }
+                                  final messages = snapshot.data!;
+                                  if (messages.isEmpty) {
+                                    return buildEmptyState();
+                                  }
 
-                            return _buildMessageList(messages);
-                          },
-                        )
-                      : ref.watch(aiChatProvider).when(
-                            data: (messages) {
-                              if (messages.isEmpty) {
-                                return buildEmptyState();
-                              }
+                                  return _buildMessageList(messages);
+                                },
+                              )
+                            : ref.watch(aiChatProvider).when(
+                                  data: (messages) {
+                                    if (messages.isEmpty) {
+                                      return buildEmptyState();
+                                    }
 
-                              return _buildMessageList(messages);
-                            },
-                            loading: () => const ReaderSkeleton(),
-                            error: (error, stack) =>
-                                Center(child: Text('error: $error')),
-                          ),
-                ),
-                inputBox,
-              ],
-            ),
+                                    return _buildMessageList(messages);
+                                  },
+                                  loading: () => const ReaderSkeleton(),
+                                  error: (error, stack) =>
+                                      Center(child: Text('error: $error')),
+                                ),
+                      ),
+                      ChatComposer(
+                        input: inputController,
+                        shortcuts: _getQuickPrompts(l10n),
+                        onShortcut: (text) => _useQuickPrompt(text),
+                        providerPicker:
+                            _providerPicker(context, providers, current),
+                        onEditModel:
+                            current == null ? null : () => _editModel(current),
+                        streaming: _isStreaming,
+                        onSubmit: _sendMessage,
+                        onStop: _cancelStreaming,
+                        compact: box.maxHeight < 270,
+                      ),
+                    ],
+                  )),
     );
   }
 

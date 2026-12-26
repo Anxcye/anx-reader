@@ -90,6 +90,7 @@ class ReaderDialog extends StatelessWidget {
     this.content,
     this.actions = const [],
     this.maxWidth = 420,
+    this.scrollableContent = false,
   });
 
   factory ReaderDialog.options(
@@ -107,11 +108,14 @@ class ReaderDialog extends StatelessWidget {
   final List<Widget> actions;
   final double maxWidth;
 
+  /// Let a lazy viewport own scrolling while the title and actions stay fixed.
+  final bool scrollableContent;
+
   @override
   Widget build(BuildContext context) {
     final theme = ui.AnxTheme.of(context);
     final text = Theme.of(context).textTheme;
-    final body = Column(
+    final heading = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -129,13 +133,16 @@ class ReaderDialog extends StatelessWidget {
             ),
           ),
         if (title != null && content != null) const SizedBox(height: 14),
-        if (content != null)
-          DefaultTextStyle(
-            style: text.bodyMedium!.copyWith(color: theme.text, height: 1.55),
-            child: content!,
-          ),
       ],
     );
+    final contents = DefaultTextStyle(
+      style: text.bodyMedium!.copyWith(color: theme.text, height: 1.55),
+      child: content ?? const SizedBox.shrink(),
+    );
+    final body = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [heading, contents]);
     final footer = Padding(
       padding: const EdgeInsets.only(top: 20),
       child: OverflowBar(
@@ -161,6 +168,13 @@ class ReaderDialog extends StatelessWidget {
                       120 +
                           actions.length *
                               MediaQuery.textScalerOf(context).scale(58);
+              if (scrollableContent && pin) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [heading, Flexible(child: contents), footer],
+                );
+              }
               if (!pin) {
                 return SingleChildScrollView(
                   primary: false,
