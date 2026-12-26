@@ -24,6 +24,8 @@ import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/utils/windows_close_handoff.dart';
 import 'package:anx_reader/utils/window_position_validator.dart';
 import 'package:anx_reader/providers/sync.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -274,7 +276,23 @@ class _MyAppState extends ConsumerState<MyApp>
               FlutterSmartDialog.observer,
               heroineController
             ],
-            builder: FlutterSmartDialog.init(),
+            builder: FlutterSmartDialog.init(builder: (context, child) {
+              return ReaderComponentTheme(
+                ink: prefsNotifier.eInkMode,
+                motion: prefsNotifier.componentMotion,
+                radius: prefsNotifier.componentRadius,
+                seed: prefsNotifier.themeColor,
+                child: ui.AnxToaster(
+                  key: AnxToast.host,
+                  bottom: MediaQuery.paddingOf(context).bottom + 72,
+                  dismissLabel:
+                      MaterialLocalizations.of(context).closeButtonTooltip,
+                  expandLabel: L10n.of(context).aiHintExpand,
+                  foldLabel: L10n.of(context).aiHintCollapse,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              );
+            }),
             navigatorKey: navigatorKey,
             locale: prefsNotifier.locale,
             localeListResolutionCallback: _resolveLocale,

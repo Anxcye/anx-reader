@@ -1,3 +1,5 @@
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 abstract class AbstractSettingsTile extends StatelessWidget {
@@ -136,7 +138,7 @@ class AndroidSettingsTile extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: cantShowAnimation
+          onTap: !enabled || cantShowAnimation
               ? null
               : () {
                   if (tileType == SettingsTileType.switchTile) {
@@ -150,11 +152,12 @@ class AndroidSettingsTile extends StatelessWidget {
             children: [
               if (leading != null)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  padding: const EdgeInsetsDirectional.only(start: 16),
                   child: IconTheme(
                     data: IconTheme.of(context).copyWith(
                       color: enabled
-                          ? Theme.of(context).iconTheme.color
+                          ? ListTileTheme.of(context).iconColor ??
+                              Theme.of(context).iconTheme.color
                           : Theme.of(context).disabledColor,
                     ),
                     child: leading!,
@@ -163,7 +166,7 @@ class AndroidSettingsTile extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(
-                    start: 10,
+                    start: 12,
                     end: 8,
                     bottom: 19 * scaleFactor,
                     top: 19 * scaleFactor,
@@ -172,77 +175,60 @@ class AndroidSettingsTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       DefaultTextStyle(
-                        style: TextStyle(
-                          color: enabled
-                              ? Theme.of(context).textTheme.bodyLarge!.color!
-                              : Theme.of(context).disabledColor,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w400,
+                        style: (Theme.of(context).textTheme.bodyLarge ??
+                                const TextStyle())
+                            .copyWith(
+                          color:
+                              enabled ? null : Theme.of(context).disabledColor,
+                          fontWeight: FontWeight.w500,
                         ),
                         child: title ?? Container(),
                       ),
-                      if (value != null)
+                      if (value != null || description != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
+                          padding: const EdgeInsets.only(top: 4),
                           child: DefaultTextStyle(
-                            style: TextStyle(
+                            style: (Theme.of(context).textTheme.bodySmall ??
+                                    const TextStyle())
+                                .copyWith(
                               color: enabled
                                   ? Theme.of(context)
-                                      .textTheme
-                                      .bodySmall!
-                                      .color!
+                                      .colorScheme
+                                      .onSurfaceVariant
                                   : Theme.of(context).disabledColor,
                             ),
-                            child: value!,
-                          ),
-                        )
-                      else if (description != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: DefaultTextStyle(
-                            style: TextStyle(
-                              color: enabled
-                                  ? Theme.of(context)
-                                      .textTheme
-                                      .bodySmall!
-                                      .color!
-                                  : Theme.of(context).disabledColor,
-                            ),
-                            child: description!,
+                            child: value ?? description!,
                           ),
                         ),
                     ],
                   ),
                 ),
               ),
-              if (trailing != null && tileType == SettingsTileType.switchTile)
-                Row(
-                  children: [
-                    trailing!,
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: Switch(
-                        value: initialValue,
-                        onChanged: onToggle,
-                        activeThumbColor: enabled
-                            ? activeSwitchColor
-                            : Theme.of(context).disabledColor,
-                      ),
-                    ),
-                  ],
-                )
-              else if (tileType == SettingsTileType.switchTile)
+              if (tileType == SettingsTileType.switchTile) ...[
+                if (trailing != null) trailing!,
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
-                  child: Switch(
-                    value: initialValue,
-                    onChanged: onToggle,
-                    activeThumbColor: enabled
-                        ? activeSwitchColor
-                        : Theme.of(context).disabledColor,
+                  padding: EdgeInsetsDirectional.only(
+                    start: trailing == null ? 16 : 0,
+                    end: 16,
                   ),
-                )
-              else if (tileType == SettingsTileType.navigationTile)
+                  child: activeSwitchColor == null
+                      ? ReaderComponentTheme.ensure(
+                          context,
+                          ui.AnxSwitch(
+                            label:
+                                title is Text ? (title as Text).data ?? '' : '',
+                            value: initialValue,
+                            compact: true,
+                            onChanged: enabled ? onToggle : null,
+                          ),
+                        )
+                      : Switch(
+                          value: initialValue,
+                          onChanged: enabled ? onToggle : null,
+                          activeThumbColor: activeSwitchColor,
+                        ),
+                ),
+              ] else if (tileType == SettingsTileType.navigationTile)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 8),
                   child: trailing ??

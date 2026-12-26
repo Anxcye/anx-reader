@@ -1,10 +1,13 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/developer/vibration_test_page.dart';
+import 'package:anx_reader/service/book.dart' show allowBookExtensions;
 import 'package:anx_reader_ui/reader_pages.dart';
 import 'package:anx_reader_ui/line_icon_gallery.dart';
 import 'package:anx_reader_ui/preview.dart' as lab;
 import 'package:anx_reader_ui/widgets/line_icon.dart';
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -50,10 +53,43 @@ class DeveloperOptionsPage extends StatelessWidget {
                         initialMode: ink ? lab.Display.ink : lab.Display.liquid,
                         initiallyDark: dark,
                         embedded: true,
+                        initialMotion: Prefs().componentMotion,
+                        cornerRadius: Prefs().componentRadius,
+                        seed: Theme.of(context).colorScheme.primary,
+                        extensions: allowBookExtensions,
+                        pickFiles: () async {
+                          final result = await FilePicker.platform.pickFiles(
+                            allowMultiple: true,
+                          );
+                          return result?.names.whereType<String>().toList() ??
+                              [];
+                        },
+                        dropBuilder: (child, hover, drop) => DropTarget(
+                          onDragEntered: (_) => hover(true),
+                          onDragExited: (_) => hover(false),
+                          onDragDone: (details) => drop(
+                            details.files.map((file) => file.name).toList(),
+                          ),
+                          child: child,
+                        ),
                       ),
                     ),
                   );
                 },
+              ),
+              ListTile(
+                leading: const AnxLineIcon(AnxGlyph.palette),
+                title: Text(l10n.developerVisualStudy),
+                trailing: const AnxLineIcon(AnxGlyph.forward),
+                onTap: () => Navigator.of(context).push(
+                  CupertinoPageRoute<void>(
+                    builder: (_) => ReaderPagesPreview(
+                      compareStyles: true,
+                      ink: Prefs().eInkMode,
+                      motion: Prefs().componentMotion,
+                    ),
+                  ),
+                ),
               ),
               ListTile(
                 leading: const AnxLineIcon(AnxGlyph.shelf),

@@ -15,16 +15,38 @@ class SortMenu extends StatelessWidget {
     required this.onField,
     required this.onDirection,
     required this.anchor,
+    this.labels,
+    this.closeOnField = false,
   });
   final int field;
   final bool ascending;
   final ValueChanged<int> onField;
   final ValueChanged<bool> onDirection;
   final AnxPopoverBuilder anchor;
+  final ({
+    String title,
+    String dismiss,
+    String done,
+    List<String> fields,
+    String ascending,
+    String descending,
+  })?
+  labels;
+  final bool closeOnField;
 
   @override
   Widget build(BuildContext context) {
-    final l = Strings.of(context);
+    final strings = labels == null ? Strings.of(context) : null;
+    final copy =
+        labels ??
+        (
+          title: strings!.sort,
+          dismiss: strings.close,
+          done: strings.confirm,
+          fields: strings.sortFields.split(','),
+          ascending: strings.ascending,
+          descending: strings.descending,
+        );
     final s = AnxTheme.of(context);
     const icons = [
       AnxGlyph.book,
@@ -34,8 +56,8 @@ class SortMenu extends StatelessWidget {
       AnxGlyph.download,
     ];
     return AnxPopover(
-      label: l.sort,
-      dismissLabel: l.close,
+      label: copy.title,
+      dismissLabel: copy.dismiss,
       anchorBuilder: anchor,
       contentBuilder: (_, close) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -46,12 +68,12 @@ class SortMenu extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    l.sort,
+                    copy.title,
                     style: type(14, color: s.secondary, weight: 620),
                   ),
                 ),
                 AnxPress(
-                  label: l.confirm,
+                  label: copy.done,
                   onTap: close,
                   child: Container(
                     constraints: const BoxConstraints(
@@ -60,7 +82,7 @@ class SortMenu extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     child: Text(
-                      l.confirm,
+                      copy.done,
                       style: type(15, color: s.accent, weight: 680),
                     ),
                   ),
@@ -68,11 +90,14 @@ class SortMenu extends StatelessWidget {
               ],
             ),
           ),
-          for (final (i, name) in l.sortFields.split(',').indexed)
+          for (final (i, name) in copy.fields.indexed)
             AnxPress(
               label: name,
               selected: field == i,
-              onTap: () => onField(i),
+              onTap: () {
+                onField(i);
+                if (closeOnField) close();
+              },
               child: AnxTween(i == field ? 1 : 0, (t) {
                 final color = s.ink
                     ? Color.lerp(s.text, s.panel, t)!
@@ -118,7 +143,7 @@ class SortMenu extends StatelessWidget {
             ),
           const SizedBox(height: 10),
           choices(
-            [l.ascending, l.descending],
+            [copy.ascending, copy.descending],
             ascending ? 0 : 1,
             (i) => onDirection(i == 0),
           ),

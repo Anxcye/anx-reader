@@ -7,6 +7,7 @@ import '../l10n/generated/strings.dart';
 import '../widgets/theme.dart' show type, AnxTween;
 import 'design.dart';
 import 'shelf_components.dart';
+import 'study.dart';
 
 class ShelfPage extends StatefulWidget {
   const ShelfPage({
@@ -142,83 +143,136 @@ class _ShelfPageState extends State<ShelfPage> {
       label: label,
       selected: selected,
       onTap: tap,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(end: 7),
-        child: AnxTween(
-          selected ? 1 : 0,
-          (t) => Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Color.lerp(s.panel, s.accent, t),
-              borderRadius: s.corners(17, scale: .8),
-              border: Border.all(color: Color.lerp(s.line, s.accent, t)!),
-            ),
-            child: Text(
-              label,
-              style: type(
-                13,
-                color: Color.lerp(s.text, s.onAccent, t),
-                weight: 600,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    final bar = Padding(
-      padding: EdgeInsets.fromLTRB(d.margin, 6, d.margin - 8, 5),
-      child: Row(
-        children: [
-          Expanded(
-            child: searching
-                ? AnxSearchField(
-                    key: ValueKey(_searchSession),
-                    autofocus: true,
-                    query: query,
-                    hint: l.shelfSearch,
-                    clearLabel: l.clear,
-                    onKeyEvent: handleKey,
-                    onSubmitted: choose,
-                    onChanged: (v) => setState(() {
-                      query = v;
-                      cursor = 0;
-                      if (_scroll.hasClients) _scroll.jumpTo(0);
-                    }),
-                  )
-                : AnxPress(
-                    label: l.search,
-                    onTap: () => search(true),
-                    child: Container(
-                      height: 43,
-                      decoration: BoxDecoration(
-                        color: s.panel,
-                        border: Border.all(color: s.line),
-                        borderRadius: s.corners(22),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 13),
-                      child: Row(
-                        children: [
-                          AnxLineIcon(
-                            AnxGlyph.search,
-                            size: 19,
-                            color: s.secondary,
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Text(
-                              l.shelfSearch,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type(14, color: s.secondary),
-                            ),
-                          ),
-                        ],
+      child: s.study != null
+          ? Padding(
+              padding: const EdgeInsetsDirectional.only(end: 20),
+              child: AnxTween(
+                selected ? 1 : 0,
+                (t) => Container(
+                  height: 43,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        width: 1.8,
+                        color: s.accent.withValues(alpha: t),
                       ),
                     ),
                   ),
-          ),
+                  child: Text(
+                    label,
+                    style: type(
+                      14,
+                      weight: (500 + 170 * t).round(),
+                      color: Color.lerp(s.secondary, s.accent, t),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsetsDirectional.only(end: 7),
+              child: AnxTween(
+                selected ? 1 : 0,
+                (t) => Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Color.lerp(s.panel, s.accent, t),
+                    borderRadius: s.corners(17, scale: .8),
+                    border: Border.all(color: Color.lerp(s.line, s.accent, t)!),
+                  ),
+                  child: Text(
+                    label,
+                    style: type(
+                      13,
+                      color: Color.lerp(s.text, s.onAccent, t),
+                      weight: 600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(
+        d.margin,
+        s.study == null ? 6 : 14,
+        d.margin - 8,
+        s.study == null ? 5 : 12,
+      ),
+      child: Row(
+        children: [
+          if (s.study != null && !searching) ...[
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(l.library, style: s.heading(s.paper ? 34 : 32)),
+                    const SizedBox(width: 9),
+                    Text(
+                      '${matches.length}',
+                      style: type(15, color: s.secondary, weight: 500),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            PageAction(AnxGlyph.search, l.search, () => search(true)),
+          ] else
+            Expanded(
+              child: searching
+                  ? AnxSearchField(
+                      key: ValueKey(_searchSession),
+                      autofocus: true,
+                      query: query,
+                      hint: l.shelfSearch,
+                      clearLabel: l.clear,
+                      onKeyEvent: handleKey,
+                      onSubmitted: choose,
+                      onChanged: (v) => setState(() {
+                        query = v;
+                        cursor = 0;
+                        if (_scroll.hasClients) _scroll.jumpTo(0);
+                      }),
+                    )
+                  : AnxPress(
+                      label: l.search,
+                      onTap: () => search(true),
+                      child: Container(
+                        height: 43,
+                        decoration: BoxDecoration(
+                          color: s.panel,
+                          border: Border.all(color: s.line),
+                          borderRadius: s.corners(22),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                        child: Row(
+                          children: [
+                            AnxLineIcon(
+                              AnxGlyph.search,
+                              size: 19,
+                              color: s.secondary,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                l.shelfSearch,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type(14, color: s.secondary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
           const SizedBox(width: 5),
           if (searching)
             PageAction(AnxGlyph.close, l.closeSearch, () => search(false))
@@ -246,9 +300,38 @@ class _ShelfPageState extends State<ShelfPage> {
         ],
       ),
     );
+    final filterItems = [
+      for (final (i, name) in filters.indexed)
+        chip(
+          name,
+          filter == i,
+          () => setState(() {
+            filter = filter == i ? null : i;
+            cursor = 0;
+          }),
+        ),
+      for (final id in d.tags)
+        chip(tags[id], true, () => d.change(() => d.tags.remove(id))),
+    ];
+    final tagButton = PageAction(
+      AnxGlyph.tag,
+      l.filterTags,
+      () => widget.show(PreviewSheet.tags),
+      active: d.tags.isNotEmpty,
+    );
     final list = searching || !d.grid;
+    final featured =
+        s.luminous &&
+        !list &&
+        matches.length > 1 &&
+        filter == null &&
+        d.tags.isEmpty &&
+        d.sort == 2 &&
+        !d.ascending &&
+        matches.first == d.readOrder.first;
+
     final tiles = [
-      for (final (i, id) in matches.indexed)
+      for (final (i, id) in matches.skip(featured ? 1 : 0).indexed)
         BookTile(
           key: ValueKey(id),
           index: id,
@@ -272,28 +355,39 @@ class _ShelfPageState extends State<ShelfPage> {
         child: Column(
           children: [
             bar,
-            BookshelfFilterBar(
-              height: 52,
-              filters: [
-                for (final (i, name) in filters.indexed)
-                  chip(
-                    name,
-                    filter == i,
-                    () => setState(() {
-                      filter = filter == i ? null : i;
-                      cursor = 0;
-                    }),
-                  ),
-                for (final id in d.tags)
-                  chip(tags[id], true, () => d.change(() => d.tags.remove(id))),
-              ],
-              tags: PageAction(
-                AnxGlyph.tag,
-                l.filterTags,
-                () => widget.show(PreviewSheet.tags),
-                active: d.tags.isNotEmpty,
+            if (s.study == null)
+              BookshelfFilterBar(
+                height: 52,
+                filters: filterItems,
+                tags: tagButton,
+              )
+            else
+              Padding(
+                padding: EdgeInsets.fromLTRB(d.margin, 0, d.margin - 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            chip(
+                              l.all,
+                              filter == null,
+                              () => setState(() {
+                                filter = null;
+                                cursor = 0;
+                              }),
+                            ),
+                            ...filterItems,
+                          ],
+                        ),
+                      ),
+                    ),
+                    tagButton,
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: matches.isEmpty
                   ? Center(
@@ -321,16 +415,37 @@ class _ShelfPageState extends State<ShelfPage> {
                   : list
                   ? ListView(
                       controller: _scroll,
-                      padding: EdgeInsets.symmetric(horizontal: d.margin - 8),
+                      padding: EdgeInsets.fromLTRB(
+                        d.margin - 8,
+                        0,
+                        d.margin - 8,
+                        s.luminous ? 90 : 0,
+                      ),
                       itemExtent: 94,
                       children: tiles,
                     )
                   : BookshelfGrid(
                       controller: _scroll,
-                      coverWidth: 120,
+                      leading: featured
+                          ? StudyResume(
+                              index: matches.first,
+                              onTap: () => widget.openBook(matches.first),
+                            )
+                          : null,
+                      coverWidth: s.paper
+                          ? 154
+                          : s.study != null
+                          ? 108
+                          : 120,
+                      coverAspectRatio: s.study == null ? null : .70,
+                      captionHeight: 59,
                       margin: d.margin,
-                      spacing: d.gap + 5,
-                      rowSpacing: d.gap + 15,
+                      spacing: d.gap + (s.study == null ? 5 : 0),
+                      rowSpacing: s.study == null
+                          ? d.gap + 15
+                          : s.airy
+                          ? d.gap - 1
+                          : d.gap - 8,
                       children: tiles,
                     ),
             ),
@@ -433,7 +548,11 @@ class BookTile extends StatelessWidget {
           name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: type(14, weight: 660, color: s.text),
+          style: s.study == null
+              ? type(14, weight: 660, color: s.text)
+              : s
+                    .heading(s.paper ? 16 : 14, weight: s.paper ? 700 : 630)
+                    .copyWith(letterSpacing: 0),
         ),
         const SizedBox(height: 3),
         Row(

@@ -16,7 +16,7 @@ class BookJacket extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
     final l = Strings.of(context);
-    final radius = s.corners(9, scale: .31);
+    final radius = s.corners(s.paper ? 2 : 9, scale: .31);
     final fg = s.ink ? const Color(0xff111111) : const Color(0xfffffaea);
     return AspectRatio(
       aspectRatio: .70,
@@ -27,9 +27,11 @@ class BookJacket extends StatelessWidget {
               ? null
               : [
                   BoxShadow(
-                    color: const Color(0xff1c2528).withValues(alpha: .18),
-                    blurRadius: 9,
-                    offset: const Offset(1, 4),
+                    color: const Color(
+                      0xff1c2528,
+                    ).withValues(alpha: s.airy ? .085 : .18),
+                    blurRadius: s.paper ? 5 : 9,
+                    offset: Offset(1, s.airy ? 2 : 4),
                   ),
                 ],
         ),

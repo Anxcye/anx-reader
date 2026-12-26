@@ -19,6 +19,29 @@ class BookCover extends StatelessWidget {
   final double? width;
   final double? radius;
 
+  static const _grayscale = ColorFilter.matrix([
+    .2126,
+    .7152,
+    .0722,
+    0,
+    0,
+    .2126,
+    .7152,
+    .0722,
+    0,
+    0,
+    .2126,
+    .7152,
+    .0722,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ]);
+
   // Calculate text color based on background brightness
   Color _getContrastColor(Color backgroundColor) {
     final brightness = ThemeData.estimateBrightnessForColor(backgroundColor);
@@ -27,6 +50,7 @@ class BookCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = Prefs().eInkMode;
     final double effectiveRadius = radius ?? 8;
     final BorderRadius borderRadius = BorderRadius.circular(effectiveRadius);
     final File file = File(book.coverFullPath);
@@ -38,6 +62,7 @@ class BookCover extends StatelessWidget {
         decoration: BoxDecoration(
           image: DecorationImage(
             image: FileImage(file),
+            colorFilter: ink ? _grayscale : null,
             fit: BoxFit.cover,
           ),
         ),
@@ -54,9 +79,10 @@ class BookCover extends StatelessWidget {
           final iconSize = coverWidth * 0.8;
           final padding = coverWidth * 0.08;
 
-          final backgroundColor = Colors
-              .primaries[book.title.hashCode % Colors.primaries.length]
-              .shade200;
+          final backgroundColor = ink
+              ? const Color(0xffeeeeee)
+              : Colors.primaries[book.title.hashCode % Colors.primaries.length]
+                  .shade200;
           final textColor = _getContrastColor(backgroundColor);
 
           final showTitle = Prefs().showBookTitleOnDefaultCover;
@@ -124,9 +150,9 @@ class BookCover extends StatelessWidget {
 
     final RoundedSuperellipseBorder borderShape = RoundedSuperellipseBorder(
       borderRadius: borderRadius,
-      side: const BorderSide(
-        width: 0.3,
-        color: Colors.grey,
+      side: BorderSide(
+        width: ink ? 1 : .3,
+        color: ink ? Colors.black : Colors.grey,
       ),
     );
 

@@ -3,6 +3,17 @@ import 'package:flutter/widgets.dart';
 
 enum Display { liquid, soft, ink }
 
+/// Opt-in visual trials for the developer preview.
+enum StudyStyle {
+  paper(Color(0xffa43d27), 5),
+  space(Color(0xff202327), 10),
+  light(Color(0xff4254ab), 24);
+
+  const StudyStyle(this.seed, this.radius);
+  final Color seed;
+  final int radius;
+}
+
 /// Derive readable controls without changing the color selected by the user.
 Color readableAccent(Color seed, bool dark) {
   final end = dark ? const Color(0xffffffff) : const Color(0xff000000);
@@ -21,6 +32,7 @@ class AnxTheme extends InheritedWidget {
     required bool motion,
     bool dark = false,
     this.accentColor,
+    this.study,
     this.cornerRadius,
     required super.child,
     super.key,
@@ -29,6 +41,20 @@ class AnxTheme extends InheritedWidget {
 
   final Display display;
   final Color? accentColor;
+  final StudyStyle? study;
+  bool get paper => study == StudyStyle.paper;
+  bool get airy => study == StudyStyle.space;
+  bool get luminous => study == StudyStyle.light && !ink;
+  TextStyle heading(double size, {int weight = 700}) =>
+      type(
+        size,
+        weight: weight,
+        color: text,
+        spacing: paper ? .5 : -.6,
+      ).copyWith(
+        fontFamily: paper ? 'SourceHanSerif' : 'AnxSans',
+        fontFamilyFallback: const ['AnxSans', 'packages/anx_reader_ui/AnxSans'],
+      );
   final double? cornerRadius;
 
   BorderRadius corners(double original, {double scale = 1}) =>
@@ -42,27 +68,40 @@ class AnxTheme extends InheritedWidget {
   bool get ink => display == Display.ink;
   bool get liquid => display == Display.liquid;
 
-  static AnxTheme of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AnxTheme>()!;
+  static AnxTheme of(BuildContext context) => maybeOf(context)!;
 
-  Color get canvas => ink
-      ? panel
-      : accentColor != null
-      ? Color.lerp(
-          dark ? const Color(0xff101213) : const Color(0xfffcfcfb),
-          accent,
-          dark ? .025 : .021,
-        )!
-      : dark
-      ? const Color(0xff121315)
-      : const Color(0xfff8f9fb);
+  static AnxTheme? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AnxTheme>();
+
+  Color get canvas {
+    if (ink) return panel;
+    if (paper) return dark ? const Color(0xff201e1a) : const Color(0xfff7f4ec);
+    if (airy) return dark ? const Color(0xff101113) : const Color(0xffffffff);
+    if (luminous) {
+      return dark ? const Color(0xff141520) : const Color(0xfff5f7fc);
+    }
+    return accentColor != null
+        ? Color.lerp(
+            dark ? const Color(0xff101213) : const Color(0xfffcfcfb),
+            accent,
+            dark ? .025 : .021,
+          )!
+        : dark
+        ? const Color(0xff121315)
+        : const Color(0xfff8f9fb);
+  }
+
   Color get panel => dark ? const Color(0xff25262c) : const Color(0xffffffff);
-  Color get text => ink
+  Color get text => paper && !ink
+      ? (dark ? const Color(0xfff6f1e6) : const Color(0xff302d29))
+      : ink
       ? const Color(0xff000000)
       : dark
       ? const Color(0xfff5f6fb)
       : const Color(0xff181b24);
-  Color get secondary => ink
+  Color get secondary => paper && !ink
+      ? (dark ? const Color(0xffc3bdb2) : const Color(0xff6d685e))
+      : ink
       ? text
       : dark
       ? const Color(0xffbec1cc)

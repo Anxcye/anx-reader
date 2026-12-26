@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "developerVisualStudy": "Anx UI · Style comparison",
   "developerPagePreview": "Page design preview",
   "developerPagePreviewHint": "Try the shelf, stats and settings with sample data, custom colors and corners.",
   "developerUiPreview": "Anx UI preview",
@@ -970,5 +971,10 @@
   "annotationColorResetSuccess": "Preset colors reset to default",
   "annotationColorKeepAtLeastOne": "Keep at least one preset color",
   "annotationColorRemovePresetTitle": "Remove Preset Color",
-  "annotationColorRemovePresetConfirm": "Remove this color from quick presets? Existing highlights will not be affected."
+  "annotationColorRemovePresetConfirm": "Remove this color from quick presets? Existing highlights will not be affected.",
+  "componentMotion": "Component animations",
+  "componentRadius": "Component corner radius",
+  "componentDecrease": "Decrease",
+  "componentIncrease": "Increase",
+  "componentSort": "Sort"
 }

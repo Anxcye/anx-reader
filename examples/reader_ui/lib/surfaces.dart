@@ -1,135 +1,12 @@
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/widgets.dart';
 import 'anx_ui.dart';
 import 'l10n/generated/strings.dart';
-import 'widgets/theme.dart' show type, AnxMotion;
+import 'widgets/theme.dart' show type;
 
 // An uneven set of chapter starts keeps the sample progress meaningful.
 const _chapterStarts = [0, 7, 18, 27, 35, 51, 60, 68, 74, 79, 85, 91, 94, 98];
 int _chapterIndex(int percent) =>
     _chapterStarts.lastIndexWhere((v) => v <= percent);
-
-enum PanelStyle { flat, raised, inset }
-
-class PreviewPanel extends StatelessWidget {
-  const PreviewPanel({
-    required this.child,
-    this.border = 0,
-    this.overlay = false,
-    this.style = PanelStyle.raised,
-    super.key,
-  });
-  final Widget child;
-  final int border;
-  final bool overlay;
-  final PanelStyle style;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AnxTheme.of(context);
-    final raised = style == PanelStyle.raised;
-    final inset = style == PanelStyle.inset;
-    final glass = raised && s.liquid;
-    final corner = overlay
-        ? 30.0
-        : raised
-        ? 22.0
-        : inset
-        ? 16.0
-        : 12.0;
-    final radius = BorderRadius.circular(corner);
-    final edge = s.ink
-        ? s.text
-        : border == 1
-        ? s.accent
-        : glass
-        ? const Color(0xbfffffff)
-        : s.track;
-    Widget content = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        color: glass
-            ? null
-            : inset
-            ? s.wash
-            : s.panel,
-        gradient: glass
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  s.panel.withValues(alpha: overlay ? .94 : .82),
-                  s.panel.withValues(alpha: overlay ? .78 : .48),
-                ],
-              )
-            : null,
-        border: Border.all(
-          color: edge,
-          width: border == 1
-              ? 2.6
-              : s.ink
-              ? 1.4
-              : 1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(corner - 4),
-            border: border == 2
-                ? Border.all(color: s.ink ? s.text : s.accent)
-                : null,
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(overlay ? 15 : 11),
-            child: child,
-          ),
-        ),
-      ),
-    );
-    if (glass) {
-      content = BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: content,
-      );
-    }
-    if (inset || (raised && s.ink)) {
-      content = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border(
-            top: inset
-                ? BorderSide(width: 3, color: s.ink ? s.text : s.track)
-                : BorderSide.none,
-            bottom: raised
-                ? BorderSide(width: 3, color: s.text)
-                : BorderSide.none,
-          ),
-        ),
-        child: content,
-      );
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: s.ink || !raised
-            ? null
-            : [
-                BoxShadow(
-                  color: const Color(
-                    0xff111532,
-                  ).withValues(alpha: overlay ? .16 : .08),
-                  offset: const Offset(0, 6),
-                  blurRadius: overlay ? 30 : 16,
-                ),
-              ],
-      ),
-      child: ClipRRect(borderRadius: radius, child: content),
-    );
-  }
-}
 
 List<Widget> surfaceExamples(
   Strings l, {
@@ -236,7 +113,7 @@ List<Widget> surfaceExamples(
         final s = AnxTheme.of(context);
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: PreviewPanel(
+          child: AnxPanel(
             border: border,
             style: style,
             child: Column(
@@ -328,116 +205,57 @@ Future<int?> _present(
   int initial, {
   String? title,
 }) {
-  final s = AnxTheme.of(context);
-  final locale = Localizations.localeOf(context);
-  return showGeneralDialog<int>(
-    context: context,
-    useRootNavigator: false,
-    barrierDismissible: true,
-    barrierLabel: l.close,
-    barrierColor: sheet || s.ink
-        ? const Color(0x00000000)
-        : const Color(0x55101628),
-    transitionDuration: s.motion
-        ? sheet
-              ? AnxMotion.enter
-              : const Duration(milliseconds: 200)
-        : Duration.zero,
-    transitionBuilder: (_, animation, _, child) {
-      if (sheet) {
-        return AnxTheme(
-          display: s.display,
-          dark: s.dark,
-          motion: s.motion,
-          child: AnxSheetLayer(
-            animation: animation,
-            dismissLabel: l.close,
-            onDismiss: () => Navigator.of(context).pop(),
-            child: child,
-          ),
-        );
-      }
-      if (!s.motion) return child;
-      final progress = animation.drive(CurveTween(curve: AnxMotion.settle));
-      return FadeTransition(
-        opacity: progress,
-        child: ScaleTransition(
-          scale: Tween(begin: .94, end: 1.0).animate(progress),
-          child: child,
-        ),
-      );
-    },
-    pageBuilder: (context, _, _) {
-      void close([int? value]) => Navigator.of(context).pop(value);
-      return Localizations.override(
+  if (sheet) {
+    return showAnxSheetRoute<int>(
+      context,
+      closeLabel: l.close,
+      builder: (context) => Localizations.override(
         context: context,
-        locale: locale,
         delegates: const [Strings.delegate],
-        child: AnxTheme(
-          display: s.display,
-          dark: s.dark,
-          motion: s.motion,
-          child: SafeArea(
-            minimum: EdgeInsets.all(sheet ? 10 : 22),
-            child: Align(
-              alignment: sheet ? Alignment.bottomCenter : Alignment.center,
-              heightFactor: sheet ? 1 : null,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: sheet ? 520 : 354),
-                child: sheet
-                    ? _ProgressSheet(initial: initial, title: title)
-                    : SingleChildScrollView(
-                        physics: const ClampingScrollPhysics(),
-                        child: PreviewPanel(
-                          overlay: true,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SizedBox(height: 6),
-                              AnxLineIcon(
-                                AnxGlyph.refresh,
-                                size: 30,
-                                color: s.accent,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                l.question,
-                                textAlign: TextAlign.center,
-                                style: type(20, weight: 700, color: s.text),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                l.detail,
-                                textAlign: TextAlign.center,
-                                style: type(14, color: s.secondary),
-                              ),
-                              const SizedBox(height: 24),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: AnxButton(
-                                      label: l.cancel,
-                                      style: AnxButtonStyle.secondary,
-                                      onTap: close,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: AnxButton(
-                                      label: l.clearProgress,
-                                      onTap: () => close(0),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              ),
-            ),
+        child: _ProgressSheet(initial: initial, title: title),
+      ),
+    );
+  }
+  return showAnxDialog<int>(
+    context,
+    closeLabel: l.close,
+    builder: (context) {
+      final s = AnxTheme.of(context);
+      void close([int? value]) => Navigator.of(context).pop(value);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 6),
+          AnxLineIcon(AnxGlyph.refresh, size: 30, color: s.accent),
+          const SizedBox(height: 16),
+          Text(
+            l.question,
+            textAlign: TextAlign.center,
+            style: type(20, weight: 700, color: s.text),
           ),
-        ),
+          const SizedBox(height: 8),
+          Text(
+            l.detail,
+            textAlign: TextAlign.center,
+            style: type(14, color: s.secondary),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: AnxButton(
+                  label: l.cancel,
+                  style: AnxButtonStyle.secondary,
+                  onTap: close,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AnxButton(label: l.clearProgress, onTap: () => close(0)),
+              ),
+            ],
+          ),
+        ],
       );
     },
   );

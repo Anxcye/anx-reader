@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -5,7 +6,6 @@ import 'package:anx_reader/enums/book_sync_status.dart';
 import 'package:anx_reader/enums/sync_direction.dart';
 import 'package:anx_reader/enums/sync_trigger.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/sync_state_model.dart';
 import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/providers/sync_status.dart';
@@ -20,11 +20,9 @@ import 'package:path/path.dart';
 
 Future<void> showSyncStatusBottomSheet(BuildContext context) async {
   final dbPath = await getAnxDataBasesPath();
-  showModalBottomSheet(
-    useSafeArea: true,
-    context: navigatorKey.currentContext!,
-    showDragHandle: true,
-    isScrollControlled: true,
+  if (!context.mounted) return;
+  await showReaderSheet<void>(
+    context: context,
     builder: (context) => SyncStatusBottomSheet(dbPath: dbPath),
   );
 }
@@ -61,27 +59,22 @@ class SyncStatusBottomSheet extends ConsumerWidget {
 
     final DateTime? lastUploadTime = Prefs().lastUploadBookDate;
 
-    return Container(
-      padding: const EdgeInsets.all(16.0),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSyncingIndicator(syncState, theme, l10n),
-            const SizedBox(height: 10),
-            _buildUpdateTimeInfo(localUpdateTime, lastUploadTime, theme, l10n),
-            const SizedBox(height: 30),
-            _buildBookDistributionChart(localOnlyBooks, remoteOnlyBooks,
-                bothBooks, nonExistentBooks, theme),
-            _buildBookStats(localOnlyBooks, remoteOnlyBooks, bothBooks,
-                nonExistentBooks, theme, l10n),
-            const SizedBox(height: 10),
-            _buildNonExistentTip(theme, l10n),
-            const SizedBox(height: 30),
-            _buildActionButtons(context, ref, l10n),
-          ],
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSyncingIndicator(syncState, theme, l10n),
+        const SizedBox(height: 10),
+        _buildUpdateTimeInfo(localUpdateTime, lastUploadTime, theme, l10n),
+        const SizedBox(height: 30),
+        _buildBookDistributionChart(localOnlyBooks, remoteOnlyBooks, bothBooks,
+            nonExistentBooks, theme),
+        _buildBookStats(localOnlyBooks, remoteOnlyBooks, bothBooks,
+            nonExistentBooks, theme, l10n),
+        const SizedBox(height: 10),
+        _buildNonExistentTip(theme, l10n),
+        const SizedBox(height: 30),
+        _buildActionButtons(context, ref, l10n),
+      ],
     );
   }
 

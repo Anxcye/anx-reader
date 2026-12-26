@@ -42,8 +42,10 @@ class SettingsSection extends AbstractSettingsSection {
             end: 24,
           ),
           child: DefaultTextStyle(
-            style: TextStyle(
-              color: Theme.of(context).primaryColor,
+            style: (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+                .copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
             ),
             child: title!,
           ),
@@ -52,7 +54,7 @@ class SettingsSection extends AbstractSettingsSection {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: FilledContainer(
             padding: EdgeInsetsGeometry.zero,
-            child: tileList,
+            child: Material(type: MaterialType.transparency, child: tileList),
           ),
         ),
       ],

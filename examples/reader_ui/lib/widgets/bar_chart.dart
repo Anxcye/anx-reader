@@ -15,6 +15,7 @@ class AnxBarChart extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.describe,
+    this.onCommit,
     this.height = 138,
     super.key,
   }) : assert(points.length > 0 && labels.length == points.length),
@@ -26,6 +27,7 @@ class AnxBarChart extends StatelessWidget {
   final int selected;
   final double height;
   final ValueChanged<int> onSelect;
+  final ValueChanged<int>? onCommit;
   final String Function(int index) describe;
 
   @override
@@ -35,6 +37,10 @@ class AnxBarChart extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final n = points.length;
     void move(int i) => onSelect(i.clamp(0, n - 1));
+    void activate(int i) {
+      onSelect(i);
+      onCommit?.call(i);
+    }
 
     return CallbackShortcuts(
       bindings: {
@@ -42,6 +48,9 @@ class AnxBarChart extends StatelessWidget {
             move(selected + (rtl ? 1 : -1)),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
             move(selected + (rtl ? -1 : 1)),
+        if (onCommit != null)
+          const SingleActivator(LogicalKeyboardKey.enter): () =>
+              onCommit!(selected),
         const SingleActivator(LogicalKeyboardKey.home): () => move(0),
         const SingleActivator(LogicalKeyboardKey.end): () => move(n - 1),
       },
@@ -145,7 +154,7 @@ class AnxBarChart extends StatelessWidget {
                             child: AnxPress(
                               label: describe(i),
                               selected: selected == i,
-                              onTap: () => onSelect(i),
+                              onTap: () => activate(i),
                               child: Align(
                                 alignment: Alignment.bottomCenter,
                                 child: AnxTween(

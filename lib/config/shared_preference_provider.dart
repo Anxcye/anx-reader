@@ -617,6 +617,21 @@ class Prefs extends ChangeNotifier {
     return FontModel.fromJson(fontJson);
   }
 
+  bool get componentMotion => prefs.getBool('componentMotion') ?? true;
+
+  set componentMotion(bool value) {
+    prefs.setBool('componentMotion', value);
+    notifyListeners();
+  }
+
+  double get componentRadius =>
+      (prefs.getDouble('componentRadius') ?? 20).clamp(0, 32).toDouble();
+
+  set componentRadius(double value) {
+    prefs.setDouble('componentRadius', value.clamp(0, 32).toDouble());
+    notifyListeners();
+  }
+
   set trueDarkMode(bool status) {
     prefs.setBool('trueDarkMode', status);
     notifyListeners();

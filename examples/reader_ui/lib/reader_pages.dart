@@ -9,7 +9,8 @@ import 'pages/design.dart';
 import 'pages/settings.dart';
 import 'pages/shelf.dart';
 import 'pages/statistics.dart';
-import 'widgets/theme.dart' show type, readableAccent, AnxTween, AnxMotion;
+import 'pages/study.dart';
+import 'widgets/theme.dart' show type, readableAccent, AnxMotion;
 
 export 'pages/design.dart' show ReaderPage;
 
@@ -20,10 +21,12 @@ class ReaderPagesPreview extends StatefulWidget {
     this.initialPage = ReaderPage.shelf,
     this.seedColor = const Color(0xff147560),
     this.ink = false,
-  });
+    this.compareStyles = false,
+    this.motion = true,
+  }) : assert(compareStyles || initialPage != ReaderPage.controls);
   final Color seedColor;
   final ReaderPage initialPage;
-  final bool ink;
+  final bool ink, compareStyles, motion;
   @override
   State<ReaderPagesPreview> createState() => _ReaderPagesPreviewState();
 }
@@ -70,6 +73,8 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
       dark: Theme.of(context).brightness == Brightness.dark,
     );
     data.followSystem = dark == data.dark;
+    data.motion = widget.motion;
+    if (widget.compareStyles) data.selectStyle(StudyStyle.paper);
     initialized = true;
   }
 
@@ -132,7 +137,12 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
       child: ListenableBuilder(
         listenable: data,
         builder: (context, _) => AnxTheme(
-          display: data.ink ? Display.ink : Display.soft,
+          display: data.ink
+              ? Display.ink
+              : data.study == StudyStyle.light
+              ? Display.liquid
+              : Display.soft,
+          study: data.study,
           dark: data.dark,
           motion: data.motion && !MediaQuery.disableAnimationsOf(context),
           accentColor: readableAccent(data.seed, data.dark),
@@ -146,55 +156,81 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
   Widget frame(BuildContext context) {
     final s = AnxTheme.of(context);
     final l = Strings.of(context);
-    final wide = MediaQuery.sizeOf(context).width > 600;
+    final showBottom = MediaQuery.viewInsetsOf(context).bottom == 0;
+    final wide =
+        !widget.compareStyles && MediaQuery.sizeOf(context).width > 600;
     final margin = data.margin;
-    final title = [l.library, l.navStats, l.preferences][page.index];
-    final nav = _Destinations(current: page, wide: wide, onSelect: select);
-    final header = Padding(
-      padding: EdgeInsets.fromLTRB(margin, 2, margin - 8, 2),
-      child: Row(
-        children: [
-          if (Navigator.canPop(context)) ...[
-            PageAction(
-              AnxGlyph.back,
-              l.back,
-              () => Navigator.maybePop(context),
-            ),
-            const SizedBox(width: 4),
-          ],
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  style: type(17, color: s.text, weight: 720, spacing: -.25),
-                ),
-              ),
-            ),
-          ),
-          PageAction(
-            s.dark ? AnxGlyph.sun : AnxGlyph.moon,
-            s.dark ? l.light : l.dark,
-            () => data.change(() {
-              data.followSystem = false;
-              if (data.ink) {
-                data.ink = false;
-                data.dark = true;
-              } else {
-                data.dark = !data.dark;
-              }
-            }),
-          ),
-          PageAction(
-            AnxGlyph.palette,
-            l.pageDesign,
-            () => show(PreviewSheet.design),
-          ),
-        ],
+    final title = [
+      l.library,
+      l.navStats,
+      l.preferences,
+      l.studyControls,
+    ][page.index];
+    final nav = widget.compareStyles
+        ? StudyNavigation(current: page, onSelect: select)
+        : _Destinations(current: page, wide: wide, onSelect: select);
+    final actions = <Widget>[
+      PageAction(
+        s.dark ? AnxGlyph.sun : AnxGlyph.moon,
+        s.dark ? l.light : l.dark,
+        () => data.change(() {
+          data.followSystem = false;
+          if (data.ink) {
+            data.ink = false;
+            data.dark = true;
+          } else {
+            data.dark = !data.dark;
+          }
+        }),
       ),
-    );
+      PageAction(
+        AnxGlyph.palette,
+        l.pageDesign,
+        () => show(PreviewSheet.design),
+      ),
+    ];
+    final header = widget.compareStyles
+        ? StudyHeader(
+            actions: actions,
+            onStyle: (style) {
+              if (data.study == style) return;
+              data.change(() => data.selectStyle(style));
+              if (animated) entrance.forward(from: 0);
+            },
+          )
+        : Padding(
+            padding: EdgeInsets.fromLTRB(margin, 2, margin - 8, 2),
+            child: Row(
+              children: [
+                if (Navigator.canPop(context)) ...[
+                  PageAction(
+                    AnxGlyph.back,
+                    l.back,
+                    () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title,
+                        style: type(
+                          17,
+                          color: s.text,
+                          weight: 720,
+                          spacing: -.25,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                ...actions,
+              ],
+            ),
+          );
     final body = SlideTransition(
       position: s.motion ? slide : const AlwaysStoppedAnimation(Offset.zero),
       child: IndexedStack(
@@ -207,6 +243,7 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
           ),
           StatisticsPage(openBook: details),
           SettingsPage(show: show),
+          if (widget.compareStyles) StudyControls(openBook: details),
         ],
       ),
     );
@@ -217,57 +254,81 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
       },
       child: Scaffold(
         backgroundColor: s.canvas,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              ExcludeFocus(
-                excluding: modal,
-                child: ExcludeSemantics(
+        body: StudyBackground(
+          child: SafeArea(
+            child: Stack(
+              children: [
+                ExcludeFocus(
                   excluding: modal,
-                  child: AnxToaster(
-                    key: toaster,
-                    bottom: wide ? 18 : 90,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1190),
-                        child: Row(
-                          children: [
-                            if (wide) nav,
-                            Expanded(
-                              child: Column(
-                                children: [
-                                  header,
-                                  Expanded(child: body),
-                                  if (!wide &&
-                                      MediaQuery.viewInsetsOf(context).bottom ==
-                                          0)
-                                    nav,
-                                ],
+                  child: ExcludeSemantics(
+                    excluding: modal,
+                    child: AnxToaster(
+                      key: toaster,
+                      bottom: wide ? 18 : 90,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: widget.compareStyles ? 740 : 1190,
+                          ),
+                          child: Row(
+                            children: [
+                              if (wide) nav,
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    header,
+                                    if (widget.compareStyles)
+                                      Expanded(
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            Positioned.fill(
+                                              bottom: showBottom && !s.luminous
+                                                  ? 69
+                                                  : 0,
+                                              child: body,
+                                            ),
+                                            if (showBottom)
+                                              PositionedDirectional(
+                                                start: 0,
+                                                end: 0,
+                                                bottom: 0,
+                                                child: nav,
+                                              ),
+                                          ],
+                                        ),
+                                      )
+                                    else ...[
+                                      Expanded(child: body),
+                                      if (!wide && showBottom) nav,
+                                    ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (modal)
-                AnxSheetLayer(
-                  animation: s.motion
-                      ? sheetMotion
-                      : const AlwaysStoppedAnimation(1.0),
-                  dismissLabel: l.close,
-                  onDismiss: dismiss,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      child: _sheet(context, sheet!),
+                if (modal)
+                  AnxSheetLayer(
+                    animation: s.motion
+                        ? sheetMotion
+                        : const AlwaysStoppedAnimation(1.0),
+                    dismissLabel: l.close,
+                    onDismiss: dismiss,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                        child: _sheet(context, sheet!),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -366,102 +427,15 @@ class _Destinations extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = Strings.of(context);
-    final s = AnxTheme.of(context);
-    Widget destination(ReaderPage page, double position) {
-      final glyph = [
-        AnxGlyph.shelf,
-        AnxGlyph.bars,
-        AnxGlyph.settings,
-      ][page.index];
-      final label = [l.library, l.navStats, l.preferences][page.index];
-      final active = page == current;
-      final strength = (1 - (position - page.index).abs()).clamp(0.0, 1.0);
-      final color = Color.lerp(s.secondary, s.onAccent, strength)!;
-      return AnxPress(
-        label: label,
-        selected: active,
-        onTap: () => onSelect(page),
-        radius: 24,
-        key: ValueKey('tab-${page.name}'),
-        child: Container(
-          alignment: Alignment.center,
-          height: wide ? 78 : 50,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Flex(
-              direction: wide ? Axis.vertical : Axis.horizontal,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnxLineIcon(
-                  glyph,
-                  size: 22,
-                  color: color,
-                  strokeWidth: 1.75 + .3 * strength,
-                ),
-                SizedBox(width: wide ? 0 : 7, height: wide ? 6 : 0),
-                Text(
-                  label,
-                  style: type(
-                    14,
-                    weight: (520 + 160 * strength).round(),
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final bar = Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: s.panel,
-        border: Border.all(color: s.line),
-        borderRadius: s.corners(32),
-        boxShadow: s.ink
-            ? null
-            : [
-                BoxShadow(
-                  color: s.text.withValues(alpha: .055),
-                  offset: const Offset(0, 5),
-                  blurRadius: 20,
-                ),
-              ],
-      ),
-      child: AnxTween(current.index.toDouble(), (t) {
-        final items = [
-          for (final page in ReaderPage.values) destination(page, t),
-        ];
-        final fraction = 1 / items.length;
-        final align = 2 * t / (items.length - 1) - 1;
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: FractionallySizedBox(
-                alignment: AlignmentDirectional(
-                  wide ? 0 : align,
-                  wide ? align : 0,
-                ),
-                widthFactor: wide ? 1 : fraction,
-                heightFactor: wide ? fraction : 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: s.accent,
-                    borderRadius: s.corners(24, scale: .78),
-                  ),
-                ),
-              ),
-            ),
-            if (wide)
-              Column(mainAxisSize: MainAxisSize.min, children: items)
-            else
-              Row(children: [for (final item in items) Expanded(child: item)]),
-          ],
-        );
-      }, ms: 385),
+    final bar = AnxNavigation(
+      current: current.index,
+      wide: wide,
+      onSelect: (i) => onSelect(ReaderPage.values[i]),
+      items: [
+        ('shelf', l.library, AnxGlyph.shelf),
+        ('statistics', l.navStats, AnxGlyph.bars),
+        ('settings', l.preferences, AnxGlyph.settings),
+      ],
     );
     if (wide) {
       return SizedBox(

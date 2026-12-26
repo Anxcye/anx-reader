@@ -1,0 +1,39 @@
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
+import 'package:anx_reader_ui/widgets/theme.dart' show readableAccent;
+import 'package:flutter/material.dart';
+
+/// Keeps the library's surface and motion settings in sync with the host.
+class ReaderComponentTheme extends StatelessWidget {
+  const ReaderComponentTheme({
+    super.key,
+    required this.child,
+    this.ink = false,
+    this.motion = true,
+    this.radius,
+    this.seed,
+  });
+
+  final Widget child;
+  final bool ink, motion;
+  final double? radius;
+  final Color? seed;
+
+  static Widget ensure(BuildContext context, Widget child) =>
+      ui.AnxTheme.maybeOf(context) == null
+          ? ReaderComponentTheme(child: child)
+          : child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    return ui.AnxTheme(
+      display: ink ? ui.Display.ink : ui.Display.soft,
+      motion: motion && !MediaQuery.disableAnimationsOf(context),
+      dark: dark,
+      accentColor: readableAccent(seed ?? scheme.primary, dark),
+      cornerRadius: radius,
+      child: child,
+    );
+  }
+}

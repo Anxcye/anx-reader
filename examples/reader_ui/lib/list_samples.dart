@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'anx_ui.dart';
 import 'l10n/generated/strings.dart';
-import 'surfaces.dart';
 import 'widgets/theme.dart' show type, AnxTween;
 
 class ListSampleState {
@@ -19,7 +18,7 @@ List<Widget> listSamples(Strings l, ListSampleState state, StateSetter update) {
     child: child,
   );
   Widget group(List<Widget> children) => padded(
-    PreviewPanel(
+    AnxPanel(
       child: Column(mainAxisSize: MainAxisSize.min, children: children),
     ),
   );

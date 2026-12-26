@@ -1,6 +1,6 @@
 export 'widgets/controls.dart';
 export 'widgets/slider.dart';
-export 'widgets/theme.dart' show AnxTheme, Display;
+export 'widgets/theme.dart' show AnxTheme, Display, StudyStyle;
 export 'widgets/lens.dart' show AnxBackdrop;
 export 'widgets/snap_sheet.dart';
 export 'widgets/line_icon.dart';
@@ -11,3 +11,10 @@ export 'widgets/popover.dart';
 export 'widgets/carousel.dart';
 export 'widgets/reorder.dart';
 export 'widgets/bar_chart.dart';
+export 'widgets/navigation.dart';
+export 'widgets/forms.dart';
+export 'widgets/color_picker.dart';
+export 'widgets/indicators.dart';
+export 'widgets/calendar.dart';
+export 'widgets/collections.dart';
+export 'widgets/panel.dart';

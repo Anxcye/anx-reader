@@ -98,6 +98,30 @@ abstract class Strings {
     Locale('zh'),
   ];
 
+  /// No description provided for @studyPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Folio'**
+  String get studyPaper;
+
+  /// No description provided for @studySpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Bare'**
+  String get studySpace;
+
+  /// No description provided for @studyLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Lumen'**
+  String get studyLight;
+
+  /// No description provided for @studyControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls'**
+  String get studyControls;
+
   /// No description provided for @gallery.
   ///
   /// In en, this message translates to:
@@ -1387,6 +1411,180 @@ abstract class Strings {
   /// In en, this message translates to:
   /// **'Play queue'**
   String get readingQueue;
+
+  /// No description provided for @surfaceTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Surfaces'**
+  String get surfaceTab;
+
+  /// No description provided for @calendarView.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get calendarView;
+
+  /// No description provided for @heatmapView.
+  ///
+  /// In en, this message translates to:
+  /// **'Heat map'**
+  String get heatmapView;
+
+  /// No description provided for @extras.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get extras;
+
+  /// No description provided for @bookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Book title'**
+  String get bookTitle;
+
+  /// No description provided for @requiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a book title'**
+  String get requiredTitle;
+
+  /// No description provided for @addTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a tag'**
+  String get addTag;
+
+  /// No description provided for @duplicateTag.
+  ///
+  /// In en, this message translates to:
+  /// **'This tag already exists'**
+  String get duplicateTag;
+
+  /// No description provided for @removeTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove tag'**
+  String get removeTag;
+
+  /// No description provided for @previousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get previousPage;
+
+  /// No description provided for @nextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get nextPage;
+
+  /// No description provided for @pickFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose books'**
+  String get pickFiles;
+
+  /// No description provided for @pickSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Try sample files'**
+  String get pickSamples;
+
+  /// No description provided for @previewFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'File preview'**
+  String get previewFiles;
+
+  /// No description provided for @pickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the file picker'**
+  String get pickFailed;
+
+  /// No description provided for @previewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview only. Files stay out of your library.'**
+  String get previewOnly;
+
+  /// No description provided for @unsupportedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported format'**
+  String get unsupportedFile;
+
+  /// No description provided for @groupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold a title and drop it on another to group them.'**
+  String get groupHint;
+
+  /// No description provided for @editCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit cards'**
+  String get editCards;
+
+  /// No description provided for @folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get folder;
+
+  /// No description provided for @readingFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading formats'**
+  String get readingFormat;
+
+  /// No description provided for @paperBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get paperBook;
+
+  /// No description provided for @digitalBook.
+  ///
+  /// In en, this message translates to:
+  /// **'E-book'**
+  String get digitalBook;
+
+  /// No description provided for @audioBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get audioBook;
+
+  /// No description provided for @editBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit details'**
+  String get editBook;
+
+  /// No description provided for @searchChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chapters'**
+  String get searchChapter;
+
+  /// No description provided for @dayBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily activity'**
+  String get dayBreakdown;
+
+  /// No description provided for @loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get loading;
+
+  /// No description provided for @loadingDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview loading'**
+  String get loadingDemo;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

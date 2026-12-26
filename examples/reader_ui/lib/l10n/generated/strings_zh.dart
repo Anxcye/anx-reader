@@ -9,6 +9,18 @@ class StringsZh extends Strings {
   StringsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get studyPaper => 'Folio';
+
+  @override
+  String get studySpace => 'Bare';
+
+  @override
+  String get studyLight => 'Lumen';
+
+  @override
+  String get studyControls => 'Controls';
+
+  @override
   String get gallery => 'Components';
 
   @override
@@ -661,11 +673,110 @@ class StringsZh extends Strings {
 
   @override
   String get readingQueue => 'Play queue';
+
+  @override
+  String get surfaceTab => 'Surfaces';
+
+  @override
+  String get calendarView => 'Calendar';
+
+  @override
+  String get heatmapView => 'Heat map';
+
+  @override
+  String get extras => 'More';
+
+  @override
+  String get bookTitle => 'Book title';
+
+  @override
+  String get requiredTitle => 'Enter a book title';
+
+  @override
+  String get addTag => 'Add a tag';
+
+  @override
+  String get duplicateTag => 'This tag already exists';
+
+  @override
+  String get removeTag => 'Remove tag';
+
+  @override
+  String get previousPage => 'Previous page';
+
+  @override
+  String get nextPage => 'Next page';
+
+  @override
+  String get pickFiles => 'Choose books';
+
+  @override
+  String get pickSamples => 'Try sample files';
+
+  @override
+  String get previewFiles => 'File preview';
+
+  @override
+  String get pickFailed => 'Could not open the file picker';
+
+  @override
+  String get previewOnly => 'Preview only. Files stay out of your library.';
+
+  @override
+  String get unsupportedFile => 'Unsupported format';
+
+  @override
+  String get groupHint => 'Hold a title and drop it on another to group them.';
+
+  @override
+  String get editCards => 'Edit cards';
+
+  @override
+  String get folder => 'Folder';
+
+  @override
+  String get readingFormat => 'Reading formats';
+
+  @override
+  String get paperBook => 'Print';
+
+  @override
+  String get digitalBook => 'E-book';
+
+  @override
+  String get audioBook => 'Audio';
+
+  @override
+  String get editBook => 'Edit details';
+
+  @override
+  String get searchChapter => 'Search chapters';
+
+  @override
+  String get dayBreakdown => 'Daily activity';
+
+  @override
+  String get loading => 'Loading';
+
+  @override
+  String get loadingDemo => 'Preview loading';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
 class StringsZhCn extends StringsZh {
   StringsZhCn() : super('zh_CN');
+
+  @override
+  String get studyPaper => '纸墨';
+
+  @override
+  String get studySpace => '留白';
+
+  @override
+  String get studyLight => '浮光';
+
+  @override
+  String get studyControls => '组件';
 
   @override
   String get gallery => '组件预览';
@@ -1313,4 +1424,91 @@ class StringsZhCn extends StringsZh {
 
   @override
   String get readingQueue => '听书队列';
+
+  @override
+  String get surfaceTab => '弹层';
+
+  @override
+  String get calendarView => '日历';
+
+  @override
+  String get heatmapView => '热力图';
+
+  @override
+  String get extras => '扩展';
+
+  @override
+  String get bookTitle => '书名';
+
+  @override
+  String get requiredTitle => '请输入书名';
+
+  @override
+  String get addTag => '添加标签';
+
+  @override
+  String get duplicateTag => '这个标签已存在';
+
+  @override
+  String get removeTag => '移除标签';
+
+  @override
+  String get previousPage => '上一页';
+
+  @override
+  String get nextPage => '下一页';
+
+  @override
+  String get pickFiles => '选择书籍文件';
+
+  @override
+  String get pickSamples => '选择示例文件';
+
+  @override
+  String get previewFiles => '文件预览';
+
+  @override
+  String get pickFailed => '无法打开文件选择器';
+
+  @override
+  String get previewOnly => '仅预览文件名，不会导入书架。';
+
+  @override
+  String get unsupportedFile => '暂不支持此格式';
+
+  @override
+  String get groupHint => '长按书名拖到另一本书上，可合并为文件夹。';
+
+  @override
+  String get editCards => '编辑卡片';
+
+  @override
+  String get folder => '文件夹';
+
+  @override
+  String get readingFormat => '阅读方式';
+
+  @override
+  String get paperBook => '纸书';
+
+  @override
+  String get digitalBook => '电子书';
+
+  @override
+  String get audioBook => '听书';
+
+  @override
+  String get editBook => '编辑书籍信息';
+
+  @override
+  String get searchChapter => '搜索章节';
+
+  @override
+  String get dayBreakdown => '每日阅读';
+
+  @override
+  String get loading => '加载中';
+
+  @override
+  String get loadingDemo => '预览加载状态';
 }

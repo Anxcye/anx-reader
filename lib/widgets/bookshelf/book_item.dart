@@ -5,8 +5,10 @@ import 'package:anx_reader/providers/sync_status.dart';
 import 'package:anx_reader/service/book.dart';
 import 'package:anx_reader/widgets/bookshelf/book_bottom_sheet.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'package:anx_reader/widgets/bookshelf/book_sync_status_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class BookItem extends ConsumerWidget {
@@ -20,11 +22,11 @@ class BookItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> handleLongPress(BuildContext context) async {
-      showModalBottomSheet(
-          context: context,
-          builder: (BuildContext context) {
-            return BookBottomSheet(book: book);
-          });
+      await showReaderSheet<void>(
+        context: context,
+        initialHeight: .32,
+        builder: (_) => BookBottomSheet(book: book),
+      );
     }
 
     BookSyncStatusEnum bookSyncStatus =
@@ -47,6 +49,9 @@ class BookItem extends ConsumerWidget {
             }) ??
             BookSyncStatusEnum.checking;
 
+    final theme = Theme.of(context);
+    final components = AnxTheme.maybeOf(context);
+    final corner = components?.corners(8, scale: .4).topLeft.x ?? 8;
     return GestureDetector(
       onTap: () {
         pushToReadingPage(ref, context, book);
@@ -65,29 +70,32 @@ class BookItem extends ConsumerWidget {
               tag: book.coverFullPath,
               child: Container(
                 decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(corner),
                   boxShadow: [
                     if (!Prefs().eInkMode)
                       BoxShadow(
-                        color: Colors.grey.withAlpha(100),
-                        spreadRadius: 5,
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
+                        color: Colors.black.withValues(
+                          alpha:
+                              theme.brightness == Brightness.dark ? .26 : .13,
+                        ),
+                        blurRadius: 11,
+                        offset: const Offset(0, 4),
                       ),
                   ],
                 ),
                 child: Row(
                   children: [
                     Expanded(
-                      child: BookCover(book: book),
+                      child: BookCover(book: book, radius: corner),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 7),
           SizedBox(
-            height: 55,
+            height: 44,
             child: Column(
               children: [
                 Row(
@@ -119,18 +127,18 @@ class BookItem extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         book.author,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w300,
-                            fontSize: 9,
-                            overflow: TextOverflow.ellipsis),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: components?.secondary,
+                        ),
                       ),
                     ),
                     Text(
                       '${(book.readingPercentage * 100).toStringAsFixed(0)}%',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w300,
-                          fontSize: 9,
-                          overflow: TextOverflow.ellipsis),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: components?.secondary,
+                      ),
                     ),
                   ],
                 ),

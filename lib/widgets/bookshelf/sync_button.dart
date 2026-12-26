@@ -1,6 +1,7 @@
 import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/widgets/bookshelf/sync_status_bottom_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class SyncButton extends ConsumerStatefulWidget {
@@ -35,7 +36,7 @@ class _SyncButtonState extends ConsumerState<SyncButton>
   @override
   Widget build(BuildContext context) {
     ref.listen(syncProvider.select((value) => value.isSyncing), (_, isSyncing) {
-      if (isSyncing) {
+      if (isSyncing && ui.AnxTheme.maybeOf(context)?.motion != false) {
         _syncAnimationController.repeat();
       } else {
         _syncAnimationController.stop();
@@ -45,14 +46,14 @@ class _SyncButtonState extends ConsumerState<SyncButton>
     final isSyncing = ref.watch(syncProvider.select((s) => s.isSyncing));
 
     return IconButton(
-      icon: isSyncing
+      icon: isSyncing && ui.AnxTheme.maybeOf(context)?.motion != false
           ? RepaintBoundary(
               child: RotationTransition(
                 turns: _animation,
-                child: const Icon(Icons.sync),
+                child: const ui.AnxLineIcon(ui.AnxGlyph.sync),
               ),
             )
-          : const Icon(Icons.sync),
+          : const ui.AnxLineIcon(ui.AnxGlyph.sync),
       onPressed: () {
         showSyncStatusBottomSheet(context);
       },

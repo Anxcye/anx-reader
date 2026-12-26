@@ -66,7 +66,7 @@ class AnxSurface extends StatelessWidget {
         color: backdrop == null ? base : null,
         borderRadius: s.corners(100, scale: handle ? .68 : .82),
         border: s.ink ? Border.all(color: s.text, width: 1.45) : null,
-        boxShadow: s.ink || inset
+        boxShadow: s.ink || inset || s.paper || s.airy
             ? null
             : [
                 BoxShadow(
@@ -87,7 +87,9 @@ class AnxSurface extends StatelessWidget {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: s.corners(100, scale: handle ? .68 : .82),
-                border: s.ink || inset
+                border: s.study != null && !primary
+                    ? Border.all(color: s.line)
+                    : s.ink || inset
                     ? null
                     : Border.all(
                         color: const Color(0xffffffff).withValues(

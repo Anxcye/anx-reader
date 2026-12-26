@@ -1,3 +1,4 @@
+import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme;
 import 'package:flutter/material.dart';
 
 abstract class BaseRoundedContainer extends StatelessWidget {
@@ -26,15 +27,14 @@ abstract class BaseRoundedContainer extends StatelessWidget {
   final Duration animationDuration;
   final Curve animationCurve;
 
-  BorderRadiusGeometry get _borderRadius =>
-      BorderRadiusGeometry.circular(radius ?? _defaultRadius);
-
   @override
   Widget build(BuildContext context) {
-    final BorderRadiusGeometry borderRadius = _borderRadius;
+    final theme = AnxTheme.maybeOf(context);
+    final base = radius ?? _defaultRadius;
+    final borderRadius = theme?.corners(base) ?? BorderRadius.circular(base);
 
     return AnimatedContainer(
-      duration: animationDuration,
+      duration: theme?.motion == false ? Duration.zero : animationDuration,
       curve: animationCurve,
       margin: margin?.add(const EdgeInsets.all(1)) ?? const EdgeInsets.all(1),
       width: width,

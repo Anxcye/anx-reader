@@ -1,152 +1,79 @@
-import 'package:anx_reader/main.dart';
+import 'package:anx_reader/enums/chart_mode.dart';
 import 'package:anx_reader/providers/statistic_data.dart';
 import 'package:anx_reader/utils/date/convert_seconds.dart';
-import 'package:fl_chart/fl_chart.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class StatisticChart extends ConsumerStatefulWidget {
+  const StatisticChart({
+    super.key,
+    required this.readingTime,
+    required this.xLabels,
+    required this.mode,
+    required this.date,
+  });
+
   final List<int> readingTime;
   final List<String> xLabels;
-
-  const StatisticChart(
-      {super.key, required this.readingTime, required this.xLabels});
+  final ChartMode mode;
+  final DateTime date;
 
   @override
   ConsumerState<StatisticChart> createState() => _StatisticChartState();
 }
 
 class _StatisticChartState extends ConsumerState<StatisticChart> {
-  int? touchedIndex;
-  final Color bottomColor =
-      Theme.of(navigatorKey.currentState!.context).colorScheme.primary;
+  int? highlighted;
 
-  final Color topColor = Theme.of(navigatorKey.currentState!.context)
-      .colorScheme
-      .primary
-      .withOpacity(0.5);
+  @override
+  void didUpdateWidget(covariant StatisticChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode || oldWidget.date != widget.date) {
+      highlighted = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return BarChart(
-      BarChartData(
-        barTouchData: barTouchData,
-        titlesData: titlesData,
-        borderData: borderData,
-        barGroups: barGroups,
-        gridData: const FlGridData(show: false),
-        alignment: BarChartAlignment.spaceAround,
-        maxY: widget.readingTime
-                .reduce((value, element) => value > element ? value : element) *
-            1.2,
-      ),
-    );
-  }
-
-  BarTouchData get barTouchData {
-    return BarTouchData(
-      enabled: true,
-      touchTooltipData: BarTouchTooltipData(
-        getTooltipColor: (BarChartGroupData group) {
-          return Colors.white.withAlpha(0);
-        },
-        getTooltipItem: (group, groupIndex, rod, rodIndex) {
-          if (touchedIndex != null && group.x.toInt() == touchedIndex) {
-            return BarTooltipItem(
-              convertSeconds(widget.readingTime[group.x.toInt()]),
-              TextStyle(
-                color: topColor,
-                fontWeight: FontWeight.bold,
-              ),
-            );
-          }
-          return null;
-        },
-      ),
-      touchCallback: (FlTouchEvent event, BarTouchResponse? response) {
-        if (response?.spot != null) {
-          setState(() {
-            touchedIndex = response!.spot!.touchedBarGroupIndex;
-            if (event is FlTapUpEvent) {
-              if (widget.readingTime.length == 12) {
-                ref
-                    .read(statisticDataProvider.notifier)
-                    .touchMonth(touchedIndex!);
-              } else {
-                ref
-                    .read(statisticDataProvider.notifier)
-                    .touchDay(widget.xLabels.length, touchedIndex!);
-              }
-            }
-          });
-        }
-      },
-    );
-  }
-
-  FlTitlesData get titlesData => FlTitlesData(
-        show: true,
-        bottomTitles: AxisTitles(
-          sideTitles: SideTitles(
-            showTitles: true,
-            reservedSize: 30,
-            getTitlesWidget: getTitles,
-          ),
-        ),
-        leftTitles: const AxisTitles(
-          sideTitles: SideTitles(showTitles: false),
-        ),
-        topTitles: const AxisTitles(
-          sideTitles: SideTitles(showTitles: false),
-        ),
-        rightTitles: const AxisTitles(
-          sideTitles: SideTitles(showTitles: false),
-        ),
-      );
-
-  FlBorderData get borderData => FlBorderData(
-        show: false,
-      );
-
-  LinearGradient get _barsGradient => LinearGradient(
-        colors: [
-          bottomColor,
-          topColor,
-        ],
-        begin: Alignment.bottomCenter,
-        end: Alignment.topCenter,
-      );
-
-  List<BarChartGroupData> get barGroups {
-    List<BarChartGroupData> barGroups = [];
-    for (int i = 0; i < widget.readingTime.length; i++) {
-      barGroups.add(
-        BarChartGroupData(
-          x: i,
-          barRods: [
-            BarChartRodData(
-              toY: widget.readingTime[i].toDouble(),
-              gradient: _barsGradient,
-            ),
-          ],
-          showingTooltipIndicators: [0],
-        ),
-      );
+    if (widget.readingTime.isEmpty ||
+        widget.readingTime.length != widget.xLabels.length) {
+      return const SizedBox.shrink();
     }
-    return barGroups;
-  }
 
-  SideTitleWidget getTitles(double value, TitleMeta meta) {
-    var style = TextStyle(
-      color: bottomColor,
-      fontWeight: FontWeight.bold,
-      fontSize: 14,
-    );
-    return SideTitleWidget(
-        meta: meta,
-        child: Text(
-          widget.xLabels[value.toInt()],
-          style: style,
-        ));
+    final count = widget.readingTime.length;
+    final periodIndex = switch (widget.mode) {
+      ChartMode.week => widget.date.weekday - 1,
+      ChartMode.month => widget.date.day - 1,
+      ChartMode.year => widget.date.month - 1,
+      ChartMode.heatmap => 0,
+    };
+    return LayoutBuilder(builder: (context, constraints) {
+      return ReaderComponentTheme.ensure(
+        context,
+        ui.AnxBarChart(
+          height: (constraints.maxHeight - 64).clamp(80, 180).toDouble(),
+          points: widget.readingTime,
+          labels: widget.xLabels,
+          selected: (highlighted ?? periodIndex).clamp(0, count - 1),
+          describe: (i) {
+            final label = widget.xLabels[i];
+            return '${label.isEmpty ? i + 1 : label} · ${convertSeconds(widget.readingTime[i])}';
+          },
+          onSelect: (i) {
+            if (highlighted != i) setState(() => highlighted = i);
+          },
+          onCommit: (i) {
+            final controller = ref.read(statisticDataProvider.notifier);
+            if (widget.mode == ChartMode.year) {
+              controller.touchMonth(i);
+            } else {
+              controller.touchDay(count, i);
+            }
+          },
+        ),
+      );
+    });
   }
 }

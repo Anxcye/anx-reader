@@ -9,6 +9,7 @@ void main() {
   final page = Uri.base.queryParameters['page'];
   final ink = mode == 'ink';
   final Widget? demo = switch (page) {
+    'study' => ReaderPagesPreview(compareStyles: true, ink: ink),
     'layout' || 'shelf' || 'settings' || 'stats' => ReaderPagesPreview(
       ink: ink,
       initialPage: switch (page) {

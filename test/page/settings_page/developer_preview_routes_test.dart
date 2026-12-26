@@ -84,9 +84,24 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Anx UI · Style comparison'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lumen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue reading'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Anx UI preview'));
     await tester.pumpAndSettle();
     expect(find.byType(PreviewPage), findsOneWidget);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose books'), findsOneWidget);
+    await tester.tap(find.text('Chapters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search chapters'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

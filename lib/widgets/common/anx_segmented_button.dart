@@ -1,3 +1,5 @@
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 /// Defines a single segment item used by [AnxSegmentedButton].
@@ -45,6 +47,50 @@ class AnxSegmentedButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final index = segments.indexWhere((item) => selected.contains(item.value));
+    final change = onSelectionChanged;
+    if (enabled &&
+        change != null &&
+        !multiSelectionEnabled &&
+        !emptySelectionAllowed &&
+        style == null &&
+        segments.length > 1 &&
+        selected.length == 1 &&
+        index >= 0) {
+      return ReaderComponentTheme.ensure(
+        context,
+        ui.AnxSegments(
+          selected: index,
+          onChanged: (i) {
+            if (i != index) change({segments[i].value});
+          },
+          options: [
+            for (final (i, segment) in segments.indexed)
+              (
+                label: segment.label,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showSelectedIcon && i == index)
+                      const ui.AnxLineIcon(ui.AnxGlyph.check, size: 16)
+                    else if (segment.icon != null)
+                      segment.icon!,
+                    if ((showSelectedIcon && i == index) ||
+                        segment.icon != null)
+                      const SizedBox(width: 5),
+                    Text(
+                      segment.label,
+                      style: segment.labelStyle,
+                      maxLines: segment.maxLines ?? 1,
+                      overflow: segment.overflow,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return SegmentedButton<T>(
       segments: segments
           .map(

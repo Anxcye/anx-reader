@@ -1,5 +1,6 @@
 {
   "@@locale": "zh_CN",
+  "developerVisualStudy": "Anx UI · 风格对比",
   "developerPagePreview": "页面设计预览",
   "developerPagePreviewHint": "用模拟数据体验书架、统计和设置，调节主题色与圆角。",
   "developerUiPreview": "Anx UI 组件预览",
@@ -970,5 +971,10 @@
   "annotationColorResetSuccess": "已恢复默认预设颜色",
   "annotationColorKeepAtLeastOne": "至少保留一个预设颜色",
   "annotationColorRemovePresetTitle": "移除预设颜色",
-  "annotationColorRemovePresetConfirm": "从快捷栏移除该预设颜色？已有的标注不会受影响。"
+  "annotationColorRemovePresetConfirm": "从快捷栏移除该预设颜色？已有的标注不会受影响。",
+  "componentMotion": "组件动效",
+  "componentRadius": "组件圆角",
+  "componentDecrease": "减小",
+  "componentIncrease": "增大",
+  "componentSort": "排序"
 }

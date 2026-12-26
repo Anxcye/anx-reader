@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -534,12 +535,13 @@ class _BgimgSelectorState extends ConsumerState<BgimgSelector> {
                 ),
               ),
               Expanded(
-                child: Slider(
+                child: ReaderSlider(
                   value: bgimg.blur,
                   min: 0.0,
                   max: 20.0,
                   divisions: 40,
-                  label: bgimg.blur.toStringAsFixed(1),
+                  label: L10n.of(context).readingPageStyleBgimgBlur,
+                  format: (value) => value.toStringAsFixed(1),
                   onChanged: (value) {
                     Prefs().bgimg = Prefs().bgimg.copyWith(blur: value);
                     epubPlayerKey.currentState?.changeBgimgEffect();
@@ -566,12 +568,13 @@ class _BgimgSelectorState extends ConsumerState<BgimgSelector> {
                 ),
               ),
               Expanded(
-                child: Slider(
+                child: ReaderSlider(
                   value: bgimg.opacity,
                   min: 0.1,
                   max: 1.0,
                   divisions: 18,
-                  label: '${(bgimg.opacity * 100).round()}%',
+                  label: L10n.of(context).readingPageStyleBgimgOpacity,
+                  format: (value) => '${(value * 100).round()}%',
                   onChanged: (value) {
                     Prefs().bgimg = Prefs().bgimg.copyWith(opacity: value);
                     epubPlayerKey.currentState?.changeBgimgEffect();

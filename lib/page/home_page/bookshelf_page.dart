@@ -6,7 +6,6 @@ import 'package:anx_reader/enums/hint_key.dart';
 import 'package:anx_reader/enums/sort_field.dart';
 import 'package:anx_reader/enums/sort_order.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/tag.dart';
 import 'package:anx_reader/providers/book_list.dart';
@@ -24,7 +23,9 @@ import 'package:anx_reader/widgets/bookshelf/sync_button.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:anx_reader/widgets/common/tag_chip.dart';
 import 'package:anx_reader/widgets/hint/hint_banner.dart';
-import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
+import 'package:anx_reader_ui/pages/shelf_components.dart' show SortMenu;
 import 'package:anx_reader/widgets/tips/bookshelf_tips.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -351,7 +352,7 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
         filters: [...statusChips, selectedTagWidgets],
         tags: IconButton(
           key: _tagButtonKey,
-          icon: const Icon(EvaIcons.pricetags_outline, size: 22),
+          icon: const ui.AnxLineIcon(ui.AnxGlyph.tag, size: 22),
           tooltip: L10n.of(context).bookshelfFilterTagsTooltip,
           onPressed: showTagMenu,
         ),
@@ -428,6 +429,10 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
                           controller: _scrollController,
                           gridKey: _gridViewKey,
                           coverWidth: Prefs().bookCoverWidth,
+                          spacing: 16,
+                          rowSpacing: 16,
+                          coverAspectRatio: .69,
+                          captionHeight: 51,
                           hint: HintBanner(
                             icon: const Icon(Icons.copy),
                             hintKey: HintKey.dragAndDropToCreateFolder,
@@ -504,120 +509,84 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
     PreferredSizeWidget appBar = AppBar(
       forceMaterialTransparency: true,
       title: Container(
-          height: 34,
+          height: 42,
           constraints: const BoxConstraints(maxWidth: 400),
-          child: InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SearchPage(),
+          child: ReaderComponentTheme.ensure(
+              context,
+              ui.AnxPress(
+                label: L10n.of(context).searchBooksOrNotes,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const SearchPage(),
+                    ),
+                  );
+                },
+                child: FilledContainer(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  radius: 18,
+                  child: Row(
+                    children: [
+                      ui.AnxLineIcon(ui.AnxGlyph.search,
+                          size: 20,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(L10n.of(context).searchBooksOrNotes,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(color: Theme.of(context).hintColor),
+                            overflow: TextOverflow.ellipsis),
+                      )
+                    ],
+                  ),
                 ),
-              );
-            },
-            child: FilledContainer(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              color: Theme.of(context).colorScheme.surface.withAlpha(80),
-              child: Row(
-                children: [
-                  const Icon(Icons.search, color: Colors.grey),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(L10n.of(context).searchBooksOrNotes,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: Theme.of(context).hintColor),
-                        overflow: TextOverflow.ellipsis),
-                  )
-                ],
-              ),
-            ),
-          )),
+              ))),
       actions: [
         const SyncButton(),
         IconButton(
-          icon: const Icon(Icons.add),
+          icon: const ui.AnxLineIcon(ui.AnxGlyph.add),
           onPressed: _importBook,
         ),
-        IconButton(
-            icon: const Icon(Icons.sort),
-            onPressed: () {
-              showMenu(
-                context: context,
-                position: RelativeRect.fromLTRB(
-                  MediaQuery.of(context).size.width,
-                  MediaQuery.of(context).padding.top + kToolbarHeight,
-                  0.0,
-                  0.0,
-                ),
-                items: [
-                  for (var sortField in SortFieldEnum.values)
-                    PopupMenuItem(
-                        child: Text(
-                          sortField.getL10n(context),
-                          style: TextStyle(
-                            color: sortField == Prefs().sortField
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                        onTap: () {
-                          Prefs().sortField = sortField;
-                          ref.read(bookListProvider.notifier).refresh();
-                        }),
-                  PopupMenuItem(
-                    enabled: false,
-                    child: StatefulBuilder(builder: (_, setState) {
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: AnxSegmentedButton<SortOrderEnum>(
-                              onSelectionChanged: (value) {
-                                Prefs().sortOrder = value.first;
-                                ref.read(bookListProvider.notifier).refresh();
-                                setState(() {});
-                              },
-                              segments: SortOrderEnum.values
-                                  .map(
-                                    (e) => SegmentButtonItem(
-                                      value: e,
-                                      label: e.getL10n(
-                                          navigatorKey.currentContext!),
-                                    ),
-                                  )
-                                  .toList(),
-                              selected: {Prefs().sortOrder},
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  )
-                ],
-              );
-            }),
+        ReaderComponentTheme.ensure(
+          context,
+          SortMenu(
+            field: Prefs().sortField.index,
+            ascending: Prefs().sortOrder == SortOrderEnum.ascending,
+            onField: (index) {
+              setState(() => Prefs().sortField = SortFieldEnum.values[index]);
+              ref.read(bookListProvider.notifier).refresh();
+            },
+            onDirection: (ascending) {
+              setState(() => Prefs().sortOrder = ascending
+                  ? SortOrderEnum.ascending
+                  : SortOrderEnum.descending);
+              ref.read(bookListProvider.notifier).refresh();
+            },
+            closeOnField: true,
+            anchor: (context, open) => IconButton(
+              icon: const ui.AnxLineIcon(ui.AnxGlyph.sort),
+              tooltip: L10n.of(context).componentSort,
+              onPressed: open,
+            ),
+            labels: (
+              title: L10n.of(context).componentSort,
+              dismiss: MaterialLocalizations.of(context).closeButtonTooltip,
+              done: MaterialLocalizations.of(context).okButtonLabel,
+              fields: [
+                for (final field in SortFieldEnum.values) field.getL10n(context)
+              ],
+              ascending: SortOrderEnum.ascending.getL10n(context),
+              descending: SortOrderEnum.descending.getL10n(context),
+            ),
+          ),
+        ),
       ],
     );
 
-    return Container(
-        decoration: Prefs().eInkMode
-            ? null
-            : BoxDecoration(
-                gradient: RadialGradient(
-                  tileMode: TileMode.clamp,
-                  center: Alignment.topRight,
-                  radius: 1,
-                  colors: [
-                    Theme.of(context).colorScheme.primary.withAlpha(5),
-                    Theme.of(context).scaffoldBackgroundColor,
-                  ],
-                ),
-              ),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: appBar,
-          body: body,
-        ));
+    return Scaffold(appBar: appBar, body: body);
   }
 }
 
@@ -634,17 +603,32 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        labelPadding: const EdgeInsets.all(0),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-        checkmarkColor: Theme.of(context).colorScheme.primary,
-      ),
-    );
+    return ReaderComponentTheme.ensure(context, Builder(builder: (context) {
+      final theme = ui.AnxTheme.of(context);
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: ui.AnxPress(
+          label: label,
+          selected: selected,
+          onTap: onTap,
+          radius: 16,
+          child: Container(
+            height: 32,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              borderRadius: theme.corners(16, scale: .8),
+              color: selected ? theme.accent : theme.panel,
+              border: Border.all(color: selected ? theme.accent : theme.line),
+            ),
+            child: Text(label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: selected ? theme.onAccent : theme.text,
+                      fontWeight: FontWeight.w600,
+                    )),
+          ),
+        ),
+      );
+    }));
   }
 }

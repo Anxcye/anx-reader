@@ -10,6 +10,7 @@ import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_deta
 import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_metadata.dart';
 import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_registry.dart';
 import 'package:flutter/material.dart';
+import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heroine/heroine.dart';
 import 'package:staggered_reorderable/staggered_reorderable.dart';
@@ -39,24 +40,24 @@ abstract class StatisticsDashboardTileBase {
     return FilledContainer(
       width: double.infinity,
       height: double.infinity,
-      radius: 16,
-      color: Theme.of(context).colorScheme.surfaceContainer,
+      radius: 20,
       child: Stack(
         children: [
-          Positioned(
-            bottom: -20,
-            right: -20,
-            child: Opacity(
-              opacity: 0.1,
-              child: Transform.rotate(
-                angle: -0.2,
-                child: buildCorner(context, ref),
+          if (AnxTheme.maybeOf(context)?.ink != true)
+            Positioned(
+              bottom: -20,
+              right: -20,
+              child: Opacity(
+                opacity: 0.045,
+                child: Transform.rotate(
+                  angle: -0.2,
+                  child: buildCorner(context, ref),
+                ),
               ),
             ),
-          ),
           Container(
             color: Colors.transparent,
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

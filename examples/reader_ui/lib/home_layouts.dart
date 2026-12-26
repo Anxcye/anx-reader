@@ -40,40 +40,72 @@ class BookshelfGrid extends StatelessWidget {
     required this.children,
     this.gridKey,
     this.hint,
+    this.leading,
     this.controller,
     this.margin = 20,
     this.spacing = 20,
     this.rowSpacing = 30,
+    this.coverAspectRatio,
+    this.captionHeight = 56,
     super.key,
   });
 
-  final double coverWidth, margin, spacing, rowSpacing;
+  final double coverWidth, margin, spacing, rowSpacing, captionHeight;
+  final double? coverAspectRatio;
   final Key? gridKey;
   final ScrollController? controller;
-  final Widget? hint;
+  final Widget? hint, leading;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => Column(
-      children: [
-        if (hint != null) hint!,
-        Expanded(
-          child: GridView(
-            key: gridKey,
-            controller: controller,
-            padding: EdgeInsets.fromLTRB(margin, 12, margin, 80),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: math.max(1, constraints.maxWidth ~/ coverWidth),
-              childAspectRatio: 1 / 2.1,
-              mainAxisSpacing: rowSpacing,
-              crossAxisSpacing: spacing,
+    builder: (context, constraints) {
+      final columns = math.max(1, constraints.maxWidth ~/ coverWidth);
+      final available =
+          constraints.maxWidth - margin * 2 - spacing * (columns - 1);
+      final itemWidth = math.max(1.0, available / columns);
+      final delegate = SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisExtent: coverAspectRatio == null
+            ? null
+            : itemWidth / coverAspectRatio! + captionHeight,
+        childAspectRatio: 1 / 2.1,
+        mainAxisSpacing: rowSpacing,
+        crossAxisSpacing: spacing,
+      );
+      if (leading != null) {
+        return CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(margin, 10, margin, 24),
+              sliver: SliverToBoxAdapter(child: leading),
             ),
-            children: children,
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(margin, 0, margin, 80),
+              sliver: SliverGrid(
+                gridDelegate: delegate,
+                delegate: SliverChildListDelegate(children),
+              ),
+            ),
+          ],
+        );
+      }
+      return Column(
+        children: [
+          if (hint != null) hint!,
+          Expanded(
+            child: GridView(
+              key: gridKey,
+              controller: controller,
+              padding: EdgeInsets.fromLTRB(margin, 12, margin, 80),
+              gridDelegate: delegate,
+              children: children,
+            ),
           ),
-        ),
-      ],
-    ),
+        ],
+      );
+    },
   );
 }
 
@@ -153,12 +185,16 @@ class SettingsBody extends StatelessWidget {
     required this.about,
     this.purchase,
     this.wordmarkStyle,
+    this.wordmarkPadding = const EdgeInsets.fromLTRB(0, 60, 0, 20),
+    this.groupRows,
     this.controller,
     super.key,
   });
 
   final Color primary;
   final TextStyle? wordmarkStyle;
+  final EdgeInsetsGeometry wordmarkPadding;
+  final Widget Function(Widget)? groupRows;
   final Widget divider, themeMode, webdav, more, about;
   final Widget? purchase;
   final ScrollController? controller;
@@ -170,7 +206,7 @@ class SettingsBody extends StatelessWidget {
     child: Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(0, 60, 0, 20),
+          padding: wordmarkPadding,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: ConstrainedBox(
@@ -188,20 +224,39 @@ class SettingsBody extends StatelessWidget {
             ),
           ),
         ),
-        divider,
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 10, 8),
-          child: themeMode,
-        ),
-        divider,
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: webdav,
-        ),
-        divider,
-        more,
-        if (purchase != null) purchase!,
-        about,
+        if (groupRows case final group?) ...[
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
+            child: themeMode,
+          ),
+          group(
+            Column(
+              children: [
+                webdav,
+                divider,
+                more,
+                divider,
+                if (purchase != null) ...[purchase!, divider],
+                about,
+              ],
+            ),
+          ),
+        ] else ...[
+          divider,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 10, 8),
+            child: themeMode,
+          ),
+          divider,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: webdav,
+          ),
+          divider,
+          more,
+          if (purchase != null) purchase!,
+          about,
+        ],
       ],
     ),
   );

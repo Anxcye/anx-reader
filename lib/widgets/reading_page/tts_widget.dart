@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
@@ -68,7 +69,7 @@ class _TtsWidgetState extends State<TtsWidget> {
             children: [
               Text(L10n.of(context).ttsVolume),
               Expanded(
-                child: Slider(
+                child: ReaderSlider(
                   value: TtsHandler().volume,
                   onChanged: (newVolume) {
                     setState(() {
@@ -78,7 +79,8 @@ class _TtsWidgetState extends State<TtsWidget> {
                   min: 0.0,
                   max: 1.0,
                   divisions: 10,
-                  label: TtsHandler().volume.toStringAsFixed(1),
+                  label: L10n.of(context).ttsVolume,
+                  format: (value) => value.toStringAsFixed(1),
                 ),
               ),
             ],
@@ -90,7 +92,7 @@ class _TtsWidgetState extends State<TtsWidget> {
             children: [
               Text(L10n.of(context).ttsPitch),
               Expanded(
-                child: Slider(
+                child: ReaderSlider(
                   value: TtsHandler().pitch,
                   onChanged: (newPitch) {
                     setState(() {
@@ -100,7 +102,8 @@ class _TtsWidgetState extends State<TtsWidget> {
                   min: 0.5,
                   max: 2.0,
                   divisions: 15,
-                  label: TtsHandler().pitch.toStringAsFixed(1),
+                  label: L10n.of(context).ttsPitch,
+                  format: (value) => value.toStringAsFixed(1),
                 ),
               ),
             ],
@@ -112,7 +115,7 @@ class _TtsWidgetState extends State<TtsWidget> {
             children: [
               Text(L10n.of(context).ttsRate),
               Expanded(
-                child: Slider(
+                child: ReaderSlider(
                   value: TtsHandler().rate,
                   onChanged: (newRate) {
                     setState(() {
@@ -122,7 +125,8 @@ class _TtsWidgetState extends State<TtsWidget> {
                   min: 0.0,
                   max: 2.0,
                   divisions: 10,
-                  label: TtsHandler().rate.toStringAsFixed(1),
+                  label: L10n.of(context).ttsRate,
+                  format: (value) => value.toStringAsFixed(1),
                 ),
               ),
             ],

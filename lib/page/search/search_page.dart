@@ -1,3 +1,5 @@
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'dart:async';
 
@@ -21,43 +23,36 @@ class SearchPage extends ConsumerStatefulWidget {
 }
 
 class _SearchPageState extends ConsumerState<SearchPage> {
-  late final TextEditingController _controller;
-  late final FocusNode _focusNode;
+  String _input = '';
   Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController();
-    _focusNode = FocusNode();
-    _controller.addListener(() {
-      setState(() {});
-    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref.read(searchQueryProvider.notifier).state = '';
-      FocusScope.of(context).requestFocus(_focusNode);
+      if (mounted) ref.read(searchQueryProvider.notifier).state = _input;
     });
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
-    _controller.dispose();
-    _focusNode.dispose();
     super.dispose();
   }
 
-  void _onQueryChanged(String value) {
+  void _submit() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref.read(searchQueryProvider.notifier).state = value;
-    });
+    ref.read(searchQueryProvider.notifier).state = _input;
   }
 
-  void _clearQuery() {
-    _controller.clear();
-    ref.read(searchQueryProvider.notifier).state = '';
+  void _onQueryChanged(String value) {
+    setState(() => _input = value);
+    _debounce?.cancel();
+    if (value.isEmpty) {
+      _submit();
+    } else {
+      _debounce = Timer(const Duration(milliseconds: 300), _submit);
+    }
   }
 
   @override
@@ -70,27 +65,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       titleSpacing: 0,
       title: Padding(
         padding: const EdgeInsets.only(right: 8.0),
-        child: TextField(
-          controller: _controller,
-          focusNode: _focusNode,
-          decoration: InputDecoration(
-            hintText: L10n.of(context).searchBooksOrNotes,
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: _controller.text.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: _clearQuery,
-                  ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(32)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        child: ReaderComponentTheme.ensure(
+          context,
+          ui.AnxSearchField(
+            query: _input,
+            hint: L10n.of(context).searchBooksOrNotes,
+            clearLabel: MaterialLocalizations.of(context).deleteButtonTooltip,
+            autofocus: true,
+            onChanged: _onQueryChanged,
+            onSubmitted: _submit,
           ),
-          textInputAction: TextInputAction.search,
-          onChanged: _onQueryChanged,
-          onSubmitted: (value) {
-            _debounce?.cancel();
-            ref.read(searchQueryProvider.notifier).state = value;
-          },
         ),
       ),
     );

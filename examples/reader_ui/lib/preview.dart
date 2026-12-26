@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -12,6 +10,7 @@ import 'widgets/lens.dart' show AnxSurface, Finish;
 import 'surfaces.dart';
 import 'list_samples.dart';
 import 'interaction_samples.dart';
+import 'extended_samples.dart';
 import 'lab_scope.dart';
 export 'widgets/theme.dart' show Display;
 
@@ -23,16 +22,28 @@ class PreviewPage extends StatefulWidget {
     super.key,
     this.initialMode,
     this.embedded = false,
+    this.pickFiles,
+    this.dropBuilder,
+    this.extensions,
+    this.initialMotion = true,
+    this.seed,
+    this.cornerRadius,
     this.initiallyDark = false,
   });
-  final bool embedded, initiallyDark;
+  final bool embedded, initiallyDark, initialMotion;
+  final Future<List<String>> Function()? pickFiles;
+  final AnxFileDropBuilder? dropBuilder;
+  final List<String>? extensions;
+  final Color? seed;
+  final double? cornerRadius;
   final Display? initialMode;
   @override
   State<PreviewPage> createState() => _PreviewPageState();
 }
 
 class _PreviewPageState extends State<PreviewPage> {
-  bool motion = true;
+  late bool motion = widget.initialMotion;
+  int revision = 0;
   int tab = 0;
   int nextBookmark = 0, bookmarks = 0;
   Display messageMode = Display.soft;
@@ -47,9 +58,10 @@ class _PreviewPageState extends State<PreviewPage> {
   late Display shown = widget.initialMode ?? Display.liquid;
   final selected = <int>{};
   bool fiction = false;
-  int rating = 3;
+  double rating = 3;
 
   void reset() => setState(() {
+    revision++;
     added = read = second = false;
     first = true;
     percent = 64;
@@ -71,7 +83,9 @@ class _PreviewPageState extends State<PreviewPage> {
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final single =
-        widget.initialMode != null || MediaQuery.sizeOf(context).width < 870;
+        tab == 4 ||
+        widget.initialMode != null ||
+        MediaQuery.sizeOf(context).width < 870;
     return LabScope(
       child: AnxTheme(
         display: single ? shown : messageMode,
@@ -357,7 +371,7 @@ class _PreviewPageState extends State<PreviewPage> {
                   SizedBox(height: narrow ? 14 : 22),
                   Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 410),
+                      constraints: const BoxConstraints(maxWidth: 500),
                       child: AnxSegments(
                         options: [
                           for (final name in [
@@ -365,8 +379,23 @@ class _PreviewPageState extends State<PreviewPage> {
                             l.surfaces,
                             l.lists,
                             l.interactions,
+                            l.extras,
                           ])
-                            (label: name, child: Text(name)),
+                            (
+                              label: name,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: Text(
+                                  name == l.surfaces
+                                      ? l.surfaceTab
+                                      : name == l.lists
+                                      ? l.viewList
+                                      : name,
+                                ),
+                              ),
+                            ),
                         ],
                         selected: tab,
                         onChanged: (i) => setState(() {
@@ -398,40 +427,59 @@ class _PreviewPageState extends State<PreviewPage> {
                   ] else
                     Container(height: 1, color: s.line),
                   if (!single) const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: narrow ? 68 : 112,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(height: (single ? 0 : 58) + inset + 1),
-                            for (final (i, label) in labels.indexed)
-                              SizedBox(
-                                height: rowHeight * heights[i],
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(label, style: caption),
+                  if (tab == 4)
+                    AnxTheme(
+                      display: shown,
+                      dark: s.dark,
+                      motion: s.motion,
+                      cornerRadius: widget.cornerRadius,
+                      child: ExtendedSamples(
+                        key: ValueKey(revision),
+                        pickFiles: widget.pickFiles,
+                        dropBuilder: widget.dropBuilder,
+                        extensions: widget.extensions,
+                        seed: widget.seed,
+                      ),
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: narrow ? 68 : 112,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(height: (single ? 0 : 58) + inset + 1),
+                              for (final (i, label) in labels.indexed)
+                                SizedBox(
+                                  height: rowHeight * heights[i],
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(label, style: caption),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      for (final mode in single ? [shown] : Display.values) ...[
-                        if (!single && mode.index > 0)
-                          const SizedBox(width: 20),
-                        Expanded(
-                          child: Column(
-                            children: [if (!single) title(mode), samples(mode)],
+                            ],
                           ),
                         ),
+                        for (final mode
+                            in single ? [shown] : Display.values) ...[
+                          if (!single && mode.index > 0)
+                            const SizedBox(width: 20),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                if (!single) title(mode),
+                                samples(mode),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
                 ],
               ),
             ),
@@ -648,56 +696,22 @@ class _PreviewPageState extends State<PreviewPage> {
       if (sample == 1) {
         return ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 220),
-          child: Row(
-            children: [
-              for (var i = 1; i <= 5; i++)
-                Expanded(
-                  child: AnxPress(
-                    label: '${l.rating} $i/5',
-                    selected: i == rating,
-                    onTap: () => setState(() => rating = i),
-                    child: SizedBox(
-                      height: 44,
-                      child: Center(
-                        child: CustomPaint(
-                          size: const Size.square(18),
-                          painter: _RatingStar(
-                            filled: i <= rating,
-                            color: i <= rating ? s.accent : s.secondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          child: AnxRating(
+            label: l.rating,
+            value: rating,
+            onChanged: (v) => setState(() => rating = v),
           ),
         );
       }
-      return Semantics(
-        label: l.download,
-        value: _percentage(percent),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          // The neutral rail must keep its width even when the value is zero.
-          child: SizedBox(
-            key: const ValueKey('previewDownloadTrack'),
-            width: 170,
-            height: 6,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: ColoredBox(
-                color: s.track,
-                child: FractionallySizedBox(
-                  widthFactor: percent / 100,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ColoredBox(
-                    key: const ValueKey('previewDownloadFill'),
-                    color: s.accent,
-                  ),
-                ),
-              ),
-            ),
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: SizedBox(
+          width: 170,
+          child: AnxProgress(
+            label: l.download,
+            value: percent / 100,
+            trackKey: const ValueKey('previewDownloadTrack'),
+            fillKey: const ValueKey('previewDownloadFill'),
           ),
         ),
       );
@@ -705,44 +719,6 @@ class _PreviewPageState extends State<PreviewPage> {
   );
 
   String _percentage(int value) => '$value%';
-}
-
-// Standalone preview and embedded developer page share hardware-independent
-// vector stars; no dependency on the app's Material icon font.
-class _RatingStar extends CustomPainter {
-  const _RatingStar({required this.filled, required this.color});
-  final bool filled;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path();
-    final center = size.center(Offset.zero);
-    for (var i = 0; i < 10; i++) {
-      final angle = i * math.pi / 5 - math.pi / 2;
-      final radius = size.shortestSide * (i.isEven ? .45 : .21);
-      final x = center.dx + math.cos(angle) * radius;
-      final y = center.dy + math.sin(angle) * radius;
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    path.close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = 1.5
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RatingStar oldDelegate) =>
-      color != oldDelegate.color || filled != oldDelegate.filled;
 }
 
 class _Mark extends CustomPainter {

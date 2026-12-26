@@ -12,12 +12,14 @@ class AnxSnapSheet extends StatefulWidget {
     required this.expandLabel,
     required this.collapseLabel,
     required this.onDismiss,
-    required this.children,
+    this.children = const [],
+    this.bodySliver,
     super.key,
     this.header,
     this.initialHeight = .46,
     this.expandedHeight = .96,
-  }) : assert(
+  }) : assert(bodySliver == null || children.length == 0),
+       assert(
          initialHeight > 0 &&
              initialHeight < expandedHeight &&
              expandedHeight <= 1,
@@ -27,6 +29,9 @@ class AnxSnapSheet extends StatefulWidget {
   final String expandLabel, collapseLabel;
   final VoidCallback onDismiss;
   final Widget? header;
+
+  /// A lazy list or sliver group sharing the sheet's drag position.
+  final Widget? bodySliver;
   final List<Widget> children;
 
   @override
@@ -36,6 +41,21 @@ class AnxSnapSheet extends StatefulWidget {
 class _AnxSnapSheetState extends State<AnxSnapSheet> {
   final _extent = DraggableScrollableController();
   bool closing = false;
+  bool keyboardVisible = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final open = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (open && !keyboardVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !closing && keyboardVisible && _extent.isAttached) {
+          _extent.jumpTo(widget.expandedHeight);
+        }
+      });
+    }
+    keyboardVisible = open;
+  }
 
   @override
   void dispose() {
@@ -191,7 +211,9 @@ class _AnxSnapSheetState extends State<AnxSnapSheet> {
                           ),
                           SliverPadding(
                             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                            sliver: SliverList.list(children: widget.children),
+                            sliver:
+                                widget.bodySliver ??
+                                SliverList.list(children: widget.children),
                           ),
                         ],
                       ),
@@ -275,4 +297,76 @@ class _AnxSheetLayerState extends State<AnxSheetLayer> {
       ],
     );
   }
+}
+
+/// A modal route with a single keyboard-aware scroll position and focus scope.
+Future<T?> showAnxSheet<T>(
+  BuildContext context, {
+  required String closeLabel,
+  required String expandLabel,
+  required String collapseLabel,
+  required WidgetBuilder sliverBuilder,
+  WidgetBuilder? headerBuilder,
+  double initialHeight = .55,
+}) {
+  return showAnxSheetRoute<T>(
+    context,
+    closeLabel: closeLabel,
+    builder: (context) => AnxSnapSheet(
+      expandLabel: expandLabel,
+      collapseLabel: collapseLabel,
+      onDismiss: () => Navigator.of(context).pop(),
+      initialHeight: initialHeight,
+      header: headerBuilder == null ? null : Builder(builder: headerBuilder),
+      bodySliver: Builder(builder: sliverBuilder),
+    ),
+  );
+}
+
+Future<T?> showAnxSheetRoute<T>(
+  BuildContext context, {
+  required String closeLabel,
+  required WidgetBuilder builder,
+}) {
+  final s = AnxTheme.of(context);
+  final localizations = Localizations.localeOf(context);
+  return showGeneralDialog<T>(
+    context: context,
+    useRootNavigator: false,
+    barrierDismissible: true,
+    barrierLabel: closeLabel,
+    barrierColor: const Color(0x00000000),
+    transitionDuration: s.motion ? AnxMotion.enter : Duration.zero,
+    pageBuilder: (context, animation, _) {
+      void close() => Navigator.of(context).pop();
+      return Localizations.override(
+        context: context,
+        locale: localizations,
+        child: AnxTheme(
+          display: s.display,
+          dark: s.dark,
+          motion: s.motion,
+          accentColor: s.accentColor,
+          cornerRadius: s.cornerRadius,
+          child: AnxSheetLayer(
+            animation: s.motion ? animation : const AlwaysStoppedAnimation(1.0),
+            dismissLabel: closeLabel,
+            onDismiss: close,
+            child: SafeArea(
+              minimum: const EdgeInsets.all(8),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Builder(builder: builder),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

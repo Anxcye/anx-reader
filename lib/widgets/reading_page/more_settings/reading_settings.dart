@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/convert_chinese_mode.dart';
 import 'package:anx_reader/enums/reading_info.dart';
@@ -394,12 +395,13 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                   child: Text(label),
                 ),
                 Expanded(
-                  child: Slider(
+                  child: ReaderSlider(
                     value: value,
                     min: min,
                     max: max,
                     divisions: divisions,
-                    label: value.toStringAsFixed(0),
+                    label: label,
+                    format: (value) => value.toStringAsFixed(0),
                     onChanged: (newValue) {
                       setState(() {
                         onChanged(newValue);

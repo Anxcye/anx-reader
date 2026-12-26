@@ -9,6 +9,18 @@ class StringsEn extends Strings {
   StringsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get studyPaper => 'Folio';
+
+  @override
+  String get studySpace => 'Bare';
+
+  @override
+  String get studyLight => 'Lumen';
+
+  @override
+  String get studyControls => 'Controls';
+
+  @override
   String get gallery => 'Components';
 
   @override
@@ -661,4 +673,91 @@ class StringsEn extends Strings {
 
   @override
   String get readingQueue => 'Play queue';
+
+  @override
+  String get surfaceTab => 'Surfaces';
+
+  @override
+  String get calendarView => 'Calendar';
+
+  @override
+  String get heatmapView => 'Heat map';
+
+  @override
+  String get extras => 'More';
+
+  @override
+  String get bookTitle => 'Book title';
+
+  @override
+  String get requiredTitle => 'Enter a book title';
+
+  @override
+  String get addTag => 'Add a tag';
+
+  @override
+  String get duplicateTag => 'This tag already exists';
+
+  @override
+  String get removeTag => 'Remove tag';
+
+  @override
+  String get previousPage => 'Previous page';
+
+  @override
+  String get nextPage => 'Next page';
+
+  @override
+  String get pickFiles => 'Choose books';
+
+  @override
+  String get pickSamples => 'Try sample files';
+
+  @override
+  String get previewFiles => 'File preview';
+
+  @override
+  String get pickFailed => 'Could not open the file picker';
+
+  @override
+  String get previewOnly => 'Preview only. Files stay out of your library.';
+
+  @override
+  String get unsupportedFile => 'Unsupported format';
+
+  @override
+  String get groupHint => 'Hold a title and drop it on another to group them.';
+
+  @override
+  String get editCards => 'Edit cards';
+
+  @override
+  String get folder => 'Folder';
+
+  @override
+  String get readingFormat => 'Reading formats';
+
+  @override
+  String get paperBook => 'Print';
+
+  @override
+  String get digitalBook => 'E-book';
+
+  @override
+  String get audioBook => 'Audio';
+
+  @override
+  String get editBook => 'Edit details';
+
+  @override
+  String get searchChapter => 'Search chapters';
+
+  @override
+  String get dayBreakdown => 'Daily activity';
+
+  @override
+  String get loading => 'Loading';
+
+  @override
+  String get loadingDemo => 'Preview loading';
 }

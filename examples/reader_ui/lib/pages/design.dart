@@ -4,7 +4,7 @@ import '../anx_ui.dart';
 import '../l10n/generated/strings.dart';
 import '../widgets/theme.dart' show type;
 
-enum ReaderPage { shelf, statistics, settings }
+enum ReaderPage { shelf, statistics, settings, controls }
 
 enum PreviewSheet { book, design, tags, more, about, importBook }
 
@@ -13,6 +13,15 @@ class PreviewData extends ChangeNotifier {
   PreviewData(this.original, {required this.ink, required this.dark})
     : seed = original;
   final Color original;
+  StudyStyle? study;
+  bool customSeed = false, customRadius = false;
+  void selectStyle(StudyStyle next) {
+    if (study == next) return;
+    if (!customSeed) seed = next.seed;
+    if (!customRadius) radius = next.radius;
+    study = next;
+  }
+
   Color seed;
   bool ink, dark;
   bool motion = true, authors = true, progress = true, grid = true;
@@ -26,8 +35,10 @@ class PreviewData extends ChangeNotifier {
   final readings = [64, 35, 8, 100, 23, 0, 100, 0, 54, 0, 0, 0];
   final saved = <int>{1, 3, 8};
 
-  double get gap => [10.0, 15.0, 20.0][density];
-  double get margin => [14.0, 20.0, 26.0][density];
+  double get gap =>
+      [10.0, 15.0, 20.0][density] + (study == StudyStyle.paper ? 6 : 0);
+  double get margin =>
+      [14.0, 20.0, 26.0][density] + (study == StudyStyle.paper ? 4 : 0);
 
   void change(VoidCallback fn) {
     fn();
@@ -35,8 +46,9 @@ class PreviewData extends ChangeNotifier {
   }
 
   void resetStyle() => change(() {
-    seed = original;
-    radius = 20;
+    customSeed = customRadius = false;
+    seed = study?.seed ?? original;
+    radius = study?.radius ?? 20;
     density = 1;
   });
 }
@@ -63,12 +75,33 @@ class PagePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
+    if (s.study != null && !s.luminous) {
+      return Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          border: s.paper || s.ink
+              ? Border(
+                  top: BorderSide(
+                    color: s.ink ? s.text : s.text.withValues(alpha: .23),
+                    width: s.ink ? 1 : .65,
+                  ),
+                )
+              : null,
+        ),
+        child: child,
+      );
+    }
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? s.panel,
+        color: s.luminous
+            ? (color ?? s.panel).withValues(alpha: .58)
+            : color ?? s.panel,
         borderRadius: s.corners(32),
-        border: Border.all(color: s.line, width: s.ink ? 1.3 : .8),
+        border: Border.all(
+          color: s.luminous ? s.panel.withValues(alpha: .72) : s.line,
+          width: s.ink ? 1.3 : .8,
+        ),
       ),
       child: child,
     );
@@ -103,8 +136,12 @@ class PageAction extends StatelessWidget {
               : active
               ? s.accent
               : s.text,
-          strokeWidth: active ? 2.2 : 1.8,
-          size: 23,
+          strokeWidth: active
+              ? 2.2
+              : s.study != null
+              ? 1.55
+              : 1.8,
+          size: s.study != null ? 21 : 23,
         ),
       ),
     );

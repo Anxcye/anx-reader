@@ -9,7 +9,15 @@ import 'theme.dart';
 
 /// Local to a route. Nothing outlives the sample data captured by actions.
 class AnxToaster extends StatefulWidget {
-  const AnxToaster({required this.child, this.bottom = 16, super.key});
+  const AnxToaster({
+    required this.child,
+    this.bottom = 16,
+    this.dismissLabel,
+    this.expandLabel,
+    this.foldLabel,
+    super.key,
+  });
+  final String? dismissLabel, expandLabel, foldLabel;
   final Widget child;
   final double bottom;
   static AnxToasterState of(BuildContext context) =>
@@ -20,11 +28,20 @@ class AnxToaster extends StatefulWidget {
 }
 
 class _Message {
-  _Message(this.text, this.icon, this.undo, this.id);
+  _Message(
+    this.text,
+    this.icon,
+    this.undo,
+    this.id,
+    this.leading,
+    this.duration,
+  );
   final String text;
   final AnxGlyph icon;
   final VoidCallback? undo;
   final Object? id;
+  final Widget? leading;
+  final Duration duration;
   bool leaving = false;
 }
 
@@ -63,10 +80,12 @@ class AnxToasterState extends State<AnxToaster> {
     AnxGlyph icon = AnxGlyph.check,
     VoidCallback? undo,
     Object? id,
+    Widget? leading,
+    Duration duration = const Duration(seconds: 5),
   }) {
     setState(() {
       if (id != null) _stack.removeWhere((m) => m.id == id);
-      _stack.insert(0, _Message(text, icon, undo, id));
+      _stack.insert(0, _Message(text, icon, undo, id, leading, duration));
       if (_stack.length > 3) _stack.removeLast();
     });
     _restart();
@@ -76,7 +95,7 @@ class AnxToasterState extends State<AnxToaster> {
   void _restart() {
     _timer?.cancel();
     if (_active.isEmpty || _pressed || _hover || _accessible || _open) return;
-    _timer = Timer(const Duration(seconds: 5), () => _dismiss(_active.first));
+    _timer = Timer(_active.first.duration, () => _dismiss(_active.first));
   }
 
   void _dismiss(_Message m, {bool swiped = false}) {
@@ -112,7 +131,6 @@ class AnxToasterState extends State<AnxToaster> {
 
   @override
   Widget build(BuildContext context) {
-    final l = Strings.of(context);
     final s = AnxTheme.of(context);
     final height =
         MediaQuery.textScalerOf(context).scale(14).clamp(14.0, 30.0) + 46.0;
@@ -123,7 +141,9 @@ class AnxToasterState extends State<AnxToaster> {
       final index = active.indexOf(m);
       final behind = index > 0 && !_open;
       final canExpand = index == 0 && active.length > 1;
-      final toggle = _open ? l.foldMessages : l.expandMessages;
+      final toggle = _open
+          ? widget.foldLabel ?? Strings.of(context).foldMessages
+          : widget.expandLabel ?? Strings.of(context).expandMessages;
       final message = Row(
         children: [
           const SizedBox(width: 14),
@@ -131,12 +151,14 @@ class AnxToasterState extends State<AnxToaster> {
             decoration: BoxDecoration(shape: BoxShape.circle, color: s.accent),
             child: SizedBox.square(
               dimension: 26,
-              child: AnxLineIcon(
-                m.icon,
-                color: s.onAccent,
-                size: 16,
-                strokeWidth: 2.2,
-              ),
+              child:
+                  m.leading ??
+                  AnxLineIcon(
+                    m.icon,
+                    color: s.onAccent,
+                    size: 16,
+                    strokeWidth: 2.2,
+                  ),
             ),
           ),
           const SizedBox(width: 10),
@@ -188,7 +210,7 @@ class AnxToasterState extends State<AnxToaster> {
             ),
             if (m.undo != null)
               AnxPress(
-                label: l.undo,
+                label: Strings.of(context).undo,
                 onTap: () {
                   _dismiss(m);
                   m.undo!();
@@ -201,13 +223,13 @@ class AnxToasterState extends State<AnxToaster> {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 7),
                   child: Text(
-                    l.undo,
+                    Strings.of(context).undo,
                     style: type(14, weight: 700, color: s.accent),
                   ),
                 ),
               ),
             AnxPress(
-              label: l.dismissMessage,
+              label: widget.dismissLabel ?? Strings.of(context).dismissMessage,
               onTap: () => _dismiss(m),
               child: SizedBox.square(
                 dimension: 44,

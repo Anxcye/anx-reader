@@ -1,4 +1,5 @@
 import 'package:anx_reader/enums/chart_mode.dart';
+import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme;
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/providers/statistic_data.dart';
 import 'package:anx_reader/utils/date/week_of_year.dart';
@@ -134,6 +135,8 @@ class StatisticCard extends ConsumerWidget {
                   data: (data) => StatisticChart(
                     readingTime: data.readingTime,
                     xLabels: data.xLabels,
+                    mode: data.mode,
+                    date: data.date,
                   ),
                   loading: () => const Center(
                     child: CircularProgressIndicator(),
@@ -146,28 +149,30 @@ class StatisticCard extends ConsumerWidget {
             ],
           ),
         );
+    final card = FilledContainer(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
+      child: statisticData.when(
+          data: (data) => Column(
+                children: [
+                  const SizedBox(height: 10),
+                  segmentButton(data),
+                  const SizedBox(height: 10),
+                  if (data.mode == ChartMode.heatmap) const HeatmapChart(),
+                  if (data.mode != ChartMode.heatmap) barChart(data),
+                  // HeatmapChart(),
+                ],
+              ),
+          loading: () => const Center(
+                child: CircularProgressIndicator(),
+              ),
+          error: (error, stack) => throw error),
+    );
+    if (AnxTheme.maybeOf(context)?.motion == false) return card;
     return AnimatedSize(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutBack,
+      duration: const Duration(milliseconds: 230),
+      curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: FilledContainer(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
-        child: statisticData.when(
-            data: (data) => Column(
-                  children: [
-                    const SizedBox(height: 10),
-                    segmentButton(data),
-                    const SizedBox(height: 10),
-                    if (data.mode == ChartMode.heatmap) const HeatmapChart(),
-                    if (data.mode != ChartMode.heatmap) barChart(data),
-                    // HeatmapChart(),
-                  ],
-                ),
-            loading: () => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-            error: (error, stack) => throw error),
-      ),
+      child: card,
     );
   }
 }

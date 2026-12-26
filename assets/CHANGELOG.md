@@ -1,4 +1,7 @@
 ## 1.15.0
+- Feat(developer): Compare Folio, Bare and Lumen across the same shelf, statistics, settings and controls in Anx UI
+- Feat(developer): Preview continuous sliders, editable forms, searchable sheets, reading charts, file selection and sortable lists in Anx UI → More
+- Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
 - Fix(reader): Turn one leaf at the center binding in two-column EPUB curl mode, including backward turns and chapter boundaries
 - Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs, including across chapters. Turning back lays the previous page back over the current one. Try it in Style → Page Turning Method (#1020) Thanks @stdinin
 - Feat(reader): Add Cover for left-to-right horizontal EPUBs: slide the current page away or bring the previous page back over it
@@ -138,6 +141,9 @@
 - Fix(ai): AI 设置中“添加提示词”按钮改为占满整行，与上下设置项对齐
 - Fix(ai): 修复全新安装时 AI 设置页灰屏、供应商增删改无法保存的问题（恢复 AiProvider 生成式 JSON 序列化并保留宽松解析）
 - Chore(android): 目标 SDK 升级到 Android 16（API 36），并升级到 Google Play Billing Library 8，满足 Google Play 上架要求
+- Feat(developer): 在 Anx UI 风格对比中切换纸墨、留白、浮光，共用书架、统计、设置和组件示例
+- Feat(developer): 在 Anx UI 组件预览的「扩展」中试用连续滑块、可编辑表单、搜索面板、阅读图表、文件选择和长列表排序
+- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
 - Feat(developer): 新增交互预览，可横滑样书封面、展开排序菜单、拖动听书队列调整顺序、划过统计图查看读数
 - Feat(developer): 在现有书架、统计和设置布局中用模拟数据预览新组件，支持统一调整主题色、圆角和间距，不影响真实书库和偏好
 - Feat(developer): 预览支持消息堆叠与撤销、数字滚动、跟手开关和随下拉渐隐的底部面板遮罩。可一键关闭动效，墨水屏自动关闭

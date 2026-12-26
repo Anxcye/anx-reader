@@ -205,9 +205,11 @@ class _StatisticsPageState extends State<StatisticsPage> {
 
     // The three regions use the same order and width breakpoint as StatisticPage.
     return StatisticsBody(
-      margin: d.margin - 6,
+      margin: s.study == null ? d.margin - 6 : d.margin,
       title: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+        padding: s.study == null
+            ? const EdgeInsets.fromLTRB(4, 0, 4, 14)
+            : const EdgeInsets.fromLTRB(0, 15, 0, 20),
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Column(
@@ -286,7 +288,9 @@ class _DurationText extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = Strings.of(context);
     final s = AnxTheme.of(context);
-    final digits = type(size, color: s.text, weight: 750, spacing: -.45);
+    final digits = s.study == null
+        ? type(size, color: s.text, weight: 750, spacing: -.45)
+        : s.heading(size, weight: 620);
     final unit = type(size * .5, color: s.secondary, weight: 570);
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -327,7 +331,10 @@ class _BookRecord extends StatelessWidget {
       label: bookTitle(l, index),
       onTap: openBook,
       child: PagePanel(
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.symmetric(
+          vertical: 14,
+          horizontal: s.study != null && !s.luminous ? 0 : 14,
+        ),
         child: Row(
           children: [
             SizedBox(width: 68, child: BookJacket(index)),
@@ -378,11 +385,16 @@ class _Dashboard extends StatelessWidget {
     final s = AnxTheme.of(context);
     final l = Strings.of(context);
     final history = _StatisticsPageState.history;
-    final gap = d.gap - 5;
-    final large = type(23, color: s.text, weight: 730);
+    final gap = s.paper ? d.gap - 10 : d.gap - 5;
+    final large = s.study == null
+        ? type(23, color: s.text, weight: 730)
+        : s.heading(23, weight: 620);
     final small = type(13, color: s.secondary, weight: 560);
     Widget tile(String label, Widget child, {Color? color}) => PagePanel(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      padding: EdgeInsets.symmetric(
+        vertical: 14,
+        horizontal: s.study != null && !s.luminous ? 0 : 12,
+      ),
       color: color,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

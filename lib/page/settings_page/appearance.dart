@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/utils/env_var.dart';
@@ -107,6 +108,27 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
                     showLanguagePickerDialog(context);
                   }),
               SettingsTile.switchTile(
+                title: Text(L10n.of(context).componentMotion),
+                leading: const Icon(Icons.animation),
+                initialValue: Prefs().componentMotion && !Prefs().eInkMode,
+                enabled: !Prefs().eInkMode,
+                onToggle: (value) => Prefs().componentMotion = value,
+              ),
+              CustomSettingsTile(
+                child: ListTile(
+                  title: Text(L10n.of(context).componentRadius),
+                  subtitle: ReaderSlider(
+                    label: L10n.of(context).componentRadius,
+                    value: Prefs().componentRadius,
+                    min: 0,
+                    max: 32,
+                    divisions: 32,
+                    format: (value) => '${value.round()} px',
+                    onChanged: (value) => Prefs().componentRadius = value,
+                  ),
+                ),
+              ),
+              SettingsTile.switchTile(
                 title:
                     Text(L10n.of(context).settingsAppearanceOpenBookAnimation),
                 leading: const Icon(Icons.animation),
@@ -159,7 +181,8 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
                   children: [
                     Text(Prefs().bookCoverWidth.toStringAsFixed(0)),
                     Expanded(
-                      child: Slider(
+                      child: ReaderSlider(
+                        label: L10n.of(context).settingsBookshelfCoverWidth,
                         value: Prefs().bookCoverWidth,
                         onChanged: (value) {
                           setState(() {

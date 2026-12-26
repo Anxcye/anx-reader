@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/text_alignment.dart';
 import 'package:anx_reader/enums/writing_mode.dart';
@@ -43,14 +44,17 @@ class StyleSlider extends StatelessWidget {
           text: label,
         ),
         Expanded(
-          child: Slider(
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            value: value,
-            onChanged: enabled ? onChanged : null,
-            min: min,
-            max: max,
-            divisions: divisions,
-            label: labelFormatter(value),
+            child: ReaderSlider(
+              value: value,
+              onChanged: enabled ? onChanged : null,
+              min: min,
+              max: max,
+              divisions: divisions,
+              label: label,
+              format: labelFormatter,
+            ),
           ),
         ),
       ],

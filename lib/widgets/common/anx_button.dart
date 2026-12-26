@@ -1,3 +1,5 @@
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 enum AnxButtonType { filled, outlined, text }
@@ -92,6 +94,41 @@ class AnxButton extends StatelessWidget {
         (disabled || isLoading) ? null : onPressed;
     final VoidCallback? effectiveOnLongPress =
         (disabled || isLoading) ? null : onLongPress;
+
+    final text = child ?? label;
+    if (type != AnxButtonType.text &&
+        style == null &&
+        !isLoading &&
+        effectiveOnPressed != null &&
+        onLongPress == null &&
+        onHover == null &&
+        onFocusChange == null &&
+        focusNode == null &&
+        !autofocus &&
+        clipBehavior == Clip.none &&
+        text is Text &&
+        text.data != null &&
+        text.style == null &&
+        text.textAlign == null &&
+        text.maxLines == null &&
+        text.overflow == null &&
+        text.semanticsLabel == null &&
+        (icon == null ||
+            icon is Icon &&
+                (icon as Icon).color == null &&
+                (icon as Icon).size == null)) {
+      return ReaderComponentTheme.ensure(
+        context,
+        ui.AnxButton(
+          label: text.data!,
+          icon: (icon as Icon?)?.icon,
+          onTap: effectiveOnPressed,
+          style: type == AnxButtonType.filled
+              ? ui.AnxButtonStyle.filled
+              : ui.AnxButtonStyle.secondary,
+        ),
+      );
+    }
 
     Widget buttonContent;
 

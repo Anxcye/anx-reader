@@ -202,8 +202,14 @@ class AnxButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
     final round = style == AnxButtonStyle.icon;
-    final filled = style == AnxButtonStyle.filled || selected == true;
-    final fg = filled ? s.onAccent : s.text;
+    final filled =
+        style == AnxButtonStyle.filled ||
+        (selected == true && (s.study == null || round));
+    final fg = filled
+        ? s.onAccent
+        : selected == true
+        ? s.accent
+        : s.text;
     return AnxPress(
       label: label,
       selected: selected,
@@ -313,6 +319,7 @@ class _SwitchTrackState extends State<_SwitchTrack> {
     final enabled = widget.onChanged != null;
     final direction = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
     final resting = value ? 1.0 : 0.0;
+    final compact = s.study != null;
     return GestureDetector(
       dragStartBehavior: DragStartBehavior.down,
       onHorizontalDragStart: !enabled ? null : (_) => drag = resting,
@@ -339,8 +346,8 @@ class _SwitchTrackState extends State<_SwitchTrack> {
       child: AnxTween(
         s.motion && enabled ? drag ?? resting : resting,
         (t) => Container(
-          width: 53,
-          height: 31,
+          width: compact ? 44 : 53,
+          height: compact ? 25 : 31,
           padding: const EdgeInsets.all(3.3),
           alignment: AlignmentDirectional(2 * t - 1, 0),
           decoration: BoxDecoration(
@@ -353,12 +360,14 @@ class _SwitchTrackState extends State<_SwitchTrack> {
               s.accent,
               t,
             ),
-            borderRadius: s.corners(22, scale: .8),
+            borderRadius: compact
+                ? BorderRadius.circular(16)
+                : s.corners(22, scale: .8),
             border: s.ink ? Border.all(color: s.text, width: 1.4) : null,
           ),
           child: SizedBox(
-            width: 28 + (s.liquid ? 26 : 12) * t * (1 - t),
-            height: 24.4,
+            width: (compact ? 18.4 : 28) + (s.liquid ? 26 : 12) * t * (1 - t),
+            height: compact ? 18.4 : 24.4,
             child: s.liquid
                 ? const AnxSurface(
                     finish: Finish.handle,
@@ -366,7 +375,9 @@ class _SwitchTrackState extends State<_SwitchTrack> {
                   )
                 : DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: s.corners(18, scale: .63),
+                      borderRadius: compact
+                          ? BorderRadius.circular(12)
+                          : s.corners(18, scale: .63),
                       color: s.ink && !value ? s.text : const Color(0xffffffff),
                       boxShadow: s.ink
                           ? null
@@ -406,82 +417,106 @@ class AnxSegments extends StatelessWidget {
     final s = AnxTheme.of(context);
     Color color(int index) => index != selected
         ? (s.liquid ? s.text : s.secondary)
-        : (s.ink ? s.panel : s.accent);
+        : (s.ink && !s.paper ? s.panel : s.accent);
     return LayoutBuilder(
       builder: (context, constraints) {
         final rtl = Directionality.of(context) == TextDirection.rtl;
         void dragTo(Offset point) {
-          final width = constraints.maxWidth - 8;
+          final inset = s.paper || s.airy ? 0.0 : 4.0;
+          final width = constraints.maxWidth - inset * 2;
           if (!width.isFinite || width <= 0) return;
-          final fraction = ((point.dx - 4) / width).clamp(0.0, 1.0);
+          final fraction = ((point.dx - inset) / width).clamp(0.0, 1.0);
           final next = ((rtl ? 1 - fraction : fraction) * options.length)
               .floor()
               .clamp(0, options.length - 1);
           if (next != selected) onChanged(next);
         }
 
+        final flat = s.paper || s.airy;
+        final indicator = flat
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: s.airy ? (s.ink ? s.accent : s.tint(.09)) : null,
+                  borderRadius: s.airy ? s.corners(10) : null,
+                  border: s.paper
+                      ? Border(bottom: BorderSide(width: 2, color: s.accent))
+                      : null,
+                ),
+              )
+            : AnxSurface(
+                finish: s.ink ? Finish.primary : Finish.handle,
+                child: const SizedBox.expand(),
+              );
+        final content = Stack(
+          fit: StackFit.expand,
+          children: [
+            AnxTween(selected.toDouble(), (t) {
+              final phase = t - t.floor();
+              return FractionallySizedBox(
+                alignment: AlignmentDirectional(
+                  2 * t / (options.length - 1) - 1,
+                  0,
+                ),
+                widthFactor:
+                    (1 + (s.liquid ? .7 : .22) * phase * (1 - phase)) /
+                    options.length,
+                child: indicator,
+              );
+            }, ms: 265),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, option) in options.indexed)
+                  Expanded(
+                    child: AnxPress(
+                      label: option.label,
+                      selected: selected == i,
+                      onTap: () => onChanged(i),
+                      radius: 24,
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: IconTheme(
+                            data: IconThemeData(color: color(i), size: 19),
+                            child: DefaultTextStyle(
+                              style: type(
+                                14,
+                                color: color(i),
+                                weight: flat ? 610 : 500,
+                              ),
+                              child: option.child,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onHorizontalDragStart: (event) => dragTo(event.localPosition),
           onHorizontalDragUpdate: (event) => dragTo(event.localPosition),
           child: SizedBox(
             height: 48,
-            child: AnxSurface(
-              finish: Finish.inset,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    AnxTween(selected.toDouble(), (t) {
-                      final phase = t - t.floor();
-                      return FractionallySizedBox(
-                        alignment: AlignmentDirectional(
-                          2 * t / (options.length - 1) - 1,
-                          0,
-                        ),
-                        widthFactor:
-                            (1 + (s.liquid ? .7 : .22) * phase * (1 - phase)) /
-                            options.length,
-                        child: AnxSurface(
-                          finish: s.ink ? Finish.primary : Finish.handle,
-                          child: const SizedBox.expand(),
-                        ),
-                      );
-                    }, ms: 265),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, option) in options.indexed)
-                          Expanded(
-                            child: AnxPress(
-                              label: option.label,
-                              selected: selected == i,
-                              onTap: () => onChanged(i),
-                              radius: 24,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: IconTheme(
-                                    data: IconThemeData(
-                                      color: color(i),
-                                      size: 19,
-                                    ),
-                                    child: DefaultTextStyle(
-                                      style: type(14, color: color(i)),
-                                      child: option.child,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+            child: flat
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: s.paper
+                          ? Border(bottom: BorderSide(color: s.line))
+                          : null,
                     ),
-                  ],
-                ),
-              ),
-            ),
+                    child: content,
+                  )
+                : AnxSurface(
+                    finish: Finish.inset,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: content,
+                    ),
+                  ),
           ),
         );
       },

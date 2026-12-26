@@ -59,8 +59,15 @@ class _StatisticPageState extends State<StatisticPage> {
     return Scaffold(
       body: StatisticsBody(
         controller: _scrollController,
-        title: StatisticsDashboardTitle(),
-        dashboard: StatisticsDashboard(),
+        margin: 16,
+        title: const Padding(
+          padding: EdgeInsets.fromLTRB(4, 10, 4, 14),
+          child: StatisticsDashboardTitle(),
+        ),
+        dashboard: const Padding(
+          padding: EdgeInsets.only(bottom: 14),
+          child: StatisticsDashboard(),
+        ),
         chart: const StatisticCard(),
         dateBooks: const DateBooks(),
       ),

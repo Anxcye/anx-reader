@@ -36,6 +36,7 @@ Future<void> demo(
   bool ink = false,
   bool rtl = false,
   bool reduced = false,
+  bool compareStyles = false,
   ReaderPage initial = ReaderPage.shelf,
 }) async {
   t.view.devicePixelRatio = 1;
@@ -47,7 +48,11 @@ Future<void> demo(
       localizationsDelegates: Strings.localizationsDelegates,
       supportedLocales: Strings.supportedLocales,
       locale: const Locale('en'),
-      home: ReaderPagesPreview(ink: ink, initialPage: initial),
+      home: ReaderPagesPreview(
+        ink: ink,
+        initialPage: initial,
+        compareStyles: compareStyles,
+      ),
       builder: (context, child) => Directionality(
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
         child: MediaQuery(
@@ -71,6 +76,64 @@ void main() {
     )..addFont(rootBundle.load('assets/Sans.ttf'))).load(),
   );
 
+  testWidgets(
+    'Style comparison keeps filters, book edits and preferences in one session',
+    (t) async {
+      await demo(t, compareStyles: true);
+      expect(theme(t).paper, isTrue);
+      await press(t, 'Not started');
+      await press(t, 'Bare');
+      expect(t.widget<AnxPress>(named('Not started')).selected, isTrue);
+      await press(t, 'Not started');
+      await press(t, 'Search');
+      await t.enterText(find.byType(EditableText), 'Tidal');
+      await press(t, 'Lumen');
+      expect(find.text('Tidal'), findsOneWidget);
+      await press(t, 'Close search');
+      await tab(t, 'controls');
+      await press(t, 'Save book');
+      await press(t, 'Show authors');
+      await press(t, 'Motion');
+      await press(t, 'Folio');
+      expect(theme(t).motion, isFalse);
+      expect(data(t).saved, contains(0));
+      expect(data(t).authors, isFalse);
+      await tab(t, 'settings');
+      await press(t, 'Page style');
+      await press(t, 'Iris');
+      await press(t, 'Close');
+      await press(t, 'Lumen');
+      expect(data(t).seed, const Color(0xff7453b3));
+      await tab(t, 'shelf');
+      expect(find.text('Continue reading'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Comparison fits compact, wide, reduced motion and ink layouts', (
+    t,
+  ) async {
+    for (final width in [320.0, 860.0]) {
+      await demo(
+        t,
+        width: width,
+        compareStyles: true,
+        ink: width > 600,
+        scale: 1.5,
+        rtl: width > 600,
+        reduced: true,
+      );
+      for (final style in ['Folio', 'Bare', 'Lumen']) {
+        await press(t, style);
+        for (final page in ['settings', 'controls', 'statistics', 'shelf']) {
+          await tab(t, page);
+          expect(theme(t).motion, isFalse);
+          expect(t.takeException(), isNull);
+        }
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
   test('custom accents retain text contrast at both brightness extremes', () {
     for (final seed in [
       Colors.white,
