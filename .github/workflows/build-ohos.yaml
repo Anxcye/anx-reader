@@ -1,7 +1,13 @@
 name: Build HarmonyOS (unsigned)
 
-# Isolated smoke build; not yet a dependency of the release workflow.
+# Companion workflow: runs on the same trusted release tags, independently
+# of Build & Release. Unsigned artifacts never enter the release bundle.
 on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-alpha.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+'
   workflow_dispatch:
     inputs:
       build_mode:
@@ -16,17 +22,48 @@ permissions:
   contents: read
 
 concurrency:
-  group: ohos-manual-${{ github.ref }}
+  group: ohos-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-ohos:
+    # No fork PR, pull_request_target, or arbitrary-ref secret access.
+    if: >-
+      github.repository == 'Anxcye/anx-reader' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
+       (github.event_name == 'push' && github.ref_type == 'tag' && github.event.deleted != true))
+    env:
+      BUILD_MODE: ${{ github.event_name == 'push' && 'package' || inputs.build_mode }}
     runs-on: ubuntu-22.04
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Validate trusted ref before accessing toolchain secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$ ]]; then
+              release_branch=develop
+            elif [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              release_branch=main
+            else
+              echo "::error::Unexpected release tag"
+              exit 1
+            fi
+            git merge-base --is-ancestor HEAD "refs/remotes/origin/$release_branch" || {
+              echo "::error::Release tag must point into its trusted branch ($release_branch)"
+              exit 1
+            }
+            test "$BUILD_MODE" = package
+          elif [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REF" != refs/heads/develop ]]; then
+            echo "::error::Unsupported event or ref"
+            exit 1
+          fi
+          [[ "$BUILD_MODE" == aot || "$BUILD_MODE" == package ]]
       - name: Install Flutter for HarmonyOS
         shell: bash
         run: |
@@ -84,12 +121,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - uses: actions/setup-java@v4
-        if: inputs.build_mode == 'package'
+        if: env.BUILD_MODE == 'package'
         with:
           distribution: temurin
           java-version: '21'
       - name: Install official DevEco Command Line Tools
-        if: inputs.build_mode == 'package'
+        if: env.BUILD_MODE == 'package'
         shell: bash
         env:
           DEVECO_TOOLS_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}
@@ -120,7 +157,7 @@ jobs:
             if [[ -d "$clt/$dir" ]]; then echo "$clt/$dir" >> "$GITHUB_PATH"; fi
           done
       - name: Build and inspect unsigned HarmonyOS packages
-        if: inputs.build_mode == 'package'
+        if: env.BUILD_MODE == 'package'
         shell: bash
         run: |
           set -euo pipefail
@@ -135,7 +172,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Upload unsigned HarmonyOS artifacts
-        if: inputs.build_mode == 'package'
+        if: env.BUILD_MODE == 'package'
         uses: actions/upload-artifact@v4
         with:
           name: ohos-unsigned-${{ github.sha }}

@@ -21,32 +21,6 @@ flutter build hap --release --no-pub --no-codesign --target-platform=ohos-arm64 
 flutter build app --release --no-pub --no-codesign --target-platform=ohos-arm64 \
   --dart-define=isOhosStore=true
 
-mkdir -p build/ohos-artifacts
-python3 - <<'PY'
-from pathlib import Path
-import hashlib, shutil, zipfile
-root = Path('ohos')
-out = Path('build/ohos-artifacts')
-for ext in ['.hap', '.app']:
-    # Restrict to final unsigned package outputs, not files in SDK/plugins.
-    packages = sorted(p for p in root.glob(f'**/build/**/outputs/**/*{ext}')
-                      if p.is_file() and p.stat().st_size > 0
-                      and not any(part in ('oh_modules', 'node_modules') for part in p.parts)
-                      and not p.name.endswith('-signed'+ext))
-    if not packages:
-        raise SystemExit(f'No unsigned {ext} output')
-    for p in packages:
-        with zipfile.ZipFile(p) as archive:
-            names = archive.namelist()
-            if not names:
-                raise SystemExit(f'Empty archive: {p}')
-            if ext == '.hap' and not any(name.endswith('/libapp.so') or name == 'libapp.so' for name in names):
-                raise SystemExit(f'HAP missing the Flutter application: {p}')
-        dest = out / ('-'.join(p.relative_to(root).parts[:-1]) + '-' + p.name)
-        shutil.copy2(p, dest)
-        digest = hashlib.sha256()
-        with dest.open("rb") as source:
-            for block in iter(lambda: source.read(1024 * 1024), b""):
-                digest.update(block)
-        print(f'{dest}: {dest.stat().st_size} bytes sha256={digest.hexdigest()}')
-PY
+# Flutter writes canonical packages to build/ohos/hap and build/ohos/app.
+# Verify those rather than collecting duplicate intermediate Hvigor outputs.
+python3 scripts/collect_ohos_artifacts.py

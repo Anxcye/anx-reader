@@ -75,21 +75,34 @@ The URL may expire; renew it before triggering a fresh build. No third-party
 SDK mirrors or signing keys are used. A missing or invalid download
 configuration fails the build rather than publishing an empty artifact.
 
+The workflow also runs independently on release tags from this repository. Stable
+tags must point into main; alpha/beta tags into develop. The companion build is
+not a dependency of the standard Build & Release workflow, so its failures do not
+block other platforms, and its artifacts are not included in the standard Alpha
+bundle or GitHub Release. Fork PRs and arbitrary refs cannot run this workflow
+with access to the repository toolchain secret. Manual runs remain available on
+develop. Release-tag execution has not yet been exercised (no version was
+published for this test).
+
 The workflow downloads the tool archive, verifies its SHA-256, builds unsigned
-ARM64 HAP and APP packages, inspects their ZIP contents, and uploads packages and
+ARM64 HAP and APP packages, verifies their CRC and standalone/nested ARM64 ELF,
+and uploads the two canonical packages and
 build logs as separate Actions artifacts. No Play/AppGallery upload or automatic
-release is triggered. Integrate with the tagged release job only after the clean
-runner build and native-device smoke checks pass; signed releases require a
-separate authorization and secure configuration.
+release is triggered. Signed release distribution still requires native-device
+smoke checks, separate
+authorization and secure configuration.
 
 ## Verification status
 
 The standard Flutter application and UI component suites pass on 3.47.9.
 The OH dependency graph resolves with its dedicated lock file; application
 localizations and generated providers build, and the OH Flutter AOT release
-compiler produces a real ARM64 ELF library. The Mac's DevEco API 21 failed
-at native ArkTS compilation of the Flutter embedding because API 26 interfaces
-are not present. A complete HAP/APP and device execution are not yet verified.
+compiler produces a real ARM64 ELF library. A clean GitHub Actions runner also
+completed the real HAP and APP build
+using the official API 26 DevEco archive and verified its SHA-256,
+then uploaded unsigned packages containing the ARM64 application. The older
+local Mac DevEco API 21 cannot compile the new Flutter embedding. Native-device
+execution remains unverified.
 No signing or store upload is configured. The old OHOS store onboarding
 consent and AI restriction are preserved; the expired historical trial-page
 marketing text is not republished. Review all store policy and product plans
