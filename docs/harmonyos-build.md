@@ -56,7 +56,9 @@ signing material.
 Run the **Build HarmonyOS (unsigned)** workflow manually from develop. It
 installs the pinned OH Flutter SDK, resolves dependencies and analyzes common
 business code, and compiles a real ARM64 release AOT binary. Select `aot` to exercise
-that build on a clean runner without DevEco credentials. The AOT stage runs
+that build on a clean runner without DevEco credentials. It first precaches the
+universal Flutter engine artifacts (including `sky_engine`) and the OH engine.
+The AOT stage runs
 `dart pub get --enforce-lockfile` with `FLUTTER_ROOT` set to the pinned OH
 Flutter SDK, because `flutter pub get` also tries to regenerate native Hvigor
 files and requires DevEco. The AOT target generates the Dart plugin registrant;

@@ -47,6 +47,10 @@ jobs:
           set -euo pipefail
           mkdir -p build/ohos-logs
           flutter --version | tee build/ohos-logs/flutter-version.txt
+          # A clean clone has no sky_engine until the universal engine artifacts
+          # are cached. Dart pub itself does not perform this download.
+          flutter precache --ohos --universal
+          test -d "$FLUTTER_ROOT/bin/cache/pkg/sky_engine"
           ruby scripts/prepare_ohos.rb
           # flutter pub get regenerates native Hvigor files, requiring DevEco.
           # Dart pub resolves the same Flutter graph without that native step;
