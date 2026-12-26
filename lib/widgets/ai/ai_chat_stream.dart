@@ -42,12 +42,16 @@ class AiChatStream extends ConsumerStatefulWidget {
     this.sendImmediate = false,
     this.quickPromptChips = const [],
     this.trailing,
+    this.onSheet = false,
   });
 
   final String? initialMessage;
   final bool sendImmediate;
   final List<AiQuickPromptChip> quickPromptChips;
   final List<Widget>? trailing;
+
+  /// The reader sheet already owns the background and its material.
+  final bool onSheet;
 
   @override
   ConsumerState<AiChatStream> createState() => AiChatStreamState();
@@ -610,137 +614,168 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
         suggestions: _suggestedPrompts,
         onPrompt: _useQuickPrompt);
 
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: Colors.transparent,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(48),
-        child: SafeArea(
-            bottom: false,
-            child: Row(children: [
-              ChatToolButton(
-                  label: l10n.history,
-                  glyph: ui.AnxGlyph.clock,
-                  onTap: () => _scaffoldKey.currentState?.openDrawer()),
-              Expanded(
-                  child: Text(l10n.aiChat,
-                      style: TextStyle(
-                          color: s.text,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600),
-                      overflow: TextOverflow.ellipsis)),
-              ChatToolButton(
-                  label: l10n.aiNewChat,
-                  glyph: ui.AnxGlyph.edit,
-                  onTap: _isStreaming ? null : _clearMessage),
-              _fontSizeMenu(context),
-              ...?widget.trailing,
-            ])),
+    // Keep Material descendants (Markdown, selection and action labels) on
+    // the same readable foreground as the Anx sheet, including in ink mode.
+    final base = Theme.of(context);
+    final chatTheme = base.copyWith(
+      brightness: s.dark ? Brightness.dark : Brightness.light,
+      colorScheme: base.colorScheme.copyWith(
+        brightness: s.dark ? Brightness.dark : Brightness.light,
+        primary: s.accent,
+        onPrimary: s.onAccent,
+        surface: s.panel,
+        surfaceContainerLowest: s.panel,
+        surfaceContainerLow: s.tint(.025),
+        surfaceContainer: s.tint(.04),
+        surfaceContainerHigh: s.wash,
+        surfaceContainerHighest: s.wash,
+        primaryContainer: s.tint(.10),
+        onPrimaryContainer: s.text,
+        onSurface: s.text,
+        onSurfaceVariant: s.secondary,
+        outline: s.line,
       ),
-      drawer: ReaderDrawer(
-        child: _buildHistoryDrawer(context),
-      ),
-      body: EnvVar.isAppStore &&
-              Prefs().shouldShowHint(HintKey.aiDataSharingConsent)
-          ? _buildDataSharingConsent(context)
-          : LayoutBuilder(
-              builder: (context, box) => Column(
-                    children: [
-                      Expanded(
-                        child: _messageStream != null
-                            ? StreamBuilder<List<ChatMessage>>(
-                                stream: _messageStream,
-                                builder: (context, snapshot) {
-                                  if (!snapshot.hasData) {
-                                    return const ReaderSkeleton();
-                                  }
+      textTheme: base.textTheme.apply(bodyColor: s.text, displayColor: s.text),
+      iconTheme: base.iconTheme.copyWith(color: s.text),
+    );
+    return Theme(
+      data: chatTheme,
+      child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: widget.onSheet ? Colors.transparent : s.canvas,
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: SafeArea(
+              bottom: false,
+              child: Row(children: [
+                ChatToolButton(
+                    label: l10n.history,
+                    glyph: ui.AnxGlyph.clock,
+                    onTap: () => _scaffoldKey.currentState?.openDrawer()),
+                Expanded(
+                    child: Text(l10n.aiChat,
+                        style: TextStyle(
+                            color: s.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis)),
+                ChatToolButton(
+                    label: l10n.aiNewChat,
+                    glyph: ui.AnxGlyph.edit,
+                    onTap: _isStreaming ? null : _clearMessage),
+                _fontSizeMenu(context),
+                ...?widget.trailing,
+              ])),
+        ),
+        drawer: ReaderDrawer(
+          child: _buildHistoryDrawer(context),
+        ),
+        body: EnvVar.isAppStore &&
+                Prefs().shouldShowHint(HintKey.aiDataSharingConsent)
+            ? _buildDataSharingConsent(context)
+            : LayoutBuilder(
+                builder: (context, box) => Column(
+                      children: [
+                        Expanded(
+                          child: _messageStream != null
+                              ? StreamBuilder<List<ChatMessage>>(
+                                  stream: _messageStream,
+                                  builder: (context, snapshot) {
+                                    if (!snapshot.hasData) {
+                                      return const ReaderSkeleton();
+                                    }
 
-                                  final messages = snapshot.data!;
-                                  if (messages.isEmpty) {
-                                    return buildEmptyState();
-                                  }
-
-                                  return _buildMessageList(messages);
-                                },
-                              )
-                            : ref.watch(aiChatProvider).when(
-                                  data: (messages) {
+                                    final messages = snapshot.data!;
                                     if (messages.isEmpty) {
                                       return buildEmptyState();
                                     }
 
                                     return _buildMessageList(messages);
                                   },
-                                  loading: () => const ReaderSkeleton(),
-                                  error: (error, stack) =>
-                                      Center(child: Text('error: $error')),
-                                ),
-                      ),
-                      ChatComposer(
-                        input: inputController,
-                        shortcuts: _getQuickPrompts(l10n),
-                        onShortcut: (text) => _useQuickPrompt(text),
-                        providerPicker:
-                            _providerPicker(context, providers, current),
-                        onEditModel:
-                            current == null ? null : () => _editModel(current),
-                        streaming: _isStreaming,
-                        onSubmit: _sendMessage,
-                        onStop: _cancelStreaming,
-                        compact: box.maxHeight < 270,
-                      ),
-                    ],
-                  )),
+                                )
+                              : ref.watch(aiChatProvider).when(
+                                    data: (messages) {
+                                      if (messages.isEmpty) {
+                                        return buildEmptyState();
+                                      }
+
+                                      return _buildMessageList(messages);
+                                    },
+                                    loading: () => const ReaderSkeleton(),
+                                    error: (error, stack) =>
+                                        Center(child: Text('error: $error')),
+                                  ),
+                        ),
+                        ChatComposer(
+                          input: inputController,
+                          shortcuts: _getQuickPrompts(l10n),
+                          onShortcut: (text) => _useQuickPrompt(text),
+                          providerPicker:
+                              _providerPicker(context, providers, current),
+                          onEditModel: current == null
+                              ? null
+                              : () => _editModel(current),
+                          streaming: _isStreaming,
+                          onSubmit: _sendMessage,
+                          onStop: _cancelStreaming,
+                          compact: box.maxHeight < 270,
+                        ),
+                      ],
+                    )),
+      ),
     );
   }
 
   Widget _buildDataSharingConsent(BuildContext context) {
+    final s = ui.AnxTheme.of(context);
     final theme = Theme.of(context);
     final maxWidth = MediaQuery.of(context).size.width * 0.9;
     final constrainedWidth = maxWidth > 500 ? 500.0 : maxWidth;
 
-    return Container(
-      color: theme.colorScheme.surface,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constrainedWidth),
-            child: FilledContainer(
-              padding: const EdgeInsets.all(24),
-              radius: 20,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.privacy_tip_outlined,
-                    size: 56,
-                    color: theme.colorScheme.primary,
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constrainedWidth),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: chatCardColor(s),
+              borderRadius: s.corners(20),
+              border: Border.all(color: s.line),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.privacy_tip_outlined,
+                  size: 56,
+                  color: s.accent,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  L10n.of(context).aiDataSharingTitle,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: s.text,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    L10n.of(context).aiDataSharingTitle,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    L10n.of(context).aiDataSharingContent,
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  AnxButton(
-                    onPressed: () {
-                      Prefs().setShowHint(HintKey.aiDataSharingConsent, false);
-                      setState(() {});
-                    },
-                    child: Text(L10n.of(context).aiDataSharingAgree),
-                  ),
-                ],
-              ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  L10n.of(context).aiDataSharingContent,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: s.text),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                AnxButton(
+                  onPressed: () {
+                    Prefs().setShowHint(HintKey.aiDataSharingConsent, false);
+                    setState(() {});
+                  },
+                  child: Text(L10n.of(context).aiDataSharingAgree),
+                ),
+              ],
             ),
           ),
         ),
@@ -766,6 +801,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     int index,
     bool isStreaming,
   ) {
+    final s = ui.AnxTheme.of(context);
     final isUser = message is HumanChatMessage;
     final content = chatMessageDisplayContent(message);
     final parsed = parseReasoningContent(content);
@@ -786,17 +822,12 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
           const SizedBox(width: 8),
           Flexible(
             child: Container(
+              key: ValueKey('aiChatBubble-$index'),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isUser
-                    ? Theme.of(context).colorScheme.surfaceContainer
-                    : Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: isUser ? const Radius.circular(12) : Radius.zero,
-                  topRight: isUser ? Radius.zero : const Radius.circular(12),
-                  bottomLeft: isUser ? Radius.zero : const Radius.circular(12),
-                  bottomRight: isUser ? const Radius.circular(12) : Radius.zero,
-                ),
+                color: chatCardColor(s, isUser: isUser),
+                border: Border.all(color: s.line),
+                borderRadius: s.corners(18),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -805,19 +836,22 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                       ? _buildCollapsibleText(content, isLongMessage)
                       : _buildAssistantTimeline(parsed, isStreaming),
                   if (!isUser)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (identical(message, lastAssistantMessage))
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        children: [
+                          if (identical(message, lastAssistantMessage))
+                            TextButton(
+                              onPressed: _regenerateLastMessage,
+                              child: Text(L10n.of(context).aiRegenerate),
+                            ),
                           TextButton(
-                            onPressed: _regenerateLastMessage,
-                            child: Text(L10n.of(context).aiRegenerate),
+                            onPressed: () => _copyMessageContent(content),
+                            child: Text(L10n.of(context).commonCopy),
                           ),
-                        TextButton(
-                          onPressed: () => _copyMessageContent(content),
-                          child: Text(L10n.of(context).commonCopy),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -960,7 +994,8 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     if (!isLongMessage) {
       return SelectableText(
         text,
-        style: TextStyle(fontSize: _fontSize),
+        style:
+            TextStyle(fontSize: _fontSize, color: ui.AnxTheme.of(context).text),
         selectionControls: MaterialTextSelectionControls(),
       );
     }
@@ -990,39 +1025,27 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
         if (_isExpanded)
           SelectableText(
             widget.text,
-            style: TextStyle(fontSize: widget.fontSize),
+            style: TextStyle(
+                fontSize: widget.fontSize, color: ui.AnxTheme.of(context).text),
             selectionControls: MaterialTextSelectionControls(),
           )
         else
-          Stack(
-            children: [
-              SelectableText(
-                widget.text.substring(0, 300),
-                style: TextStyle(fontSize: widget.fontSize),
-                selectionControls: MaterialTextSelectionControls(),
+          ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.black, Colors.black, Colors.transparent],
+              stops: [0, .68, 1],
+            ).createShader(bounds),
+            child: SelectableText(
+              widget.text.substring(0, 300),
+              style: TextStyle(
+                fontSize: widget.fontSize,
+                color: ui.AnxTheme.of(context).text,
               ),
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  height: 40,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Theme.of(context)
-                            .colorScheme
-                            .surfaceContainer
-                            .withValues(alpha: 0),
-                        Theme.of(context).colorScheme.surfaceContainer,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+              selectionControls: MaterialTextSelectionControls(),
+            ),
           ),
         TextButton(
           onPressed: () {

@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
 import 'dart:io';
 
 import 'package:anx_reader/utils/env_var.dart';
@@ -241,8 +242,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final currentLocale = Prefs().locale;
       final currentLanguageCode = currentLocale?.languageCode ?? 'System';
       final currentCountryCode = currentLocale?.countryCode ?? '';
-      final currentLanguageTag =
-          currentLanguageCode +
+      final currentLanguageTag = currentLanguageCode +
           (currentCountryCode.isNotEmpty ? '-$currentCountryCode' : '');
 
       return Column(
@@ -267,41 +267,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outline.withAlpha(100),
-              ),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: DropdownButton<String>(
-              isExpanded: true,
-              underline: const SizedBox(),
-              value:
-                  languageOptions.any(
-                    (option) => option.values.first == currentLanguageTag,
-                  )
-                  ? currentLanguageTag
-                  : 'system',
-              onChanged: (String? newValue) {
-                if (newValue != null) {
-                  setState(() {
-                    Prefs().saveLocaleToPrefs(newValue);
-                  });
-                }
-              },
-              items: languageOptions.map<DropdownMenuItem<String>>((
-                Map<String, String> option,
-              ) {
-                final displayName = option.keys.first;
-                final languageCode = option.values.first;
-                return DropdownMenuItem<String>(
-                  value: languageCode,
-                  child: Text(displayName),
-                );
-              }).toList(),
-            ),
+          ReaderDropdown<String>(
+            label: L10n.of(context).settingsAppearanceLanguage,
+            showLabel: false,
+            value: languageOptions.any(
+              (option) => option.values.first == currentLanguageTag,
+            )
+                ? currentLanguageTag
+                : 'System',
+            options: {
+              for (final option in languageOptions)
+                option.values.first: option.values.first == 'System'
+                    ? L10n.of(context).settingsSystemMode
+                    : option.keys.first,
+            },
+            onChanged: (value) async {
+              await Prefs().saveLocaleToPrefs(value);
+              if (mounted) setState(() {});
+            },
           ),
         ],
       );
@@ -419,7 +402,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
                           .withAlpha(50),
                       shape: BoxShape.circle,
                     ),
@@ -444,7 +429,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     L10n.of(context).customizeYourExperience,
                     style: TextStyle(
                       fontSize: 16,
-                      color: Theme.of(context).colorScheme.onSurface
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
                           .withAlpha(150),
                     ),
                     textAlign: TextAlign.center,
@@ -478,7 +465,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           L10n.of(context).optimizedForEInkDisplays,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurface
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
                                 .withAlpha(150),
                           ),
                         ),
@@ -504,7 +493,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest
                       .withAlpha(50),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
@@ -524,7 +515,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         L10n.of(context).moreDisplayOptionsTip,
                         style: TextStyle(
                           fontSize: 13,
-                          color: Theme.of(context).colorScheme.onSurface
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
                               .withAlpha(150),
                         ),
                       ),
@@ -556,7 +549,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest
+            color: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
                 .withAlpha(50),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -576,8 +571,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   tipText,
                   style: TextStyle(
                     fontSize: 13,
-                    color: Theme.of(context).colorScheme.onSurface
-                        .withAlpha(150),
+                    color:
+                        Theme.of(context).colorScheme.onSurface.withAlpha(150),
                   ),
                 ),
               ),

@@ -1,3 +1,7 @@
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader/widgets/settings/settings_tile.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/config/config_item.dart';
 import 'package:anx_reader/widgets/common/reader_slider.dart';
@@ -186,11 +190,12 @@ class _ServiceConfigFormState extends State<ServiceConfigForm> {
         );
 
       case ConfigItemType.toggle:
-        return SwitchListTile(
+        return SettingsTile.switchTile(
           title: Text(item.label),
-          subtitle: item.description != null ? Text(item.description!) : null,
-          value: _currentConfig[item.key] ?? item.defaultValue ?? false,
-          onChanged: (value) => _updateConfig(item.key, value),
+          description:
+              item.description != null ? Text(item.description!) : null,
+          initialValue: _currentConfig[item.key] ?? item.defaultValue ?? false,
+          onToggle: (value) => _updateConfig(item.key, value),
         );
 
       case ConfigItemType.select:
@@ -203,24 +208,15 @@ class _ServiceConfigFormState extends State<ServiceConfigForm> {
             item.options!.first['value']?.toString() ??
             '';
 
-        return DropdownButtonFormField<String>(
-          decoration: InputDecoration(
-            labelText: item.label,
-            helperText: item.description,
-            border: const OutlineInputBorder(),
-          ),
+        return ReaderDropdown<String>(
+          label: item.label,
+          description: item.description,
           value: currentValue,
-          items: item.options!.map((option) {
-            return DropdownMenuItem<String>(
-              value: option['value'].toString(),
-              child: Text(option['label'].toString()),
-            );
-          }).toList(),
-          onChanged: (value) {
-            if (value != null) {
-              _updateConfig(item.key, value);
-            }
+          options: {
+            for (final option in item.options!)
+              option['value'].toString(): option['label'].toString(),
           },
+          onChanged: (value) => _updateConfig(item.key, value),
         );
 
       case ConfigItemType.radio:
@@ -246,26 +242,43 @@ class _ServiceConfigFormState extends State<ServiceConfigForm> {
                 child: Text(item.description!),
               ),
             ...item.options!.map((option) {
-              return RadioListTile<dynamic>(
-                title: Text(option['label'].toString()),
-                value: option['value'],
-                groupValue: currentValue,
-                onChanged: (value) => _updateConfig(item.key, value),
+              return ReaderComponentTheme.ensure(
+                context,
+                ui.AnxChoiceRow(
+                  label: option['label'].toString(),
+                  radio: true,
+                  wrapLabel: true,
+                  selected: currentValue == option['value'],
+                  onTap: () {
+                    if (currentValue != option['value']) {
+                      _updateConfig(item.key, option['value']);
+                    }
+                  },
+                ),
               );
             }),
           ],
         );
 
       case ConfigItemType.checkbox:
-        return CheckboxListTile(
-          title: Text(item.label),
-          subtitle: item.description != null ? Text(item.description!) : null,
-          value: _currentConfig[item.key] ?? item.defaultValue ?? false,
-          onChanged: (value) {
-            if (value != null) {
-              _updateConfig(item.key, value);
-            }
-          },
+        final bool checked =
+            _currentConfig[item.key] ?? item.defaultValue ?? false;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ReaderComponentTheme.ensure(
+              context,
+              ui.AnxChoiceRow(
+                label: item.label,
+                selected: checked,
+                wrapLabel: true,
+                onTap: () => _updateConfig(item.key, !checked),
+              ),
+            ),
+            if (item.description != null)
+              Text(item.description!,
+                  style: Theme.of(context).textTheme.bodySmall),
+          ],
         );
 
       case ConfigItemType.tip:

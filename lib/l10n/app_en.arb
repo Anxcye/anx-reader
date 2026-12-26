@@ -989,6 +989,7 @@
   "componentInkDescription": "Use high-contrast static controls. Glass and motion preferences are restored when turned off.",
   "componentMotion": "Component animations",
   "componentRadius": "Component corner radius",
+  "componentIconStrokeWidth": "Icon stroke width",
   "componentDecrease": "Decrease",
   "componentIncrease": "Increase",
   "componentSort": "Sort"

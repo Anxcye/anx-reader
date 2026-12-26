@@ -137,10 +137,13 @@ class AnxChoiceRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.radio = false,
+    this.wrapLabel = false,
+    this.leading,
     super.key,
   });
   final String label;
-  final bool selected, radio;
+  final bool selected, radio, wrapLabel;
+  final Widget? leading;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -194,12 +197,18 @@ class AnxChoiceRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
+              if (leading != null) ...[leading!, const SizedBox(width: 8)],
               Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(label, style: type(15, color: s.text)),
-                ),
+                child: wrapLabel
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(label, style: type(15, color: s.text)),
+                      )
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(label, style: type(15, color: s.text)),
+                      ),
               ),
             ],
           ),

@@ -43,6 +43,12 @@ Future<void> chooseDirection(WidgetRef ref) async {
       final l10n = L10n.of(context);
       return ReaderDialog.options(
         title: Text(l10n.webdavChoose_Sources),
+        actions: [
+          ReaderDialogAction(
+            label: l10n.commonCancel,
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
         children: [
           ui.AnxButton(
             label: l10n.webdavUpload,

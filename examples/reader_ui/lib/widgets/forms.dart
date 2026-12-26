@@ -83,6 +83,8 @@ class AnxMultiSegments<T extends Object> extends StatelessWidget {
   }
 }
 
+/// A controlled selection field with the same material, keyboard navigation and
+/// dismissal behavior as the library's other popovers.
 class AnxDropdown<T extends Object> extends StatelessWidget {
   const AnxDropdown({
     super.key,
@@ -91,68 +93,122 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
     required this.options,
     required this.value,
     required this.onChanged,
+    this.showLabel = false,
+    this.description,
+    this.optionGlyphs = const {},
+    this.minMenuWidth = 240,
   });
+
   final String label, closeLabel;
+  final String? description;
   final Map<T, String> options;
+  final Map<T, AnxGlyph> optionGlyphs;
   final T? value;
   final ValueChanged<T>? onChanged;
+  final bool showLabel;
+  final double minMenuWidth;
 
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
     final text = options[value] ?? label;
+    final enabled = onChanged != null && options.isNotEmpty;
     return LayoutBuilder(
-      builder: (context, constraints) => AnxPopover(
-        label: label,
-        dismissLabel: closeLabel,
-        width: constraints.hasBoundedWidth ? constraints.maxWidth : 274,
-        preferredHeight: (options.length * 44 + 20).clamp(64, 360).toDouble(),
-        anchorBuilder: (context, open) => AnxPress(
-          label: value == null ? label : '$label · $text',
-          onTap: onChanged == null || options.isEmpty ? null : open,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: s.canvas,
-              borderRadius: s.corners(16),
-              border: Border.all(color: s.line),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    text,
-                    style: type(
-                      15,
-                      color: onChanged == null ? s.secondary : s.text,
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : 274.0;
+        return SizedBox(
+          width: width,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showLabel) ...[
+                Text(label, style: type(13, color: s.secondary, weight: 600)),
+                const SizedBox(height: 6),
+              ],
+              AnxPopover(
+                label: label,
+                dismissLabel: closeLabel,
+                showDismissButton: true,
+                width: width < minMenuWidth ? minMenuWidth : width,
+                preferredHeight: (options.length * 52 + 74)
+                    .clamp(110, 360)
+                    .toDouble(),
+                anchorBuilder: (context, open) => AnxPress(
+                  label: value == null ? label : '$label · $text',
+                  onTap: enabled ? open : null,
+                  radius: 16,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: s.canvas,
+                      borderRadius: s.corners(16),
+                      border: Border.all(color: s.line),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: type(
+                              15,
+                              color: enabled ? s.text : s.secondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        AnxLineIcon(
+                          AnxGlyph.down,
+                          size: 18,
+                          color: s.secondary,
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                AnxLineIcon(AnxGlyph.down, size: 18, color: s.secondary),
-              ],
-            ),
-          ),
-        ),
-        contentBuilder: (context, close) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final entry in options.entries)
-                AnxChoiceRow(
-                  label: entry.value,
-                  radio: true,
-                  selected: value == entry.key,
-                  onTap: () {
-                    close();
-                    if (value != entry.key) onChanged?.call(entry.key);
-                  },
+                contentBuilder: (context, close) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final entry in options.entries)
+                        AnxChoiceRow(
+                          label: entry.value,
+                          radio: true,
+                          wrapLabel: true,
+                          leading: optionGlyphs[entry.key] == null
+                              ? null
+                              : AnxLineIcon(
+                                  optionGlyphs[entry.key]!,
+                                  size: 18,
+                                  color: s.secondary,
+                                ),
+                          selected: value == entry.key,
+                          onTap: () {
+                            close();
+                            if (value != entry.key) onChanged?.call(entry.key);
+                          },
+                        ),
+                    ],
+                  ),
                 ),
+              ),
+              if (description != null) ...[
+                const SizedBox(height: 6),
+                Text(description!, style: type(12, color: s.secondary)),
+              ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

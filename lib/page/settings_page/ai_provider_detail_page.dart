@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
 import 'package:anx_reader/enums/ai_reasoning_effort.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/ai_provider.dart';
@@ -10,6 +11,7 @@ import 'package:anx_reader/widgets/common/anx_button.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -37,7 +39,6 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
   List<AiApiKey> _apiKeys = [];
   bool _isModified = false;
   bool _isFetchingModels = false;
-  final GlobalKey _fetchButtonKey = GlobalKey();
 
   @override
   void initState() {
@@ -164,7 +165,6 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
                 if (_selectedProtocol == AiProtocol.openai) ...[
                   const SizedBox(width: 8),
                   AnxButton(
-                    key: _fetchButtonKey,
                     onPressed: _isFetchingModels ? null : _fetchModels,
                     isLoading: _isFetchingModels,
                     child: Text(l10n.settingsAiProviderFetchModels),
@@ -296,32 +296,19 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
           ],
         ),
         children: [
-          DropdownButtonFormField<AiReasoningEffort>(
-            initialValue: _reasoningEffort,
-            decoration: InputDecoration(
-              labelText: l10n.settingsAiProviderReasoningEffort,
-              border: const OutlineInputBorder(),
-            ),
-            items: [
-              DropdownMenuItem(
-                value: AiReasoningEffort.auto,
-                child: Text(l10n.settingsAiProviderReasoningEffortAuto),
-              ),
-              DropdownMenuItem(
-                value: AiReasoningEffort.low,
-                child: Text(l10n.settingsAiProviderReasoningEffortLow),
-              ),
-              DropdownMenuItem(
-                value: AiReasoningEffort.medium,
-                child: Text(l10n.settingsAiProviderReasoningEffortMedium),
-              ),
-              DropdownMenuItem(
-                value: AiReasoningEffort.high,
-                child: Text(l10n.settingsAiProviderReasoningEffortHigh),
-              ),
-            ],
+          ReaderDropdown<AiReasoningEffort>(
+            label: l10n.settingsAiProviderReasoningEffort,
+            value: _reasoningEffort,
+            options: {
+              AiReasoningEffort.auto:
+                  l10n.settingsAiProviderReasoningEffortAuto,
+              AiReasoningEffort.low: l10n.settingsAiProviderReasoningEffortLow,
+              AiReasoningEffort.medium:
+                  l10n.settingsAiProviderReasoningEffortMedium,
+              AiReasoningEffort.high:
+                  l10n.settingsAiProviderReasoningEffortHigh,
+            },
             onChanged: (value) {
-              if (value == null) return;
               setState(() {
                 _reasoningEffort = value;
                 _isModified = true;
@@ -549,35 +536,38 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
         return;
       }
 
-      // Position the dropdown below the fetch button
-      final renderBox =
-          _fetchButtonKey.currentContext?.findRenderObject() as RenderBox?;
-      final offset = renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
-      final size = renderBox?.size ?? Size.zero;
-
-      final selected = await showMenu<String>(
+      // Use the same bounded reader dialog as the other model selectors.
+      final selected = await showReaderDialog<String>(
         context: context,
-        position: RelativeRect.fromLTRB(
-          offset.dx,
-          offset.dy + size.height,
-          offset.dx + size.width,
-          offset.dy + size.height + 1,
-        ),
-        constraints: BoxConstraints(
-          minWidth: 220,
-          maxHeight: MediaQuery.of(context).size.height * 0.4,
-        ),
-        items: models
-            .map(
-              (modelId) => PopupMenuItem<String>(
-                value: modelId,
-                child: Text(modelId),
+        builder: (dialogContext) => ReaderDialog(
+          title: Text(l10n.aiModelSwitchTitle),
+          content: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(dialogContext).height * .4,
+            ),
+            child: ListView.builder(
+              primary: false,
+              shrinkWrap: true,
+              itemCount: models.length,
+              itemBuilder: (_, index) => ui.AnxChoiceRow(
+                label: models[index],
+                radio: true,
+                wrapLabel: true,
+                selected: _modelController.text == models[index],
+                onTap: () => Navigator.pop(dialogContext, models[index]),
               ),
-            )
-            .toList(),
+            ),
+          ),
+          actions: [
+            ReaderDialogAction(
+              label: l10n.commonCancel,
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
+        ),
       );
 
-      if (selected != null) {
+      if (selected != null && mounted) {
         _modelController.text = selected;
         setState(() => _isModified = true);
       }

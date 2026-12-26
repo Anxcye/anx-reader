@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/providers/tts_providers.dart';
@@ -425,29 +426,19 @@ class _NarrateSettingsState extends ConsumerState<NarrateSettings>
   Widget _buildServiceSelection(String currentServiceId) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-      child: DropdownButtonFormField<String>(
-        initialValue: currentServiceId,
-        decoration: InputDecoration(
-          labelText: L10n.of(context).settingsNarrateTtsService,
-          border: OutlineInputBorder(),
-        ),
-        items: [
-          DropdownMenuItem(
-              value: 'system',
-              child: Text(L10n.of(context).settingsNarrateSystemTts)),
-          DropdownMenuItem(
-              value: 'aliyun',
-              child: Text(L10n.of(context).settingsNarrateAliyunTts)),
-          DropdownMenuItem(
-              value: 'azure',
-              child: Text(L10n.of(context).settingsNarrateAzureTts)),
-          DropdownMenuItem(
-              value: 'openai',
-              child: Text(L10n.of(context).settingsNarrateOpenAiTts)),
-        ],
+      child: ReaderDropdown<String>(
+        label: L10n.of(context).settingsNarrateTtsService,
+        value: currentServiceId,
+        options: {
+          'system': L10n.of(context).settingsNarrateSystemTts,
+          'aliyun': L10n.of(context).settingsNarrateAliyunTts,
+          'azure': L10n.of(context).settingsNarrateAzureTts,
+          'openai': L10n.of(context).settingsNarrateOpenAiTts,
+        },
         onChanged: (value) async {
-          if (value != null && value != currentServiceId) {
+          if (value != currentServiceId) {
             await TtsHandler().switchTtsType(value);
+            if (!mounted) return;
             ref.read(ttsServiceProvider.notifier).setService(value);
 
             // Hide voice list when switching services, require manual fetch

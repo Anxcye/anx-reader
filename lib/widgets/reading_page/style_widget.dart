@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -20,6 +21,7 @@ import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/more_settings.dart';
 import 'package:anx_reader/widgets/reading_page/widget_title.dart';
 import 'package:anx_reader/widgets/reading_page/widgets/bgimg_selector.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
@@ -53,22 +55,16 @@ class PageTurnStyleMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DropdownMenu<PageTurn>(
-      label: Text(L10n.of(context).readingPagePageTurningMethod),
-      initialSelection: Prefs().pageTurnStyle,
-      expandedInsets: const EdgeInsets.only(right: 5),
-      inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(50)),
-      ),
-      onSelected: (PageTurn? value) {
-        if (value != null) {
-          Prefs().pageTurnStyle = value;
-          onSelected(value);
-        }
+    return ReaderDropdown<PageTurn>(
+      label: L10n.of(context).readingPagePageTurningMethod,
+      value: Prefs().pageTurnStyle,
+      options: {
+        for (final value in PageTurn.values) value: value.getLabel(context),
       },
-      dropdownMenuEntries: PageTurn.values
-          .map((e) => DropdownMenuEntry(value: e, label: e.getLabel(context)))
-          .toList(),
+      onChanged: (value) {
+        Prefs().pageTurnStyle = value;
+        onSelected(value);
+      },
     );
   }
 }
@@ -176,66 +172,65 @@ class StyleWidgetState extends State<StyleWidget> {
   }
 
   Widget fontAndPageTurn() {
-    FontModel? font = fonts().firstWhere(
-        (element) => element.path == Prefs().font.path,
-        orElse: () => FontModel(
-            label: L10n.of(context).followBook, name: 'book', path: 'book'));
+    // Keep a single model list per build; paths are stable selection IDs.
+    final availableFonts = fonts();
+    final selected = availableFonts.firstWhere(
+      (font) => font.path == Prefs().font.path,
+      orElse: () => availableFonts.firstWhere((font) => font.name == 'book'),
+    );
 
-    Widget? leadingIcon(String name) {
-      if (name == 'download') {
-        return const Icon(Icons.download);
-      } else if (name == 'newFont') {
-        return const Icon(Icons.add);
-      }
-      return null;
-    }
-
-    return Row(children: [
-      Expanded(
-        child: PageTurnStyleMenu(
-          onSelected: (value) =>
-              epubPlayerKey.currentState!.changePageTurnStyle(value),
-        ),
-      ),
-      Expanded(
-        child: DropdownMenu<FontModel>(
-          label: Text(L10n.of(context).font),
-          expandedInsets: const EdgeInsets.only(left: 5),
-          initialSelection: font,
-          inputDecorationTheme: InputDecorationTheme(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(50),
-            ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: PageTurnStyleMenu(
+            onSelected: (value) {
+              epubPlayerKey.currentState!.changePageTurnStyle(value);
+              setState(() {});
+            },
           ),
-          onSelected: (FontModel? font) async {
-            if (font == null) return;
-            if (font.name == 'newFont') {
-              widget.hideAppBarAndBottomBar(false);
-              await importFont();
-              return;
-            } else if (font.name == 'download') {
-              widget.hideAppBarAndBottomBar(false);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const FontsSettingPage()),
-              );
-              return;
-            } else {
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: ReaderDropdown<String>(
+            label: L10n.of(context).font,
+            value: selected.path,
+            options: {
+              for (final font in availableFonts) font.path: font.label,
+            },
+            optionGlyphs: {
+              for (final font in availableFonts)
+                if (font.name == 'download')
+                  font.path: ui.AnxGlyph.download
+                else if (font.name == 'newFont')
+                  font.path: ui.AnxGlyph.add,
+            },
+            onChanged: (path) async {
+              final font =
+                  availableFonts.firstWhere((font) => font.path == path);
+              if (font.name == 'newFont') {
+                widget.hideAppBarAndBottomBar(false);
+                await importFont();
+                if (mounted) setState(() {});
+                return;
+              } else if (font.name == 'download') {
+                widget.hideAppBarAndBottomBar(false);
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const FontsSettingPage()),
+                );
+                if (mounted) setState(() {});
+                return;
+              }
               epubPlayerKey.currentState!.changeFont(font);
               Prefs().font = font;
-            }
-          },
-          dropdownMenuEntries: fonts()
-              .map((font) => DropdownMenuEntry(
-                    value: font,
-                    label: font.label,
-                    leadingIcon: leadingIcon(font.name),
-                  ))
-              .toList(),
+              setState(() {});
+            },
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Padding sliders() {

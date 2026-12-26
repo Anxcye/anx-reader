@@ -13,6 +13,7 @@ Future<T?> showReaderSheet<T>({
   bool fill = false,
   double minFillHeight = 220,
   double initialHeight = .46,
+  double liquidScrimOpacity = .34,
 }) {
   assert((builder == null) != (sliverBuilder == null));
   assert(!fill || builder != null);
@@ -21,6 +22,7 @@ Future<T?> showReaderSheet<T>({
   return ui.showAnxSheetRoute<T>(
     context,
     closeLabel: close,
+    liquidScrimOpacity: liquidScrimOpacity,
     builder: (context) {
       final Widget body;
       if (sliverBuilder != null) {

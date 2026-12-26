@@ -1,3 +1,4 @@
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:anx_reader/widgets/common/reader_drawer.dart';
 import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'dart:async';
@@ -557,10 +558,10 @@ class ReadingPageState extends ConsumerState<ReadingPage>
             _rebuildAiChat();
           });
         },
-        icon: Icon(
+        icon: ui.AnxLineIcon(
           Prefs().aiPanelPosition == AiPanelPositionEnum.right
-              ? Icons.arrow_downward
-              : Icons.arrow_forward,
+              ? ui.AnxGlyph.down
+              : ui.AnxGlyph.forward,
         ),
         tooltip: Prefs().aiPanelPosition == AiPanelPositionEnum.right
             ? L10n.of(context).aiShowAtBottom
@@ -572,7 +573,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
             _aiChat = null;
           });
         },
-        icon: const Icon(Icons.close),
+        icon: const ui.AnxLineIcon(ui.AnxGlyph.close),
       ),
     ];
   }
@@ -659,10 +660,12 @@ class ReadingPageState extends ConsumerState<ReadingPage>
       showReaderSheet<void>(
           context: navigatorKey.currentContext!,
           initialHeight: .8,
+          liquidScrimOpacity: .15,
           fill: true,
           minFillHeight: 160,
           builder: (context) => PointerInterceptor(
                   child: AiChatStream(
+                onSheet: true,
                 key: aiChatKey,
                 initialMessage: content,
                 sendImmediate: sendImmediate,
@@ -704,7 +707,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
   Widget build(BuildContext context) {
     var aiButton = IconButton(
       tooltip: L10n.of(context).aiChat,
-      icon: const Icon(Icons.auto_awesome),
+      icon: const ui.AnxLineIcon(ui.AnxGlyph.spark),
       onPressed: () async {
         // Determine if should show as split based on display mode
         final displayMode = Prefs().aiChatDisplayMode;
@@ -756,7 +759,9 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                 AppBar(
                   title: Text(_book.title, overflow: TextOverflow.ellipsis),
                   leading: IconButton(
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const ui.AnxLineIcon(ui.AnxGlyph.back),
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
                     onPressed: () {
                       // close reading page
                       Navigator.pop(context);
@@ -765,7 +770,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                   actions: [
                     if (EnvVar.enableAIFeature) aiButton,
                     IconButton(
-                      icon: const Icon(Icons.copy),
+                      icon: const ui.AnxLineIcon(ui.AnxGlyph.copy),
                       tooltip: L10n.of(context).readingPageCopyChapterContent,
                       onPressed: () async {
                         try {
@@ -796,11 +801,11 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                           }
                         },
                         icon: bookmarkExists
-                            ? const Icon(Icons.bookmark)
-                            : const Icon(Icons.bookmark_border)),
+                            ? const ui.AnxLineIcon(ui.AnxGlyph.bookmarkFilled)
+                            : const ui.AnxLineIcon(ui.AnxGlyph.bookmark)),
                     IconButton(
                       tooltip: L10n.of(context).readingPageBookDetails,
-                      icon: const Icon(EvaIcons.more_vertical),
+                      icon: const ui.AnxLineIcon(ui.AnxGlyph.moreVertical),
                       onPressed: () {
                         Navigator.push(
                           context,
@@ -836,25 +841,30 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                                       MainAxisAlignment.spaceAround,
                                   children: [
                                     IconButton(
-                                      icon: const Icon(Icons.toc),
+                                      icon: const ui.AnxLineIcon(
+                                          ui.AnxGlyph.contents),
                                       onPressed: tocHandler,
                                     ),
                                     IconButton(
-                                      icon: const Icon(EvaIcons.edit),
+                                      icon: const ui.AnxLineIcon(
+                                          ui.AnxGlyph.edit),
                                       onPressed: noteHandler,
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.data_usage),
+                                      icon: const ui.AnxLineIcon(
+                                          ui.AnxGlyph.usage),
                                       onPressed: progressHandler,
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.color_lens),
+                                      icon: const ui.AnxLineIcon(
+                                          ui.AnxGlyph.palette),
                                       onPressed: () {
                                         styleHandler(setState);
                                       },
                                     ),
                                     IconButton(
-                                      icon: const Icon(EvaIcons.headphones),
+                                      icon: const ui.AnxLineIcon(
+                                          ui.AnxGlyph.headphones),
                                       onPressed: ttsHandler,
                                     ),
                                   ],

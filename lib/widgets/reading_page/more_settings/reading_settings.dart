@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/code_highlight_theme.dart';
 import 'package:anx_reader/enums/convert_chinese_mode.dart';
@@ -342,34 +343,14 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
       ReadingInfoEnum currentValue,
       Function(ReadingInfoEnum) onChanged,
     ) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          DropdownButton<ReadingInfoEnum>(
-            isDense: true,
-            isExpanded: true,
-            value: currentValue,
-            onChanged: (value) {
-              if (value != null) {
-                onChanged(value);
-              }
-            },
-            underline: Container(),
-            dropdownColor: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(8),
-            items: ReadingInfoEnum.values.map((info) {
-              return DropdownMenuItem<ReadingInfoEnum>(
-                value: info,
-                child: Text(
-                  info.getL10n(context),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              );
-            }).toList(),
-          ),
-        ],
+      return ReaderDropdown<ReadingInfoEnum>(
+        label: label,
+        value: currentValue,
+        options: {
+          for (final info in ReadingInfoEnum.values)
+            info: info.getL10n(context),
+        },
+        onChanged: onChanged,
       );
     }
 

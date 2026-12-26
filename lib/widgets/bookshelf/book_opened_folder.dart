@@ -1,3 +1,4 @@
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/book.dart';
@@ -85,11 +86,11 @@ class _BookOpenedFolderState extends ConsumerState<BookOpenedFolder> {
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.check),
+                  icon: const ui.AnxLineIcon(ui.AnxGlyph.check),
                   onPressed: _updateGroupName,
                 ),
                 IconButton(
-                  icon: Icon(Icons.close),
+                  icon: const ui.AnxLineIcon(ui.AnxGlyph.close),
                   onPressed: () {
                     setState(() {
                       _nameController.text = currentGroupName;
@@ -117,8 +118,8 @@ class _BookOpenedFolderState extends ConsumerState<BookOpenedFolder> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(
-                    Icons.edit_outlined,
+                  ui.AnxLineIcon(
+                    ui.AnxGlyph.edit,
                     size: 18,
                     color: Theme.of(context).colorScheme.primary,
                   ),

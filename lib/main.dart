@@ -270,6 +270,7 @@ class _MyAppState extends ConsumerState<MyApp>
                 highMaterial: prefsNotifier.componentHighMaterial,
                 motion: prefsNotifier.componentMotion,
                 radius: prefsNotifier.componentRadius,
+                iconStrokeWidth: prefsNotifier.componentIconStrokeWidth,
                 seed: prefsNotifier.themeColor,
                 child: AnxToast.wrap(context, child ?? const SizedBox.shrink()),
               );

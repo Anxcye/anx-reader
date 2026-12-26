@@ -331,11 +331,13 @@ class AnxSheetLayer extends StatefulWidget {
     required this.dismissLabel,
     required this.onDismiss,
     required this.child,
+    this.liquidScrimOpacity = .34,
     super.key,
-  });
+  }) : assert(liquidScrimOpacity >= 0 && liquidScrimOpacity <= 1);
   final Animation<double> animation;
   final String dismissLabel;
   final VoidCallback onDismiss;
+  final double liquidScrimOpacity;
   final Widget child;
   @override
   State<AnxSheetLayer> createState() => _AnxSheetLayerState();
@@ -365,9 +367,12 @@ class _AnxSheetLayerState extends State<AnxSheetLayer> {
             onDismiss: widget.onDismiss,
             color: s.ink
                 ? const Color(0x24000000)
-                : const Color(
-                    0xff09151d,
-                  ).withValues(alpha: .34 * exposure.value * progress.value),
+                : const Color(0xff09151d).withValues(
+                    alpha:
+                        (s.liquid ? widget.liquidScrimOpacity : .34) *
+                        exposure.value *
+                        progress.value,
+                  ),
           ),
         ),
         NotificationListener<DraggableScrollableNotification>(
@@ -421,6 +426,7 @@ Future<T?> showAnxSheetRoute<T>(
   BuildContext context, {
   required String closeLabel,
   required WidgetBuilder builder,
+  double liquidScrimOpacity = .34,
 }) {
   final s = AnxTheme.maybeOf(context);
   final motion =
@@ -451,6 +457,7 @@ Future<T?> showAnxSheetRoute<T>(
             animation: motion ? animation : const AlwaysStoppedAnimation(1.0),
             dismissLabel: closeLabel,
             onDismiss: close,
+            liquidScrimOpacity: liquidScrimOpacity,
             child: SafeArea(
               bottom: !_dockSheet(context),
               minimum: _dockSheet(context)

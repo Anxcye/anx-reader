@@ -4,6 +4,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'controls.dart';
+import 'line_icon.dart';
 import 'theme.dart';
 
 typedef AnxPopoverBuilder =
@@ -19,11 +21,13 @@ class AnxPopover extends StatefulWidget {
     required this.label,
     this.width = 274,
     this.preferredHeight = 360,
+    this.showDismissButton = false,
     super.key,
   });
   final AnxPopoverBuilder anchorBuilder, contentBuilder;
   final String dismissLabel, label;
   final double width, preferredHeight;
+  final bool showDismissButton;
 
   @override
   State<AnxPopover> createState() => _AnxPopoverState();
@@ -102,6 +106,62 @@ class _AnxPopoverState extends State<AnxPopover>
     ),
   );
 
+  Widget _menuContent(BuildContext context, AnxTheme s, double maxHeight) {
+    final body = widget.contentBuilder(context, _hide);
+    if (!widget.showDismissButton) {
+      return SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(9),
+        child: body,
+      );
+    }
+    final header = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              widget.label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: type(13, color: s.secondary, weight: 600),
+            ),
+          ),
+          AnxPress(
+            label: widget.dismissLabel,
+            onTap: _hide,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: AnxLineIcon(AnxGlyph.close, size: 20, color: s.text),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (maxHeight < MediaQuery.textScalerOf(context).scale(120)) {
+      return SingleChildScrollView(
+        primary: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [header, body]),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        header,
+        Flexible(
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(9, 0, 9, 9),
+            child: body,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _overlay(BuildContext context, OverlayChildLayoutInfo info) {
     final s = AnxTheme.of(context);
     final anchor = MatrixUtils.transformRect(
@@ -122,13 +182,40 @@ class _AnxPopoverState extends State<AnxPopover>
       math.max(inset.left, size.width - inset.right - width),
     );
     const gap = 7.0;
-    final below = size.height - inset.bottom - anchor.bottom - gap;
-    final above = anchor.top - gap - inset.top;
+    // A keyboard, resize or ancestor scroll may leave only part of the
+    // anchor in the visible viewport. Clamp both edges before choosing a side.
+    final safeTop = math.min(size.height, inset.top);
+    final safeBottom = math.max(safeTop, size.height - inset.bottom);
+    final available = safeBottom - safeTop;
+    final anchorTop = anchor.top.clamp(safeTop, safeBottom);
+    final anchorBottom = anchor.bottom.clamp(safeTop, safeBottom);
+    final aboveEnd = (anchorTop - gap).clamp(safeTop, safeBottom);
+    final belowStart = (anchorBottom + gap).clamp(safeTop, safeBottom);
+    final below = safeBottom - belowStart;
+    final above = aboveEnd - safeTop;
     final flip = below < widget.preferredHeight && above > below;
-    final maxHeight = math.max(0.0, flip ? above : below);
+    final sideHeight = flip ? above : below;
+    // When neither side offers room for usable controls, center a short
+    // menu in the remaining viewport rather than extending under the keyboard.
+    final centered = sideHeight < math.min(100, available * .6);
+    final maxHeight = math.min(
+      widget.preferredHeight,
+      centered ? available * .9 : sideHeight,
+    );
+    if (maxHeight < 24 || width < 48) {
+      // There is no usable area for a visible menu. Do not leave an invisible
+      // popup blocking interaction; restore the anchor's focus after this frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _hide();
+      });
+    }
     final pivot = Alignment(
       (2 * (anchor.center.dx - left) / math.max(1, width) - 1).clamp(-1.0, 1.0),
-      flip ? 1 : -1,
+      centered
+          ? 0
+          : flip
+          ? 1
+          : -1,
     );
     final radius = s.corners(23);
     final menu = Semantics(
@@ -177,11 +264,7 @@ class _AnxPopoverState extends State<AnxPopover>
                     border: Border.all(color: s.line, width: s.ink ? 1.4 : 1),
                     borderRadius: radius,
                   ),
-                  child: SingleChildScrollView(
-                    primary: false,
-                    padding: const EdgeInsets.all(9),
-                    child: widget.contentBuilder(context, _hide),
-                  ),
+                  child: _menuContent(context, s, maxHeight),
                 ),
               ),
             ),
@@ -197,32 +280,37 @@ class _AnxPopoverState extends State<AnxPopover>
           semanticsLabel: widget.dismissLabel,
           color: s.ink ? null : const Color(0x09041528),
         ),
-        Positioned(
-          left: left.toDouble(),
-          width: width,
-          top: flip ? null : anchor.bottom + gap,
-          bottom: flip ? size.height - anchor.top + gap : null,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: !s.motion
-                ? menu
-                : AnimatedBuilder(
-                    animation: _animation,
-                    child: menu,
-                    builder: (_, child) {
-                      final t = AnxMotion.settle.transform(_animation.value);
-                      return Opacity(
-                        opacity: t,
-                        child: Transform.scale(
-                          alignment: pivot,
-                          scale: .88 + .12 * t,
-                          child: child,
-                        ),
-                      );
-                    },
-                  ),
+        if (maxHeight >= 24 && width >= 48)
+          Positioned(
+            left: left.toDouble(),
+            width: width,
+            top: centered
+                ? safeTop + (available - maxHeight) / 2
+                : flip
+                ? null
+                : belowStart.toDouble(),
+            bottom: (!centered && flip) ? size.height - aboveEnd : null,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: !s.motion
+                  ? menu
+                  : AnimatedBuilder(
+                      animation: _animation,
+                      child: menu,
+                      builder: (_, child) {
+                        final t = AnxMotion.settle.transform(_animation.value);
+                        return Opacity(
+                          opacity: t,
+                          child: Transform.scale(
+                            alignment: pivot,
+                            scale: .88 + .12 * t,
+                            child: child,
+                          ),
+                        );
+                      },
+                    ),
+            ),
           ),
-        ),
       ],
     );
   }

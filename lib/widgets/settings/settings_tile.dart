@@ -232,8 +232,10 @@ class AndroidSettingsTile extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 8),
                   child: trailing ??
-                      Icon(
-                        Icons.chevron_right_sharp,
+                      ui.AnxLineIcon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? ui.AnxGlyph.left
+                            : ui.AnxGlyph.right,
                         color: enabled
                             ? Theme.of(context).iconTheme.color
                             : Theme.of(context).disabledColor,

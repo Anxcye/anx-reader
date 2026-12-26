@@ -1,6 +1,8 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,9 +58,18 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(TextField));
+        final picker = find.byType(ReaderDropdown<PageTurn>);
+        expect(picker, findsOneWidget);
+        await tester.tap(
+          find.descendant(of: picker, matching: find.byType(ui.AnxPress)),
+        );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(entry.value).last);
+        final cover = find.byWidgetPredicate(
+          (widget) => widget is ui.AnxChoiceRow && widget.label == entry.value,
+        );
+        expect(cover, findsOneWidget);
+        await tester.ensureVisible(cover);
+        await tester.tap(cover);
         await tester.pumpAndSettle();
         expect(chosen, PageTurn.cover);
         final prefs = await SharedPreferences.getInstance();

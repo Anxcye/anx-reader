@@ -3,6 +3,7 @@ import 'package:anx_reader/enums/bookshelf_folder_style.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
@@ -80,13 +81,13 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
             )),
             SettingsTile.navigation(
                 title: Text(L10n.of(context).settingsAppearanceThemeColor),
-                leading: const Icon(Icons.color_lens),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.palette),
                 onPressed: (context) async {
                   await showColorPickerDialog(context);
                 }),
             SettingsTile.switchTile(
               title: const Text("OLED Dark Mode"),
-              leading: const Icon(Icons.brightness_2),
+              leading: const ui.AnxLineIcon(ui.AnxGlyph.moon),
               initialValue: Prefs().trueDarkMode,
               onToggle: (bool value) {
                 setState(() {
@@ -102,7 +103,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               SettingsTile.switchTile(
                 key: const ValueKey('component-high-material'),
                 title: Text(L10n.of(context).componentHighMaterial),
-                leading: const Icon(Icons.auto_awesome_outlined),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.spark),
                 description:
                     Text(L10n.of(context).componentHighMaterialDescription),
                 initialValue:
@@ -113,7 +114,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               SettingsTile.switchTile(
                 key: const ValueKey('component-eink'),
                 title: Text(L10n.of(context).eInkMode),
-                leading: const Icon(Icons.contrast),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.contrast),
                 description: Text(L10n.of(context).componentInkDescription),
                 initialValue: Prefs().eInkMode,
                 onToggle: (value) => Prefs().eInkMode = value,
@@ -121,7 +122,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               SettingsTile.switchTile(
                 key: const ValueKey('component-motion'),
                 title: Text(L10n.of(context).componentMotion),
-                leading: const Icon(Icons.animation),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.animation),
                 initialValue: Prefs().componentMotion &&
                     !Prefs().eInkMode &&
                     !MediaQuery.disableAnimationsOf(context),
@@ -146,6 +147,63 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
                   ),
                 ),
               ),
+              CustomSettingsTile(
+                child: ListTile(
+                  title: Text(L10n.of(context).componentIconStrokeWidth),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ReaderSlider(
+                        key: const ValueKey('component-icon-stroke-slider'),
+                        label: L10n.of(context).componentIconStrokeWidth,
+                        value: Prefs().componentIconStrokeWidth,
+                        min: ui.AnxIconStrokeTheme.minWidth,
+                        max: ui.AnxIconStrokeTheme.maxWidth,
+                        divisions: ui.AnxIconStrokeTheme.divisions,
+                        format: (value) => value.toStringAsFixed(2),
+                        onChanged: (value) =>
+                            Prefs().componentIconStrokeWidth = value,
+                      ),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          const Row(
+                            key: ValueKey('component-icon-stroke-preview'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ui.AnxLineIcon(ui.AnxGlyph.book),
+                              SizedBox(width: 12),
+                              ui.AnxLineIcon(ui.AnxGlyph.bookmark),
+                              SizedBox(width: 12),
+                              ui.AnxLineIcon(ui.AnxGlyph.headphones),
+                              SizedBox(width: 12),
+                              ui.AnxLineIcon(ui.AnxGlyph.settings),
+                            ],
+                          ),
+                          ReaderComponentTheme.ensure(
+                            context,
+                            ui.AnxButton(
+                              key:
+                                  const ValueKey('component-icon-stroke-reset'),
+                              label: L10n.of(context).commonReset,
+                              glyph: ui.AnxGlyph.restore,
+                              style: ui.AnxButtonStyle.secondary,
+                              onTap: Prefs().componentIconStrokeWidth ==
+                                      ui.AnxIconStrokeTheme.defaultWidth
+                                  ? null
+                                  : () => Prefs().componentIconStrokeWidth =
+                                      ui.AnxIconStrokeTheme.defaultWidth,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ]),
         SettingsSection(
             title: Text(L10n.of(context).settingsAppearanceDisplay),
@@ -153,14 +211,14 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               SettingsTile.navigation(
                   title: Text(L10n.of(context).settingsAppearanceLanguage),
                   value: Text(languageSubtitle),
-                  leading: const Icon(Icons.language),
+                  leading: const ui.AnxLineIcon(ui.AnxGlyph.globe),
                   onPressed: (context) {
                     showLanguagePickerDialog(context);
                   }),
               SettingsTile.switchTile(
                 title:
                     Text(L10n.of(context).settingsAppearanceOpenBookAnimation),
-                leading: const Icon(Icons.animation),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.animation),
                 initialValue: Prefs().openBookAnimation &&
                     !MediaQuery.disableAnimationsOf(context),
                 enabled: Prefs().componentMotion &&
@@ -174,7 +232,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               ),
               SettingsTile.switchTile(
                 title: Text(L10n.of(context).settingsAdvancedAutoHideBottomBar),
-                leading: const Icon(Icons.vertical_align_bottom),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.jumpBottom),
                 initialValue: Prefs().autoHideBottomBar,
                 onToggle: (value) {
                   Prefs().autoHideBottomBar = value;
@@ -183,7 +241,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               ),
               SettingsTile.switchTile(
                 title: Text(L10n.of(context).reduceVibrationFeedback),
-                leading: const Icon(Icons.vibration),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.vibration),
                 initialValue: Prefs().reduceVibrationFeedback,
                 onToggle: (bool value) {
                   setState(() {
@@ -193,7 +251,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               ),
               SettingsTile.switchTile(
                 title: Text(L10n.of(context).readingPageShowActionLabels),
-                leading: const Icon(Icons.subtitles_outlined),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.subtitles),
                 initialValue: Prefs().showActionLabels,
                 onToggle: (bool value) {
                   setState(() {
@@ -241,13 +299,13 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
                         label: L10n.of(context)
                             .settingsBookshelfFolderStyleOverlap,
                         value: BookshelfFolderStyle.stacked,
-                        icon: Icon(Icons.layers),
+                        icon: ui.AnxLineIcon(ui.AnxGlyph.layers),
                       ),
                       SegmentButtonItem(
                         label:
                             L10n.of(context).settingsBookshelfFolderStyleGrid,
                         value: BookshelfFolderStyle.grid2x2,
-                        icon: Icon(Icons.grid_view),
+                        icon: ui.AnxLineIcon(ui.AnxGlyph.grid),
                       ),
                     ],
                     selected: {Prefs().bookshelfFolderStyle},
@@ -262,7 +320,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               SettingsTile.switchTile(
                 title: Text(
                     L10n.of(context).settingsBookshelfDefaultCoverShowTitle),
-                leading: const Icon(Icons.title),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.heading),
                 initialValue: Prefs().showBookTitleOnDefaultCover,
                 onToggle: (bool value) {
                   setState(() {
@@ -273,7 +331,7 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               SettingsTile.switchTile(
                 title: Text(
                     L10n.of(context).settingsBookshelfDefaultCoverShowAuthor),
-                leading: const Icon(Icons.person),
+                leading: const ui.AnxLineIcon(ui.AnxGlyph.person),
                 initialValue: Prefs().showAuthorOnDefaultCover,
                 onToggle: (bool value) {
                   setState(() {
@@ -338,6 +396,12 @@ Future<void> showLanguagePickerDialog(BuildContext context) async {
     context: context,
     builder: (context) => ReaderDialog.options(
       title: Text(l10n.settingsAppearanceLanguage),
+      actions: [
+        ReaderDialogAction(
+          label: l10n.commonCancel,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
       children: [
         for (final option in languageOptions)
           ui.AnxChoiceRow(
@@ -345,6 +409,7 @@ Future<void> showLanguagePickerDialog(BuildContext context) async {
                 ? l10n.settingsSystemMode
                 : option.keys.first,
             radio: true,
+            wrapLabel: true,
             selected: current == option.values.first,
             onTap: () => Navigator.pop(context, option.values.first),
           ),

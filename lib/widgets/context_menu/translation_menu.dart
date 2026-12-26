@@ -1,7 +1,11 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/lang_list.dart';
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/widgets/common/axis_flex.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'dart:async';
@@ -66,48 +70,55 @@ class _TranslationMenuState extends State<TranslationMenu> {
   }
 
   Widget _langPicker(bool isFrom) {
-    final MenuController menuController = MenuController();
+    final l10n = L10n.of(context);
+    final current = isFrom ? Prefs().translateFrom : Prefs().translateTo;
+    final label =
+        isFrom ? l10n.settingsTranslateFrom : l10n.settingsTranslateTo;
 
     return PointerInterceptor(
-      child: MenuAnchor(
-        style: MenuStyle(
-          backgroundColor: WidgetStateProperty.all(
-            Theme.of(context).colorScheme.secondaryContainer,
-          ),
-          maximumSize: WidgetStateProperty.all(const Size(300, 300)),
-        ),
-        controller: menuController,
-        menuChildren: [
-          for (var lang in LangListEnum.values)
-            PointerInterceptor(
-              child: MenuItemButton(
-                onPressed: () {
-                  if (isFrom) {
-                    Prefs().translateFrom = lang;
-                  } else {
-                    Prefs().translateTo = lang;
-                  }
-                },
-                child: Text(lang.getNative(context)),
+      child: ReaderComponentTheme.ensure(
+        context,
+        ui.AnxPress(
+          label: '$label · ${current.getNative(context)}',
+          onTap: () async {
+            final picked = await showReaderDialog<LangListEnum>(
+              context: context,
+              builder: (dialogContext) => PointerInterceptor(
+                child: ReaderDialog.options(
+                  title: Text(label),
+                  actions: [
+                    ReaderDialogAction(
+                      label: l10n.commonCancel,
+                      onPressed: () => Navigator.pop(dialogContext),
+                    ),
+                  ],
+                  children: [
+                    for (final lang in LangListEnum.values)
+                      ui.AnxChoiceRow(
+                        label: lang.getNative(dialogContext),
+                        selected: current == lang,
+                        radio: true,
+                        wrapLabel: true,
+                        onTap: () => Navigator.pop(dialogContext, lang),
+                      ),
+                  ],
+                ),
               ),
-            ),
-        ],
-        builder: (context, controller, child) {
-          return GestureDetector(
-            onTap: () {
-              if (controller.isOpen) {
-                controller.close();
+            );
+            if (picked == null || !mounted) return;
+            setState(() {
+              if (isFrom) {
+                Prefs().translateFrom = picked;
               } else {
-                controller.open();
+                Prefs().translateTo = picked;
               }
-            },
-            child: Text(
-              isFrom
-                  ? Prefs().translateFrom.getNative(context)
-                  : Prefs().translateTo.getNative(context),
-            ),
-          );
-        },
+            });
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(current.getNative(context)),
+          ),
+        ),
       ),
     );
   }

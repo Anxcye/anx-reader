@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'anx_ui.dart';
 import 'backdrop.dart';
@@ -15,7 +14,7 @@ import 'lab_scope.dart';
 export 'widgets/theme.dart' show Display;
 
 const names = ['Liquid Glass', 'Soft Glass', 'E-Ink'];
-const symbols = [LucideIcons.droplet, LucideIcons.layers2, LucideIcons.tablet];
+const symbols = [AnxGlyph.spark, AnxGlyph.layers, AnxGlyph.document];
 
 class PreviewPage extends StatefulWidget {
   const PreviewPage({
@@ -239,7 +238,7 @@ class _PreviewPageState extends State<PreviewPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(symbols[mode.index], color: s.text, size: 18),
+          AnxLineIcon(symbols[mode.index], color: s.text, size: 18),
           const SizedBox(width: 9),
           Text(
             names[mode.index],

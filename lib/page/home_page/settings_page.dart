@@ -6,7 +6,7 @@ import 'package:anx_reader/service/iap/iap_service.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/widgets/settings/about.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
-import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme;
+import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme, AnxLineIcon, AnxGlyph;
 import 'package:anx_reader/widgets/settings/theme_mode.dart';
 import 'package:anx_reader/widgets/settings/webdav_switch.dart';
 import 'package:anx_reader_ui/home_layouts.dart';
@@ -73,7 +73,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 purchase: EnvVar.enableInAppPurchase
                     ? ListTile(
                         title: Text(L10n.of(context).iapPageTitle),
-                        leading: const Icon(Icons.star_outline),
+                        leading: const AnxLineIcon(AnxGlyph.star),
                         subtitle: Text(ref.watch(iapProvider).maybeWhen(
                               data: (state) => state.status.title(context),
                               orElse: () => L10n.of(context).iapStatusUnknown,

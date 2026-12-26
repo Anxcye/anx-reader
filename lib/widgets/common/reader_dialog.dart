@@ -45,7 +45,20 @@ RawDialogRoute<T> _readerRoute<T>(
           child: Padding(
             padding: EdgeInsets.only(
                 bottom: MediaQuery.viewInsetsOf(context).bottom),
-            child: Center(child: Builder(builder: builder)),
+            // Keep a visible dismissal gutter even for long lists. Base the
+            // cap on the actual keyboard- and safe-area-adjusted space.
+            child: LayoutBuilder(
+              builder: (context, constraints) => Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: dismissible
+                        ? constraints.maxHeight * .86
+                        : constraints.maxHeight,
+                  ),
+                  child: Builder(builder: builder),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -94,9 +107,12 @@ class ReaderDialog extends StatelessWidget {
   });
 
   factory ReaderDialog.options(
-      {required Widget title, required List<Widget> children}) {
+      {required Widget title,
+      required List<Widget> children,
+      List<Widget> actions = const []}) {
     return ReaderDialog(
       title: title,
+      actions: actions,
       content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -172,7 +188,11 @@ class ReaderDialog extends StatelessWidget {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [heading, Flexible(child: contents), footer],
+                  children: [
+                    heading,
+                    Flexible(child: contents),
+                    if (actions.isNotEmpty) footer,
+                  ],
                 );
               }
               if (!pin) {

@@ -1,3 +1,4 @@
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/ai.dart';
@@ -14,7 +15,6 @@ import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/widgets/settings/about.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:iconsx_plus/iconsx_plus.dart';
 
 class MoreSettings extends StatelessWidget {
   const MoreSettings({super.key});
@@ -22,9 +22,11 @@ class MoreSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: const Icon(Icons.settings_outlined),
+      leading: const ui.AnxLineIcon(ui.AnxGlyph.settings),
       title: Text(L10n.of(context).settingsMoreSettings),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: ui.AnxLineIcon(Directionality.of(context) == TextDirection.rtl
+          ? ui.AnxGlyph.left
+          : ui.AnxGlyph.right),
       onTap: () {
         Navigator.push(
           context,
@@ -62,7 +64,8 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const ui.AnxLineIcon(ui.AnxGlyph.back),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: () {
                 Navigator.pop(context);
               },
@@ -73,7 +76,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
             List<Map<String, dynamic>> settings = [
               {
                 "title": L10n.of(context).settingsAppearance,
-                "icon": Icons.color_lens_outlined,
+                "icon": ui.AnxGlyph.palette,
                 "sections": const AppearanceSetting(),
                 "subtitles": [
                   L10n.of(context).settingsAppearanceTheme,
@@ -83,7 +86,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
               },
               {
                 "title": L10n.of(context).settingsReading,
-                "icon": Icons.book_rounded,
+                "icon": ui.AnxGlyph.book,
                 "sections": const ReadingSettings(),
                 "subtitles": [
                   L10n.of(context).readingPageReading,
@@ -94,7 +97,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
               },
               {
                 "title": L10n.of(context).settingsSync,
-                "icon": Icons.sync_outlined,
+                "icon": ui.AnxGlyph.sync,
                 "sections": const SyncSetting(),
                 "subtitles": [
                   L10n.of(context).settingsSyncWebdav,
@@ -103,7 +106,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
               },
               {
                 "title": L10n.of(context).settingsNarrate,
-                "icon": EvaIcons.headphones,
+                "icon": ui.AnxGlyph.headphones,
                 "sections": const NarrateSettings(),
                 "subtitles": [
                   L10n.of(context).settingsNarrateVoice,
@@ -112,7 +115,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
               },
               {
                 "title": L10n.of(context).settingsTranslate,
-                "icon": Icons.translate_outlined,
+                "icon": ui.AnxGlyph.translate,
                 "sections": const TranslateSetting(),
                 "subtitles": [
                   L10n.of(context).settingsTranslate,
@@ -121,7 +124,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
               if (EnvVar.enableAIFeature)
                 {
                   "title": L10n.of(context).settingsAi,
-                  "icon": Icons.auto_awesome,
+                  "icon": ui.AnxGlyph.spark,
                   "sections": const AISettings(),
                   "subtitles": [
                     L10n.of(context).settingsAiServices,
@@ -130,7 +133,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
                 },
               {
                 "title": L10n.of(context).storage,
-                "icon": Icons.storage_outlined,
+                "icon": ui.AnxGlyph.database,
                 "sections": const StorageSettings(),
                 "subtitles": [
                   L10n.of(context).storageInfo,
@@ -139,7 +142,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
               },
               {
                 "title": L10n.of(context).settingsAdvanced,
-                "icon": Icons.shield_outlined,
+                "icon": ui.AnxGlyph.shield,
                 "sections": const AdvancedSetting(),
                 "subtitles": [
                   L10n.of(context).chapterSplitting,
@@ -172,7 +175,7 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
                     id: index,
                     selectedIndex: selectedIndex,
                     setDetail: setDetail,
-                    icon: Icon(
+                    icon: ui.AnxLineIcon(
                       settings[index]["icon"],
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -182,10 +185,13 @@ class _SubMoreSettingsState extends State<SubMoreSettings> {
                   ),
                 if (showDeveloper)
                   ListTile(
-                    leading: Icon(Icons.developer_mode,
+                    leading: ui.AnxLineIcon(ui.AnxGlyph.developer,
                         color: Theme.of(context).colorScheme.primary),
                     title: const Text('Developer Options'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: ui.AnxLineIcon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? ui.AnxGlyph.left
+                            : ui.AnxGlyph.right),
                     onTap: () {
                       Navigator.push(
                         context,

@@ -170,6 +170,42 @@ enum AnxGlyph {
   bookmarkFilled,
 }
 
+/// An independent preference scope, inherited even through nested material
+/// themes, dialogs and overlay routes. Explicit glyph-specific weights retain
+/// their relative emphasis when the global preference changes.
+class AnxIconStrokeTheme extends InheritedWidget {
+  const AnxIconStrokeTheme({
+    super.key,
+    required this.strokeWidth,
+    required super.child,
+  }) : assert(strokeWidth >= minWidth && strokeWidth <= maxWidth);
+
+  static const double defaultWidth = 1.75;
+  static const double minWidth = 1;
+  static const double maxWidth = 2.5;
+  static const int divisions = 6;
+
+  final double strokeWidth;
+
+  static double of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<AnxIconStrokeTheme>()
+          ?.strokeWidth ??
+      defaultWidth;
+
+  static double normalize(double value) {
+    if (!value.isFinite) return defaultWidth;
+    return value.clamp(minWidth, maxWidth).toDouble();
+  }
+
+  static double resolve(BuildContext context, double localWidth) =>
+      (localWidth + of(context) - defaultWidth).clamp(.75, 3).toDouble();
+
+  @override
+  bool updateShouldNotify(AnxIconStrokeTheme oldWidget) =>
+      oldWidget.strokeWidth != strokeWidth;
+}
+
 /// Vector icon with no font, image asset, or external renderer.
 ///
 /// Color and size follow [IconTheme] unless overridden. Add a semantic label
@@ -179,7 +215,7 @@ class AnxLineIcon extends StatelessWidget {
     this.glyph, {
     super.key,
     this.size,
-    this.strokeWidth = 1.75,
+    this.strokeWidth = AnxIconStrokeTheme.defaultWidth,
     this.color,
     this.semanticLabel,
   }) : assert(size == null || (size > 0 && size < double.infinity)),
@@ -207,7 +243,7 @@ class AnxLineIcon extends StatelessWidget {
         child: CustomPaint(
           painter: _GlyphPainter(
             glyph,
-            strokeWidth,
+            AnxIconStrokeTheme.resolve(context, strokeWidth),
             strokeColor.withValues(alpha: strokeColor.a * opacity),
             rtl && (glyph == AnxGlyph.back || glyph == AnxGlyph.forward),
           ),

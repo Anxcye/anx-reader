@@ -86,7 +86,7 @@ class SyncStatusBottomSheet extends ConsumerWidget {
   Widget _buildNonExistentTip(ThemeData theme, L10n l10n) {
     return Row(
       children: [
-        Icon(Icons.info_outline, size: 16),
+        const ui.AnxLineIcon(ui.AnxGlyph.info, size: 16),
         Expanded(
           child: Text(
             l10n.bookSyncStatusNonExistentTip,
@@ -324,7 +324,7 @@ class SyncStatusActions extends ConsumerWidget {
       },
     );
     final sync = FilledButton.icon(
-      icon: const Icon(Icons.sync),
+      icon: const ui.AnxLineIcon(ui.AnxGlyph.sync),
       label: Text(l10n.syncNow, textAlign: TextAlign.center),
       onPressed: () {
         if (ref.read(syncProvider).isSyncing) {

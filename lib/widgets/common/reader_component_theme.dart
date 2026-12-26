@@ -11,12 +11,14 @@ class ReaderComponentTheme extends StatelessWidget {
     this.motion = true,
     this.highMaterial = true,
     this.radius,
+    this.iconStrokeWidth,
     this.seed,
   });
 
   final Widget child;
   final bool ink, motion, highMaterial;
   final double? radius;
+  final double? iconStrokeWidth;
   final Color? seed;
 
   static Widget ensure(BuildContext context, Widget child) =>
@@ -28,17 +30,21 @@ class ReaderComponentTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
-    return ui.AnxTheme(
-      display: ink
-          ? ui.Display.ink
-          : highMaterial
-              ? ui.Display.liquid
-              : ui.Display.soft,
-      motion: motion && !MediaQuery.disableAnimationsOf(context),
-      dark: dark,
-      accentColor: readableAccent(seed ?? scheme.primary, dark),
-      cornerRadius: radius,
-      child: child,
+    return ui.AnxIconStrokeTheme(
+      strokeWidth: ui.AnxIconStrokeTheme.normalize(
+          iconStrokeWidth ?? ui.AnxIconStrokeTheme.of(context)),
+      child: ui.AnxTheme(
+        display: ink
+            ? ui.Display.ink
+            : highMaterial
+                ? ui.Display.liquid
+                : ui.Display.soft,
+        motion: motion && !MediaQuery.disableAnimationsOf(context),
+        dark: dark,
+        accentColor: readableAccent(seed ?? scheme.primary, dark),
+        cornerRadius: radius,
+        child: child,
+      ),
     );
   }
 }

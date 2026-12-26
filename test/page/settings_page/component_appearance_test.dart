@@ -9,20 +9,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget host(Prefs prefs, {bool reduceMotion = false}) => ListenableBuilder(
+Widget host(Prefs prefs,
+        {bool reduceMotion = false,
+        double textScale = 1,
+        Locale locale = const Locale('en')}) =>
+    ListenableBuilder(
       listenable: prefs,
       builder: (_, __) => MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data:
-              MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+          data: MediaQuery.of(context).copyWith(
+              disableAnimations: reduceMotion,
+              textScaler: TextScaler.linear(textScale)),
           child: ReaderComponentTheme(
             ink: prefs.eInkMode,
             highMaterial: prefs.componentHighMaterial,
             motion: prefs.componentMotion,
             radius: prefs.componentRadius,
+            iconStrokeWidth: prefs.componentIconStrokeWidth,
             child: child!,
           ),
         ),
@@ -31,6 +37,104 @@ Widget host(Prefs prefs, {bool reduceMotion = false}) => ListenableBuilder(
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    await L10n.delegate.load(const Locale('en'));
+    await L10n.delegate.load(const Locale('fa'));
+  });
+  testWidgets('icon stroke updates on drag, persists and resets',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'locale': 'en', 'themeMode': 'dark'});
+    final prefs = Prefs();
+    await prefs.initPrefs();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(host(prefs));
+    await tester.pumpAndSettle();
+
+    final slider = find.byKey(const ValueKey('component-icon-stroke-slider'));
+    final preview = find.byKey(const ValueKey('component-icon-stroke-preview'));
+    final reset = find.byKey(const ValueKey('component-icon-stroke-reset'));
+
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.defaultWidth);
+    expect(
+      ui.AnxIconStrokeTheme.of(tester.element(preview)),
+      ui.AnxIconStrokeTheme.defaultWidth,
+    );
+    final rect = tester.getRect(slider);
+    final drag = await tester.startGesture(rect.center);
+    await drag.moveTo(rect.centerRight - const Offset(16, 0));
+    await tester.pump();
+    expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.maxWidth);
+    expect(
+      ui.AnxIconStrokeTheme.of(tester.element(preview)),
+      ui.AnxIconStrokeTheme.maxWidth,
+    );
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(tester.widget<ReaderSlider>(slider).value,
+        ui.AnxIconStrokeTheme.maxWidth);
+    expect(prefs.prefs.getDouble('componentIconStrokeWidth'),
+        ui.AnxIconStrokeTheme.maxWidth);
+
+    await prefs.prefs.reload();
+    await prefs.initPrefs();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(host(prefs));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(slider);
+    expect(tester.widget<ReaderSlider>(slider).value,
+        ui.AnxIconStrokeTheme.maxWidth);
+    await tester.ensureVisible(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.defaultWidth);
+    expect(tester.widget<ReaderSlider>(slider).value,
+        ui.AnxIconStrokeTheme.defaultWidth);
+    expect(
+      ui.AnxIconStrokeTheme.of(tester.element(preview)),
+      ui.AnxIconStrokeTheme.defaultWidth,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('icon stroke setting remains accessible in narrow RTL layout',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'locale': 'fa'});
+    final prefs = Prefs();
+    await prefs.initPrefs();
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(host(prefs,
+        locale: const Locale('fa'), textScale: 1.6, reduceMotion: true));
+    await tester.pumpAndSettle();
+    final slider = find.byKey(const ValueKey('component-icon-stroke-slider'));
+    final reset = find.byKey(const ValueKey('component-icon-stroke-reset'));
+    await tester.scrollUntilVisible(slider, 150);
+    await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(slider)), TextDirection.rtl);
+    // In RTL the maximum is physically on the left.
+    final rect = tester.getRect(slider);
+    await tester.tapAt(rect.centerLeft + const Offset(16, 0));
+    await tester.pumpAndSettle();
+    expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.maxWidth);
+    await tester.ensureVisible(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.defaultWidth);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('appearance commits a radius drag and persists across reload',
       (tester) async {
     SharedPreferences.setMockInitialValues(

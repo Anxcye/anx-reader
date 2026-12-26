@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/search_display_mode.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
@@ -7,6 +8,7 @@ import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
 import 'package:anx_reader/widgets/settings/settings_tile.dart';
 import 'package:anx_reader/widgets/settings/settings_title.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 class SearchEnginesSetting extends StatefulWidget {
@@ -31,18 +33,18 @@ class _SearchEnginesSettingState extends State<SearchEnginesSetting> {
               SettingsTile(
                 title: Column(
                   children: SearchDisplayMode.values.map((mode) {
-                    return RadioListTile<SearchDisplayMode>(
-                      title: Text(_displayModeLabel(context, mode)),
-                      value: mode,
-                      groupValue: Prefs().searchDisplayMode,
-                      onChanged: (value) {
-                        if (value != null) {
+                    return ui.AnxChoiceRow(
+                      label: _displayModeLabel(context, mode),
+                      radio: true,
+                      wrapLabel: true,
+                      selected: Prefs().searchDisplayMode == mode,
+                      onTap: () {
+                        if (Prefs().searchDisplayMode != mode) {
                           setState(() {
-                            Prefs().searchDisplayMode = value;
+                            Prefs().searchDisplayMode = mode;
                           });
                         }
                       },
-                      contentPadding: EdgeInsets.zero,
                     );
                   }).toList(),
                 ),
@@ -53,21 +55,18 @@ class _SearchEnginesSettingState extends State<SearchEnginesSetting> {
             title: Text(L10n.of(context).searchDefaultEngine),
             tiles: [
               SettingsTile(
-                title: DropdownButton<String>(
-                  isExpanded: true,
+                title: ReaderDropdown<String>(
+                  label: L10n.of(context).searchDefaultEngine,
+                  showLabel: false,
                   value: Prefs().selectedSearchEngineId,
-                  items: Prefs().allSearchEngines.map((engine) {
-                    return DropdownMenuItem<String>(
-                      value: engine.id,
-                      child: Text(engine.name),
-                    );
-                  }).toList(),
+                  options: {
+                    for (final engine in Prefs().allSearchEngines)
+                      engine.id: engine.name,
+                  },
                   onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        Prefs().selectedSearchEngineId = value;
-                      });
-                    }
+                    setState(() {
+                      Prefs().selectedSearchEngineId = value;
+                    });
                   },
                 ),
               ),

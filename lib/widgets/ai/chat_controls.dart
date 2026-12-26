@@ -3,6 +3,13 @@ import 'package:anx_reader/models/ai_quick_prompt_chip.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
+/// Chat surfaces share a quiet, text-readable tint rather than mixing the
+/// host's Material surfaces into the reader's own panel.
+Color chatCardColor(ui.AnxTheme s, {bool isUser = false}) {
+  final tone = s.ink ? s.panel : s.tint(isUser ? .10 : .025);
+  return s.liquid ? tone.withValues(alpha: isUser ? .88 : .60) : tone;
+}
+
 class ChatToolButton extends StatelessWidget {
   const ChatToolButton({
     super.key,
@@ -35,7 +42,12 @@ class ChatToolButton extends StatelessWidget {
               alignment: Alignment.center,
               decoration: primary
                   ? BoxDecoration(
-                      color: onTap == null ? theme.track : theme.accent,
+                      color: onTap == null
+                          ? (theme.ink ? theme.panel : theme.track)
+                          : theme.accent,
+                      border: onTap == null && theme.ink
+                          ? Border.all(color: theme.text)
+                          : null,
                       shape: BoxShape.circle,
                     )
                   : null,
@@ -111,9 +123,7 @@ class ChatStarters extends StatelessWidget {
                         padding: EdgeInsets.symmetric(
                             horizontal: 16, vertical: compact ? 10 : 14),
                         decoration: BoxDecoration(
-                          color: s.liquid
-                              ? s.panel.withValues(alpha: .58)
-                              : s.panel,
+                          color: chatCardColor(s),
                           border: Border.all(color: s.line),
                           borderRadius: s.corners(20),
                         ),
@@ -186,9 +196,10 @@ class ChatComposer extends StatelessWidget {
             ]),
           ),
         Container(
+          key: const ValueKey('aiChatComposer'),
           padding: const EdgeInsets.fromLTRB(14, 6, 6, 4),
           decoration: BoxDecoration(
-            color: s.liquid ? s.panel.withValues(alpha: .82) : s.panel,
+            color: chatCardColor(s),
             borderRadius: s.corners(25),
             border: Border.all(color: s.line),
           ),

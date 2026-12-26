@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/hint_key.dart';
@@ -21,6 +20,7 @@ import 'package:anx_reader/widgets/bookshelf/book_folder.dart';
 import 'package:anx_reader/widgets/bookshelf/sync_button.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:anx_reader/widgets/common/tag_chip.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/hint/hint_banner.dart';
 import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
@@ -34,7 +34,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_reorderable_grid_view/widgets/custom_draggable.dart';
 import 'package:flutter_reorderable_grid_view/widgets/reorderable_builder.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:path/path.dart' as p;
 
 class BookshelfPage extends ConsumerStatefulWidget {
@@ -50,7 +49,6 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
   late final _scrollController = widget.controller ?? ScrollController();
   final _gridViewKey = GlobalKey();
   bool _dragging = false;
-  final GlobalKey _tagButtonKey = GlobalKey();
   final TextEditingController _editTagController = TextEditingController();
 
   @override
@@ -186,115 +184,84 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
 
         if (!context.mounted) return;
 
-        final renderBox =
-            _tagButtonKey.currentContext?.findRenderObject() as RenderBox?;
-        final overlay =
-            Overlay.of(context).context.findRenderObject() as RenderBox?;
-        if (renderBox == null || overlay == null) return;
-
-        final position = RelativeRect.fromRect(
-          Rect.fromPoints(
-            renderBox.localToGlobal(Offset.zero, ancestor: overlay),
-            renderBox.localToGlobal(
-              renderBox.size.bottomRight(Offset.zero),
-              ancestor: overlay,
-            ),
-          ),
-          Offset.zero & overlay.size,
-        );
-
         final liveSelected = {...selectedTags};
-
-        final boxMaxWidth = max(MediaQuery.of(context).size.width * 0.8, 500.0);
-
-        await showMenu<int>(
-          color: Colors.transparent,
-          shadowColor: Colors.transparent,
+        final title = L10n.of(context).bookshelfFilterTagsTooltip;
+        await showReaderDialog<void>(
           context: context,
-          position: position,
-          constraints: BoxConstraints(maxHeight: 360, maxWidth: boxMaxWidth),
-          items: [
-            PopupMenuItem<int>(
-              enabled: false,
-              padding: EdgeInsets.zero,
-              child: Align(
-                alignment: Alignment.topRight,
-                child: FilledContainer(
-                  constraints:
-                      BoxConstraints(maxHeight: 340, maxWidth: boxMaxWidth),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  child: StatefulBuilder(
-                    builder: (context, setStateMenu) {
-                      return SingleChildScrollView(
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            if (tags.isEmpty)
-                              Text(
-                                L10n.of(context).tagsEmptyHint,
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            // "No tag" virtual option - only show when there are tags
-                            if (tags.isNotEmpty)
-                              TagChip(
-                                label: L10n.of(context).noTagFilter,
-                                color: Colors.grey,
-                                selected: liveSelected.contains(kNoTagFilterId),
-                                onTap: () {
-                                  setStateMenu(() {
-                                    if (liveSelected.contains(kNoTagFilterId)) {
-                                      liveSelected.remove(kNoTagFilterId);
-                                    } else {
-                                      // Mutual exclusion: clear other tags when selecting "no tag"
-                                      liveSelected.clear();
-                                      liveSelected.add(kNoTagFilterId);
-                                    }
-                                  });
-                                  ref
-                                      .read(tagSelectionProvider.notifier)
-                                      .toggle(kNoTagFilterId);
-                                  ref.read(bookListProvider.notifier).refresh();
-                                },
-                                dense: false,
-                              ),
-                            for (final tag in tags)
-                              TagChip(
-                                label: tag.name,
-                                color: tag.color,
-                                selected: liveSelected.contains(tag.id),
-                                onTap: () {
-                                  setStateMenu(() {
-                                    if (liveSelected.contains(tag.id)) {
-                                      liveSelected.remove(tag.id);
-                                    } else {
-                                      // Mutual exclusion: clear "no tag" when selecting a regular tag
-                                      liveSelected.remove(kNoTagFilterId);
-                                      liveSelected.add(tag.id);
-                                    }
-                                  });
-                                  ref
-                                      .read(tagSelectionProvider.notifier)
-                                      .toggle(tag.id);
-                                  ref.read(bookListProvider.notifier).refresh();
-                                },
-                                onLongPress: () {
-                                  Navigator.of(context).pop();
-                                  Future.microtask(
-                                      () => showTagEditDialog(tag));
-                                },
-                                dense: false,
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
+          builder: (dialogContext) => ReaderDialog(
+            title: Text(title),
+            content: StatefulBuilder(
+              builder: (context, setStateMenu) {
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (tags.isEmpty)
+                      Text(
+                        L10n.of(context).tagsEmptyHint,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    // "No tag" virtual option - only show when there are tags
+                    if (tags.isNotEmpty)
+                      TagChip(
+                        label: L10n.of(context).noTagFilter,
+                        color: Colors.grey,
+                        selected: liveSelected.contains(kNoTagFilterId),
+                        onTap: () {
+                          setStateMenu(() {
+                            if (liveSelected.contains(kNoTagFilterId)) {
+                              liveSelected.remove(kNoTagFilterId);
+                            } else {
+                              // Mutual exclusion: clear other tags when selecting "no tag"
+                              liveSelected.clear();
+                              liveSelected.add(kNoTagFilterId);
+                            }
+                          });
+                          ref
+                              .read(tagSelectionProvider.notifier)
+                              .toggle(kNoTagFilterId);
+                          ref.read(bookListProvider.notifier).refresh();
+                        },
+                        dense: false,
+                      ),
+                    for (final tag in tags)
+                      TagChip(
+                        label: tag.name,
+                        color: tag.color,
+                        selected: liveSelected.contains(tag.id),
+                        onTap: () {
+                          setStateMenu(() {
+                            if (liveSelected.contains(tag.id)) {
+                              liveSelected.remove(tag.id);
+                            } else {
+                              // Mutual exclusion: clear "no tag" when selecting a regular tag
+                              liveSelected.remove(kNoTagFilterId);
+                              liveSelected.add(tag.id);
+                            }
+                          });
+                          ref
+                              .read(tagSelectionProvider.notifier)
+                              .toggle(tag.id);
+                          ref.read(bookListProvider.notifier).refresh();
+                        },
+                        onLongPress: () {
+                          Navigator.of(context).pop();
+                          Future.microtask(() => showTagEditDialog(tag));
+                        },
+                        dense: false,
+                      ),
+                  ],
+                );
+              },
             ),
-          ],
+            actions: [
+              ReaderDialogAction(
+                label:
+                    MaterialLocalizations.of(dialogContext).closeButtonTooltip,
+                onPressed: () => Navigator.pop(dialogContext),
+              ),
+            ],
+          ),
         );
       }
 
@@ -350,7 +317,6 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
       return BookshelfFilterBar(
         filters: [...statusChips, selectedTagWidgets],
         tags: IconButton(
-          key: _tagButtonKey,
           icon: const ui.AnxLineIcon(ui.AnxGlyph.tag, size: 22),
           tooltip: L10n.of(context).bookshelfFilterTagsTooltip,
           onPressed: showTagMenu,
@@ -426,7 +392,7 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
                           coverAspectRatio: .69,
                           captionHeight: 51,
                           hint: HintBanner(
-                            icon: const Icon(Icons.copy),
+                            icon: const ui.AnxLineIcon(ui.AnxGlyph.copy),
                             hintKey: HintKey.dragAndDropToCreateFolder,
                             margin: const EdgeInsets.fromLTRB(20, 0, 20, 5),
                             child: Text(
@@ -478,8 +444,8 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
                         mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            EvaIcons.arrowhead_down_outline,
+                          ui.AnxLineIcon(
+                            ui.AnxGlyph.down,
                             size: 48,
                             color: Theme.of(context).colorScheme.onSurface,
                           ),

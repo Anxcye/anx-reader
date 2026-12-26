@@ -31,6 +31,71 @@ Future<Uint8List> raster(
 }
 
 void main() {
+  testWidgets(
+    'global icon stroke repaints existing icons, preserving local weight',
+    (t) async {
+      const icon = AnxLineIcon(AnxGlyph.add, size: 24, color: Colors.black);
+      const emblem = AnxLineIcon(
+        AnxGlyph.add,
+        size: 24,
+        color: Colors.black,
+        strokeWidth: 2.05,
+      );
+      int total(Uint8List p) => List.generate(
+        p.length ~/ 4,
+        (i) => p[i * 4 + 3],
+      ).reduce((a, b) => a + b);
+      final baseline = await raster(t, icon);
+      final defaultWeight = await raster(
+        t,
+        const AnxIconStrokeTheme(
+          strokeWidth: AnxIconStrokeTheme.defaultWidth,
+          child: icon,
+        ),
+      );
+      expect(defaultWeight, baseline);
+      final thin = await raster(
+        t,
+        const AnxIconStrokeTheme(
+          strokeWidth: AnxIconStrokeTheme.minWidth,
+          child: icon,
+        ),
+      );
+      final heavy = await raster(
+        t,
+        const AnxIconStrokeTheme(
+          strokeWidth: AnxIconStrokeTheme.maxWidth,
+          child: icon,
+        ),
+      );
+      final accentedHeavy = await raster(
+        t,
+        const AnxIconStrokeTheme(
+          strokeWidth: AnxIconStrokeTheme.maxWidth,
+          child: emblem,
+        ),
+      );
+      expect(total(thin), lessThan(total(baseline)));
+      expect(total(heavy), greaterThan(total(baseline)));
+      expect(total(accentedHeavy), greaterThan(total(heavy)));
+
+      // The global scope survives nested route-specific UI themes and never
+      // strips filled state: selected bookmarks still have a filled centre.
+      final filled = await raster(
+        t,
+        const AnxIconStrokeTheme(
+          strokeWidth: AnxIconStrokeTheme.minWidth,
+          child: AnxLineIcon(
+            AnxGlyph.bookmarkFilled,
+            size: 24,
+            color: Colors.black,
+          ),
+        ),
+      );
+      expect(filled[4 * (12 * 24 + 12) + 3], 255);
+    },
+  );
+
   testWidgets('all icons paint uncut at 16 px, including heavy weight', (
     t,
   ) async {

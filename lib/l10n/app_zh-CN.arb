@@ -989,6 +989,7 @@
   "componentInkDescription": "使用高对比静态控件，关闭墨水屏后恢复原材质与动效偏好。",
   "componentMotion": "组件动效",
   "componentRadius": "组件圆角",
+  "componentIconStrokeWidth": "图标线条粗细",
   "componentDecrease": "减小",
   "componentIncrease": "增大",
   "componentSort": "排序"

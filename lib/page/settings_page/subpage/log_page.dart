@@ -5,6 +5,8 @@ import 'package:anx_reader/utils/save_file_to_download.dart';
 import 'package:anx_reader/utils/get_path/log_file.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/utils/log/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -62,41 +64,46 @@ class _LogPageState extends State<LogPage> {
     );
   }
 
-  void showMoreAction(BuildContext context) {
-    showMenu(
+  Future<void> showMoreAction(BuildContext context) async {
+    final l10n = L10n.of(context);
+    final choice = await showReaderDialog<String>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width,
-        MediaQuery.of(context).padding.top + kToolbarHeight,
-        0.0,
-        0.0,
-      ),
-      items: [
-        PopupMenuItem(
-          child: ListTile(
-            leading: const Icon(Icons.delete),
-            title: Text(L10n.of(context).settingsAdvancedLogClearLog),
-            onTap: () => clearLog(),
+      builder: (dialogContext) => ReaderDialog.options(
+        title: Text(MaterialLocalizations.of(dialogContext).moreButtonTooltip),
+        actions: [
+          ReaderDialogAction(
+            label: l10n.commonCancel,
+            onPressed: () => Navigator.pop(dialogContext),
           ),
-        ),
-        PopupMenuItem(
-            child: ListTile(
-          leading: const Icon(Icons.file_upload_outlined),
-          title: Text(L10n.of(context).settingsAdvancedLogExportLog),
-          onTap: () => exportLog(),
-        ))
-      ],
+        ],
+        children: [
+          ui.AnxButton(
+            label: l10n.settingsAdvancedLogClearLog,
+            glyph: ui.AnxGlyph.trash,
+            style: ui.AnxButtonStyle.secondary,
+            onTap: () => Navigator.pop(dialogContext, 'clear'),
+          ),
+          const SizedBox(height: 10),
+          ui.AnxButton(
+            label: l10n.settingsAdvancedLogExportLog,
+            glyph: ui.AnxGlyph.upload,
+            style: ui.AnxButtonStyle.secondary,
+            onTap: () => Navigator.pop(dialogContext, 'export'),
+          ),
+        ],
+      ),
     );
+    if (!mounted) return;
+    if (choice == 'clear') await clearLog();
+    if (choice == 'export') await exportLog();
   }
 
   Future<void> clearLog() async {
-    Navigator.pop(context);
     AnxLog.clear();
     initData();
   }
 
   Future<void> exportLog() async {
-    Navigator.pop(context);
     try {
       File logFile = await getLogFile();
       // SaveFileDialogParams params = SaveFileDialogParams(

@@ -43,6 +43,7 @@ import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/utils/get_current_language_code.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
+import 'package:anx_reader_ui/anx_ui.dart' show AnxIconStrokeTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String prefsBackupVersionKey = '__prefsBackupVersion';
@@ -638,6 +639,17 @@ class Prefs extends ChangeNotifier {
 
   set componentRadius(double value) {
     prefs.setDouble('componentRadius', value.clamp(0, 32).toDouble());
+    notifyListeners();
+  }
+
+  double get componentIconStrokeWidth => AnxIconStrokeTheme.normalize(
+      prefs.getDouble('componentIconStrokeWidth') ??
+          AnxIconStrokeTheme.defaultWidth);
+
+  set componentIconStrokeWidth(double value) {
+    final width = AnxIconStrokeTheme.normalize(value);
+    if (componentIconStrokeWidth == width) return;
+    prefs.setDouble('componentIconStrokeWidth', width);
     notifyListeners();
   }
 
