@@ -1,46 +1,23 @@
 import 'dart:io';
 
+import 'package:anx_platform_plugins/anx_platform_plugins.dart' as plugins;
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/service/book.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_handler/share_handler.dart';
 
 void receiveShareIntent(WidgetRef ref) {
-  final handler = ShareHandlerPlatform.instance;
-
-  // receive sharing intent
-  Future<void> handleShare(SharedMedia? media) async {
-    AnxLog.info('share: Receive share intent called, ${media?.content}');
-    if (media == null ||
-        media.attachments == null ||
-        media.attachments!.isEmpty) {
-      AnxLog.info('share: Receive share intent: no media or empty');
-      return;
-    }
-    AnxLog.info(
-        'share: Receive share intent: ${media.attachments!.map((e) => e?.path).join(', ')}');
-
-    List<File> files = [];
-    for (var item in media.attachments!) {
-      if (item != null && item.path.isNotEmpty) {
-        final sourceFile = File(item.path);
-        files.add(sourceFile);
-      }
-    }
-    importBookList(files, navigatorKey.currentContext!, ref);
-    handler.resetInitialSharedMedia();
+  Future<void> handleShare(List<String> paths) async {
+    final context = navigatorKey.currentContext;
+    if (paths.isEmpty || context == null || !context.mounted) return;
+    importBookList(paths.map(File.new).toList(), context, ref);
+    await plugins.resetInitialSharedBookPaths();
   }
 
-  handler.sharedMediaStream.listen((SharedMedia media) {
-    handleShare(media);
-  }, onError: (err) {
-    AnxLog.severe('share: Receive share intent');
-  });
+  void onError(Object error) {
+    AnxLog.severe('share: Receive share intent: $error');
+  }
 
-  handler.getInitialSharedMedia().then((media) {
-    handleShare(media);
-  }, onError: (err) {
-    AnxLog.severe('share: Receive share intent');
-  });
+  plugins.sharedBookPaths.listen(handleShare, onError: onError);
+  plugins.initialSharedBookPaths().then(handleShare, onError: onError);
 }

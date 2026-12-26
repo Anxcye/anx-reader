@@ -1,0 +1,20 @@
+name: anx_platform_plugins
+description: Platform plugin bridge for standard Flutter builds.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: '>=3.5.2 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  share_handler:
+    git:
+      url: https://github.com/Anxcye/share_handler.git
+      path: share_handler
+      ref: eeaa04d22e7e70babb55b6825b9ca7016e89c89a
+  share_plus: ^11.1.0
+  connectivity_plus: ^6.1.3
+  wakelock_plus: ^1.2.5
+  audioplayers: ^6.4.0
+  sqflite_common_ffi: ^2.3.3
+  flex_color_scheme: ^8.3.0

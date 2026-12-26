@@ -41,6 +41,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.3.2"
+  anx_platform_plugins:
+    dependency: "direct main"
+    description:
+      path: "packages/anx_platform_plugins"
+      relative: true
+    source: path
+    version: "1.0.0"
   anx_reader_ui:
     dependency: "direct main"
     description:
@@ -361,7 +368,7 @@ packages:
     source: hosted
     version: "3.0.0"
   connectivity_plus:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: connectivity_plus
       sha256: "04bf81bb0b77de31557b58d052b24b3eee33f09a6e7a8c68a3e247c7df19ec27"
@@ -601,7 +608,7 @@ packages:
     source: hosted
     version: "0.70.2"
   flex_color_scheme:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: flex_color_scheme
       sha256: "034d5720747e6af39b2ad090d82dd92d33fde68e7964f1814b714c9d49ddbd64"
@@ -1256,7 +1263,7 @@ packages:
     source: hosted
     version: "2.0.3"
   lucide_icons_flutter:
-    dependency: "transitive"
+    dependency: transitive
     description:
       name: lucide_icons_flutter
       sha256: d350446fb7a7ab3ef8550e3cb5aab72f4e9da54d54111244ab09489bb8a2a1ff
@@ -1704,7 +1711,7 @@ packages:
     source: hosted
     version: "0.3.8"
   share_handler:
-    dependency: "direct main"
+    dependency: transitive
     description:
       path: share_handler
       ref: eeaa04d22e7e70babb55b6825b9ca7016e89c89a
@@ -1738,7 +1745,7 @@ packages:
     source: hosted
     version: "0.0.6"
   share_plus:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: share_plus
       sha256: d7dc0630a923883c6328ca31b89aa682bacbf2f8304162d29f7c6aaff03a27a1
@@ -1887,7 +1894,7 @@ packages:
     source: hosted
     version: "2.5.5"
   sqflite_common_ffi:
-    dependency: "direct main"
+    dependency: "direct dev"
     description:
       name: sqflite_common_ffi
       sha256: "1f3ef3888d3bfbb47785cc1dda0dc7dd7ebd8c1955d32a9e8e9dae1e38d1c4c1"
@@ -2184,7 +2191,7 @@ packages:
     source: hosted
     version: "15.0.0"
   wakelock_plus:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: wakelock_plus
       sha256: "36c88af0b930121941345306d259ec4cc4ecca3b151c02e3a9e71aede83c615e"

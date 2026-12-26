@@ -10,6 +10,7 @@ import 'package:anx_reader/service/tts/models/tts_sentence.dart';
 import 'package:anx_reader/service/tts/models/tts_voice.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:anx_platform_plugins/anx_platform_plugins.dart' as plugins;
 import 'package:flutter/material.dart';
 
 class OnlineTts extends BaseTts {
@@ -378,7 +379,7 @@ class OnlineTts extends BaseTts {
 
         // Play audio
         _playbackCompleter = Completer<void>();
-        final source = BytesSource(segment.audio!, mimeType: 'audio/mp3');
+        final source = plugins.bytesAudioSource(segment.audio!);
 
         try {
           await audioPlayer.play(source);
@@ -485,7 +486,7 @@ class OnlineTts extends BaseTts {
 
     final bytes = await backend.speak(content, voice, rate, pitch);
     if (bytes.isNotEmpty) {
-      final source = BytesSource(bytes, mimeType: 'audio/mp3');
+      final source = plugins.bytesAudioSource(bytes);
       await audioPlayer.play(source);
     }
   }

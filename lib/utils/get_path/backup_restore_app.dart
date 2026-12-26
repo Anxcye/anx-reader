@@ -5,7 +5,7 @@ import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:anx_platform_plugins/database.dart';
 
 Future<BackupRestore> backupRestoreForStorage() async {
   final usesFfi =

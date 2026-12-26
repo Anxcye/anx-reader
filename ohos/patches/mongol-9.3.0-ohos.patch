@@ -1,0 +1,76 @@
+--- a/lib/src/editing/mongol_editable_text.dart
++++ b/lib/src/editing/mongol_editable_text.dart
+@@ -1232,0 +1233 @@
++        case TargetPlatform.ohos:
+@@ -1491,0 +1493 @@
++      case TargetPlatform.ohos:
+@@ -1534,0 +1537 @@
++        case TargetPlatform.ohos:
+@@ -1635,0 +1639 @@
++        case TargetPlatform.ohos:
+@@ -1645,0 +1650 @@
++        case TargetPlatform.ohos:
+@@ -3424,0 +3430 @@
++      case TargetPlatform.ohos:
+@@ -4558,0 +4565 @@
++      case TargetPlatform.ohos:
+--- a/lib/src/editing/mongol_render_editable.dart
++++ b/lib/src/editing/mongol_render_editable.dart
+@@ -1914,0 +1915 @@
++        case TargetPlatform.ohos:
+@@ -1990,0 +1992 @@
++      case TargetPlatform.ohos:
+--- a/lib/src/editing/mongol_text_editing_shortcuts.dart
++++ b/lib/src/editing/mongol_text_editing_shortcuts.dart
+@@ -271,0 +272 @@
++      case TargetPlatform.ohos:
+--- a/lib/src/editing/mongol_text_field.dart
++++ b/lib/src/editing/mongol_text_field.dart
+@@ -71,0 +72 @@
++        case TargetPlatform.ohos:
+@@ -103,0 +105 @@
++        case TargetPlatform.ohos:
+@@ -1379,0 +1382 @@
++      case TargetPlatform.ohos:
+@@ -1469,0 +1473 @@
++      case TargetPlatform.ohos:
+--- a/lib/src/editing/text_selection/mongol_text_selection.dart
++++ b/lib/src/editing/text_selection/mongol_text_selection.dart
+@@ -508,0 +509 @@
++      case TargetPlatform.ohos:
+@@ -609,0 +611 @@
++      case TargetPlatform.ohos:
+@@ -724,0 +727 @@
++      case TargetPlatform.ohos:
+@@ -737,0 +741 @@
++      case TargetPlatform.ohos:
+@@ -971,0 +976 @@
++      case TargetPlatform.ohos:
+@@ -1074,0 +1080 @@
++        case TargetPlatform.ohos:
+@@ -1204,0 +1211 @@
++        case TargetPlatform.ohos:
+@@ -1258,0 +1266 @@
++        case TargetPlatform.ohos:
+@@ -1313,0 +1322 @@
++      case TargetPlatform.ohos:
+@@ -1442,0 +1452 @@
++        case TargetPlatform.ohos:
+@@ -1497,0 +1508 @@
++        case TargetPlatform.ohos:
+@@ -1529,0 +1541 @@
++        case TargetPlatform.ohos:
+@@ -1620,0 +1633 @@
++          case TargetPlatform.ohos:
+@@ -1695,0 +1709 @@
++        case TargetPlatform.ohos:
+@@ -2090,0 +2105 @@
++          case TargetPlatform.ohos:
+@@ -2698,0 +2714 @@
++      case TargetPlatform.ohos:
+@@ -2836,0 +2853 @@
++        case TargetPlatform.ohos:
+--- a/lib/src/menu/mongol_popup_menu.dart
++++ b/lib/src/menu/mongol_popup_menu.dart
+@@ -1038,0 +1039 @@
++    case TargetPlatform.ohos:

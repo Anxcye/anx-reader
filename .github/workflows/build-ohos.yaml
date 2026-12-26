@@ -1,0 +1,125 @@
+name: Build HarmonyOS (unsigned)
+
+# Isolated smoke build; not yet a dependency of the release workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: Compile Dart AOT only, or build complete unsigned HAP and APP
+        type: choice
+        default: package
+        options:
+          - aot
+          - package
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ohos-manual-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ohos:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Flutter for HarmonyOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < .github/flutter-ohos-version)
+          revision=$(tr -d '[:space:]' < .github/flutter-ohos-revision)
+          git clone --depth 1 --branch "$version" https://gitcode.com/CPF-Flutter/flutter_flutter.git "$RUNNER_TEMP/flutter-ohos"
+          test "$(git -C "$RUNNER_TEMP/flutter-ohos" rev-parse HEAD)" = "$revision"
+          echo "$RUNNER_TEMP/flutter-ohos/bin" >> "$GITHUB_PATH"
+      - name: Verify Dart dependencies without DevEco credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/ohos-logs
+          flutter --version | tee build/ohos-logs/flutter-version.txt
+          ruby scripts/prepare_ohos.rb
+          if [[ -f ohos/pubspec.lock ]]; then
+            cp ohos/pubspec.lock pubspec.lock
+            flutter pub get --enforce-lockfile 2>&1 | tee build/ohos-logs/pub-get.txt
+          else
+            flutter pub get 2>&1 | tee build/ohos-logs/pub-get.txt
+          fi
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs 2>&1 | tee build/ohos-logs/generate.txt
+          flutter analyze lib --no-fatal-infos --no-fatal-warnings 2>&1 | tee build/ohos-logs/analyze.txt
+      - name: Compile OHOS release Dart AOT
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_ohos_aot.sh 2>&1 | tee build/ohos-logs/aot.txt
+      - name: Upload non-installable AOT diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-aot-smoke-${{ github.sha }}
+          path: build/ohos-aot/arm64-v8a/app.so
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/setup-java@v4
+        if: inputs.build_mode == 'package'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install official DevEco Command Line Tools
+        if: inputs.build_mode == 'package'
+        shell: bash
+        env:
+          DEVECO_TOOLS_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}
+          DEVECO_TOOLS_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEVECO_TOOLS_URL" || ! "$DEVECO_TOOLS_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]; then
+            echo "::error::Configure the official Huawei Linux x64 Command Line Tools download URL secret and SHA-256 repository variable (see docs/harmonyos-build.md)"
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev unzip
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 "$DEVECO_TOOLS_URL" -o "$RUNNER_TEMP/deveco.zip"
+          echo "$DEVECO_TOOLS_SHA256  $RUNNER_TEMP/deveco.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/deveco.zip" -d "$RUNNER_TEMP/deveco"
+          clt="$RUNNER_TEMP/deveco/command-line-tools"
+          test -d "$clt/sdk/default/openharmony"
+          python3 - "$clt/sdk/default/sdk-pkg.json" <<'PYSDK'
+          import json, sys
+          data = json.load(open(sys.argv[1]))["data"]
+          api = int(str(data["apiVersion"]).split(".")[0])
+          print(f"DevEco SDK API: {api}, version: {data.get('platformVersion')}")
+          if api < 26:
+              raise SystemExit("Flutter OH 3.47.9 requires the API 26 native compiler")
+          PYSDK
+          printf '%s\n' "DEVECO_SDK_HOME=$clt/sdk" "HOS_SDK_HOME=$clt/sdk" >> "$GITHUB_ENV"
+          for dir in bin tools/node/bin tool/node/bin tools/ohpm/bin ohpm/bin tools/hvigor/bin hvigor/bin sdk/default/openharmony/toolchains; do
+            if [[ -d "$clt/$dir" ]]; then echo "$clt/$dir" >> "$GITHUB_PATH"; fi
+          done
+      - name: Build and inspect unsigned HarmonyOS packages
+        if: inputs.build_mode == 'package'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter doctor -v 2>&1 | tee build/ohos-logs/doctor.txt
+          bash scripts/build_ohos.sh 2>&1 | tee build/ohos-logs/build.txt
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-diagnostics-${{ github.sha }}
+          path: build/ohos-logs/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload unsigned HarmonyOS artifacts
+        if: inputs.build_mode == 'package'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-unsigned-${{ github.sha }}
+          path: build/ohos-artifacts/
+          if-no-files-found: error
+          retention-days: 7

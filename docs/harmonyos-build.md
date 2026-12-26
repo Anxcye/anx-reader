@@ -1,0 +1,85 @@
+# HarmonyOS builds from the shared source tree
+
+The standard Flutter SDK version is `.github/flutter-version`. HarmonyOS uses
+the pinned `.github/flutter-ohos-version` and `.github/flutter-ohos-revision`.
+The existing HarmonyOS checkout and its local commits are not modified.
+
+## Standard Flutter
+
+Install Flutter 3.47.9 and follow the usual `flutter pub get`,
+`flutter gen-l10n`, `dart run build_runner build --delete-conflicting-outputs`,
+and `flutter run` steps. No HarmonyOS tools or plugins are needed. Business
+code imports `anx_platform_plugins`, whose default implementation is under
+`packages/`.
+
+## HarmonyOS
+
+Use a **disposable checkout**, separate from your normal checkout and book data.
+Install the [CPF-Flutter OH SDK](https://gitcode.com/CPF-Flutter/flutter_flutter)
+pinned above and Huawei's official DevEco Command Line Tools. The local Mac's
+SDK 21 accepts the OH Flutter setup but is too old to compile Flutter
+3.47.9's native embedding: its auto-fill, window-mode and competition
+strategy APIs are absent. Huawei documents [requestAutoFill as API 26.0.0](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/js-apis-app-ability-autofillmanager/). Use official DevEco Command Line Tools 26.0.0
+Release (API 26, [e.g. build 26.0.0.865](https://developer.huawei.com/consumer/cn/doc/harmonyos-releases/deveco-studio-new-features-2600/)). Preserve the previously configured
+minimum runtime 6.0.0(20), update the build-time target to API 26, and verify
+native compatibility before a release.
+
+Put the OH Flutter and DevEco tools on `PATH` and
+`DEVECO_SDK_HOME`/`HOS_SDK_HOME` on the SDK root, then run:
+
+```sh
+flutter --version
+flutter doctor -v
+bash scripts/build_ohos.sh
+```
+
+The preparation script generates an ignored `pubspec_overrides.yaml` merging
+main overrides with `ohos/dependency_overrides.yaml` and switches the
+`anx_platform_plugins` path to the OH implementation. It does not modify
+Dart business sources or overwrite a developer's existing local build profile.
+The unsigned JSON5 templates contain no credentials.
+Mongol is kept at the standard-build version 9.3.0: the preparation
+script fetches its exact pub.dev archive, verifies the pinned SHA-256 and
+applies a narrow tracked patch for the OHOS TargetPlatform enum. Older
+Anxcye OH math and native plugin forks are locked by commit. The build uses
+`isOhosStore=true` to preserve the store-specific feature restrictions.
+Use `ohos/pubspec.lock` for the independently resolved OH package versions
+after they are verified. Never commit temporary generated overrides or
+signing material.
+
+## GitHub Actions
+
+Run the **Build HarmonyOS (unsigned)** workflow manually from develop. It
+installs the pinned OH Flutter SDK, resolves dependencies and analyzes common
+business code, and compiles a real ARM64 release AOT binary. Select `aot` to exercise
+that build on a clean runner without DevEco credentials. This is a compile
+diagnostic only, **not** a HAP or installable package. Select `package`
+(default) to continue with Huawei's official Linux x64 Command Line Tools.
+
+Set `DEVECO_COMMAND_LINE_TOOLS_URL` as a repository Actions **secret** and
+`DEVECO_COMMAND_LINE_TOOLS_SHA256` as an Actions variable, using the signed
+download URL and SHA-256 supplied by Huawei's
+[official download page](https://developer.huawei.com/consumer/cn/download/command-line-tools-for-hmos).
+The URL may expire; renew it before triggering a fresh build. No third-party
+SDK mirrors or signing keys are used. A missing or invalid download
+configuration fails the build rather than publishing an empty artifact.
+
+The workflow downloads the tool archive, verifies its SHA-256, builds unsigned
+ARM64 HAP and APP packages, inspects their ZIP contents, and uploads packages and
+build logs as separate Actions artifacts. No Play/AppGallery upload or automatic
+release is triggered. Integrate with the tagged release job only after the clean
+runner build and native-device smoke checks pass; signed releases require a
+separate authorization and secure configuration.
+
+## Verification status
+
+The standard Flutter application and UI component suites pass on 3.47.9.
+The OH dependency graph resolves with its dedicated lock file; application
+localizations and generated providers build, and the OH Flutter AOT release
+compiler produces a real ARM64 ELF library. The Mac's DevEco API 21 failed
+at native ArkTS compilation of the Flutter embedding because API 26 interfaces
+are not present. A complete HAP/APP and device execution are not yet verified.
+No signing or store upload is configured. The old OHOS store onboarding
+consent and AI restriction are preserved; the expired historical trial-page
+marketing text is not republished. Review all store policy and product plans
+before distribution.

@@ -1,3 +1,4 @@
+import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/version_check_type.dart';
 import 'package:anx_reader/main.dart';
@@ -58,6 +59,7 @@ class InitializationCheck {
     // wait 0.8 seconds to ensure the app is ready
     Future.delayed(const Duration(milliseconds: 800), () {
       showCupertinoSheet(
+        enableDrag: !EnvVar.isOhosStore,
         context: navigatorKey.currentContext!,
         builder: (context) => Scaffold(
           body: OnboardingScreen(

@@ -43,7 +43,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:anx_platform_plugins/anx_platform_plugins.dart' as plugins;
 
 class ReadingPage extends ConsumerStatefulWidget {
   const ReadingPage({
@@ -141,7 +141,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
     Sync().syncData(SyncDirection.upload, ref, trigger: SyncTrigger.auto);
     _readTimeWatch.stop();
     _awakeTimer?.cancel();
-    WakelockPlus.disable();
+    plugins.setScreenAwake(false);
     showStatusBar();
     WidgetsBinding.instance.removeObserver(this);
     readingTimeDao.insertReadingTime(
@@ -345,9 +345,9 @@ class ReadingPageState extends ConsumerState<ReadingPage>
   Future<void> setAwakeTimer(int minutes) async {
     _awakeTimer?.cancel();
     _awakeTimer = null;
-    WakelockPlus.enable();
+    plugins.setScreenAwake(true);
     _awakeTimer = Timer.periodic(Duration(minutes: minutes), (timer) {
-      WakelockPlus.disable();
+      plugins.setScreenAwake(false);
       _awakeTimer?.cancel();
       _awakeTimer = null;
     });

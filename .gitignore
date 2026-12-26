@@ -70,3 +70,7 @@ google_service_account.json
 
 # FVM Version Cache
 .fvm/
+
+# Local platform dependency overrides
+/pubspec_overrides.yaml
+/ohos/.vendor/

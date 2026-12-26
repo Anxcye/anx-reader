@@ -7,7 +7,7 @@ import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:anx_platform_plugins/database.dart';
 import 'package:uuid/uuid.dart';
 
 const _pendingKey = 'pendingStorageMigration';

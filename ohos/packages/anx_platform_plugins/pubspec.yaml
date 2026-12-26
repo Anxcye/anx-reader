@@ -1,0 +1,22 @@
+name: anx_platform_plugins
+description: HarmonyOS implementation of the common platform plugin bridge.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: '>=3.5.2 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  receive_sharing_intent:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_receive_sharing_intent.git
+      ref: a84746b45b69bb861335cd3708a188956cb5c415
+  wakelock_plus_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_wakelock_plus.git
+      path: wakelock_plus/ohos
+      ref: 38ef06d4678dbfdeed1619c00abca2a68e27c98c
+  share_plus: any
+  connectivity_plus: any
+  audioplayers: any
+  sqflite: any

@@ -11,9 +11,7 @@ import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
-// import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:anx_platform_plugins/database.dart';
 
 /// Database safe sync manager
 /// Provides safe database download, validation and recovery mechanisms

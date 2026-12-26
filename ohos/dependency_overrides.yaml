@@ -1,0 +1,191 @@
+# Native forks from the previously working HarmonyOS checkout, pinned by commit.
+# Overrides for uuid, web, and rxdart keep legacy plugin federation resolvable;
+# AOT is verified, native runtime compatibility still needs device tests.
+---
+dependency_overrides:
+  anx_platform_plugins:
+    path: ohos/packages/anx_platform_plugins
+  file_picker:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_file_picker
+      ref: b0379814d24abf242bbd9cf74c6d97d2dedc6d2a
+  path_provider:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages
+      path: packages/path_provider/path_provider
+      ref: c616a4054ea1fff0154d0e79d19847a4af42d6d3
+  sqflite:
+    git:
+      url: https://gitcode.com/Anxcye/flutter_sqflite
+      ref: 9b387fc8c84ff182d24131b9ab2fdd106d09c42c
+      path: sqflite
+  shared_preferences:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages
+      path: packages/shared_preferences/shared_preferences
+      ref: c616a4054ea1fff0154d0e79d19847a4af42d6d3
+  flutter_inappwebview:
+    git:
+      url: https://gitcode.com/Anxcye/flutter_inappwebview
+      ref: 9f5423bc29e27914c1059c9c6e30ac4c13cb20ed
+      path: flutter_inappwebview
+  permission_handler:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_permission_handler
+      path: permission_handler
+      ref: 453788b37d0ac41b5f8ed77ffcf1732c4849a883
+  flutter_file_dialog:
+    git:
+      url: https://github.com/Anxcye/flutter_file_dialog.git
+      ref: 5638def9696a5bb8a785f493704439833777611a
+  url_launcher:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages
+      path: packages/url_launcher/url_launcher
+      ref: c616a4054ea1fff0154d0e79d19847a4af42d6d3
+  share_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins
+      path: packages/share_plus/share_plus
+      ref: 0eb41c70f961f124a987b8de59c9a26ca919af17
+  device_info_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins
+      path: packages/device_info_plus/device_info_plus
+      ref: 0eb41c70f961f124a987b8de59c9a26ca919af17
+  audio_service:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_audio_service
+      path: audio_service
+      ref: 43be9f21aa33cde5a7855691a00ce52aa06014a7
+  audio_session:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audio_session
+      ref: d2ff09dfe4df3b366c19cca27562bdb413de20c7
+  connectivity_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins
+      path: packages/connectivity_plus/connectivity_plus
+      ref: 0eb41c70f961f124a987b8de59c9a26ca919af17
+  audioplayers:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      path: packages/audioplayers
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+  sqflite_common:
+    git:
+      url: https://gitcode.com/Anxcye/flutter_sqflite
+      ref: 9b387fc8c84ff182d24131b9ab2fdd106d09c42c
+      path: sqflite_common
+  flutter_inappwebview_platform_interface:
+    git:
+      url: https://gitcode.com/Anxcye/flutter_inappwebview
+      ref: 9f5423bc29e27914c1059c9c6e30ac4c13cb20ed
+      path: flutter_inappwebview_platform_interface
+  flutter_inappwebview_web:
+    git:
+      url: https://gitcode.com/Anxcye/flutter_inappwebview
+      ref: 9f5423bc29e27914c1059c9c6e30ac4c13cb20ed
+      path: flutter_inappwebview_web
+  flutter_inappwebview_ohos:
+    git:
+      url: https://gitcode.com/Anxcye/flutter_inappwebview
+      ref: 9f5423bc29e27914c1059c9c6e30ac4c13cb20ed
+      path: flutter_inappwebview_ohos
+  uuid: "^4.5.1"
+  http: "^1.3.0"
+  mime: "^2.0.0"
+  file: "^7.0.0"
+  web: 1.1.1
+  rxdart: "^0.28.0"
+  audio_service_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_audio_service.git
+      ref: 43be9f21aa33cde5a7855691a00ce52aa06014a7
+      path: audio_service_ohos
+  audioplayers_android:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+      path: packages/audioplayers_android
+  audioplayers_darwin:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+      path: packages/audioplayers_darwin
+  audioplayers_linux:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+      path: packages/audioplayers_linux
+  audioplayers_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+      path: packages/audioplayers_ohos
+  audioplayers_platform_interface:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+      path: packages/audioplayers_platform_interface
+  audioplayers_web:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+      path: packages/audioplayers_web
+  audioplayers_windows:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audioplayers.git
+      ref: 5b1f0f972b200b543b5ac27c46f8efba63662e12
+      path: packages/audioplayers_windows
+  flutter_inappwebview_android:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_inappwebview.git
+      ref: e1b1319d4dd067a6f1a555fee8f15c6c8858666b
+      path: flutter_inappwebview_android
+  flutter_inappwebview_internal_annotations:
+    git:
+      url: https://gitcode.com/Anxcye/flutter_inappwebview
+      ref: 9f5423bc29e27914c1059c9c6e30ac4c13cb20ed
+      path: dev_packages/flutter_inappwebview_internal_annotations
+  flutter_inappwebview_ios:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_inappwebview.git
+      ref: e1b1319d4dd067a6f1a555fee8f15c6c8858666b
+      path: flutter_inappwebview_ios
+  flutter_inappwebview_macos:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_inappwebview.git
+      ref: e1b1319d4dd067a6f1a555fee8f15c6c8858666b
+      path: flutter_inappwebview_macos
+  path_provider_ohos:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      ref: c616a4054ea1fff0154d0e79d19847a4af42d6d3
+      path: packages/path_provider/path_provider_ohos
+  permission_handler_ohos:
+    git:
+      url: https://gitee.com/openharmony-sig/flutter_permission_handler.git
+      ref: 1e7c80f0720aff742d9f1e08017e1753bcad76ef
+      path: permission_handler_ohos
+  share_plus_platform_interface:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins.git
+      ref: 0eb41c70f961f124a987b8de59c9a26ca919af17
+      path: packages/share_plus/share_plus_platform_interface
+  shared_preferences_ohos:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      ref: c616a4054ea1fff0154d0e79d19847a4af42d6d3
+      path: packages/shared_preferences/shared_preferences_ohos
+  url_launcher_ohos:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      ref: c616a4054ea1fff0154d0e79d19847a4af42d6d3
+      path: packages/url_launcher/url_launcher_ohos
+  flutter_math_fork:
+    git:
+      url: https://github.com/Anxcye/flutter_math.git
+      ref: 6176cb5151246d1003a13e8b1e5e50d3984994c9
+  mongol:
+    path: ohos/.vendor/mongol

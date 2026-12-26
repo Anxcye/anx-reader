@@ -1,7 +1,7 @@
 import 'package:anx_reader_ui/widgets/theme.dart' show readableAccent;
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:chinese_font_library/chinese_font_library.dart';
-import 'package:flex_color_scheme/flex_color_scheme.dart';
+import 'package:anx_platform_plugins/theme.dart';
 import 'package:flutter/material.dart';
 
 ThemeData colorSchema(
@@ -61,24 +61,8 @@ ThemeData colorSchema(
             ),
         };
 
-  ThemeData themeData = isEinkMode
-      ? FlexThemeData.light(
-          useMaterial3: true,
-          swapLegacyOnMaterial3: true,
-          colorScheme: colorScheme)
-      : switch (brightness) {
-          Brightness.light => FlexThemeData.light(
-              useMaterial3: true,
-              swapLegacyOnMaterial3: true,
-              colorScheme: colorScheme,
-            ),
-          Brightness.dark => FlexThemeData.dark(
-              useMaterial3: true,
-              swapLegacyOnMaterial3: true,
-              darkIsTrueBlack: prefsNotifier.trueDarkMode,
-              colorScheme: colorScheme,
-            )
-        };
+  final themeData =
+      baseReaderTheme(colorScheme, trueDarkMode: prefsNotifier.trueDarkMode);
 
   final radius = BorderRadius.circular(prefsNotifier.componentRadius);
   final panel = isEinkMode
