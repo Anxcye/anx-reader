@@ -9,6 +9,7 @@
 - Feat(notes): Export and import annotations for individual books as JSON. Book matching uses MD5, title, and author so notes can move between devices (#898, #911)
 - Feat(search): Add in-app search results with configurable search engine and display modes (#894)
 - Feat(linux): Download Linux AppImage and tar.gz packages with the CEF reader (#952)
+- Ci(harmonyos): Build signed HarmonyOS ARM64 Alpha packages from the shared source, with verification of the existing release signing identity
 - Fix(ui): Keep sync actions visible and use consistent Liquid Glass, Soft Glass, and e-ink materials in AI history and reading drawers
 - Fix(ui): Restore page-turn controls, statistics detail text and folder scrolling, and keep bottom sheet actions clear of the home indicator
 - Improve(ui): Refine AI chat, shelf sorting and book actions, note shortcuts and excerpt sharing
@@ -80,6 +81,9 @@
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
+- Feat(ui): 默认启用 Liquid Glass，高级材质、墨水屏和动效独立设置，修复圆角滑块松手回弹
+- Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
+- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）
 - Feat(reader): PDF 等固定版式书籍新增单页、双页、连续滚动和缩放，并修复渲染错误与阅读位置恢复 (#991) 感谢 @Serprogramming
@@ -87,9 +91,7 @@
 - Feat(notes): 支持按书以 JSON 导入和导出批注。通过文件 MD5、书名和作者匹配，便于在不同设备间迁移 (#898, #911)
 - Feat(search): 支持应用内搜索结果显示，可配置搜索引擎和显示方式 (#894)
 - Feat(linux): 新增 Linux AppImage 和 tar.gz 安装包，内置 CEF 阅读器 (#952)
-- Feat(ui): 默认启用 Liquid Glass，高级材质、墨水屏和动效独立设置，修复圆角滑块松手回弹
-- Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
-- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
+- Ci(harmonyos): 鸿蒙 ARM64 Alpha 与其他平台使用统一源码构建，沿用并验证现有发布签名
 - Fix(ui): 修复同步按钮裁切，并统一 AI 历史、阅读目录抽屉的 Liquid Glass、Soft Glass 与墨水屏材质
 - Fix(ui): 恢复翻页方式选择、统计详情文字样式和书架文件夹滚动，修复底部面板安全区和手柄背景
 - Improve(ui): 优化 AI 对话、书架排序和书籍操作栏，简化笔记侧滑操作与摘录分享选项

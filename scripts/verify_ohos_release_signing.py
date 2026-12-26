@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signed package verification only; never publishes or retains signing material."""
+"""Verify release signatures and stage only trusted Alpha HAPs for distribution."""
 
 import base64
 import hashlib
@@ -9,6 +9,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import ssl
+import shutil
 import socket
 import stat
 import subprocess
@@ -128,7 +129,8 @@ def confirm_hap_identity(archive, version, build):
     require(archive.testzip() is None, "Signed package ZIP integrity check failed")
     info = json.loads(archive.read("module.json"))["app"]
     require(info["bundleName"] == EXPECTED_BUNDLE and info["versionName"] == version
-            and info["versionCode"] == build, "Signed package application identity mismatch")
+            and info["versionCode"] == build and info.get("debug") is False,
+            "Signed package application identity mismatch")
     with archive.open("libs/arm64-v8a/libapp.so") as lib:
         head = lib.read(20)
     require(head[:6] == b"\x7fELF\x02\x01" and head[18:20] == b"\xb7\x00",
@@ -162,7 +164,7 @@ def verify_signed_package(package, jar, temp, version, build, kind):
 
 def cleanup_packages(root):
     # Only disposable CI outputs; do not search source, dependencies, or the
-    # developer's Mac. Signed packages are NEVER uploaded by this workflow.
+    # developer's Mac. Only an explicitly staged and verified Alpha HAP is published.
     for directory in (root / "build/ohos", root / "ohos/build",
                       root / "ohos/entry/build"):
         for extension in ("*.hap", "*.app"):
@@ -174,12 +176,17 @@ def cleanup_packages(root):
 def main():
     # Explicitly refuse local use and arbitrary refs/events.
     root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    event = os.getenv("GITHUB_EVENT_NAME")
+    ref = os.getenv("GITHUB_REF")
+    tag = os.getenv("GITHUB_REF_NAME", "")
+    alpha = re.fullmatch(r"v([0-9]+\.[0-9]+\.[0-9]+)-alpha\.[0-9]+", tag)
+    is_alpha = event == "push" and alpha is not None and ref == f"refs/tags/{tag}"
+    is_manual = event == "workflow_dispatch" and ref == "refs/heads/develop"
     require(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("CI") == "true"
             and os.getenv("GITHUB_REPOSITORY") == "Anxcye/anx-reader"
             and os.getenv("GITHUB_ACTOR") == "Anxcye"
             and os.getenv("GITHUB_TRIGGERING_ACTOR") == "Anxcye"
-            and os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
-            and os.getenv("GITHUB_REF") == "refs/heads/develop"
+            and (is_manual or is_alpha)
             and root == Path.cwd().resolve() and os.getuid() != 0,
             "Signing verification is restricted to owner-triggered trusted CI")
     # This network namespace must have only loopback, not a route outside CI.
@@ -190,6 +197,7 @@ def main():
                       (root / "pubspec.yaml").read_text(), re.M)
     require(match is not None, "Unrecognized application version")
     version, build = match.group(1), int(match.group(2))
+    require(not is_alpha or alpha.group(1) == version, "Alpha tag and package version mismatch")
     profile = root / "ohos/build-profile.json5"
     require(not profile.is_symlink() and profile.is_file(), "Expected disposable build profile")
     require(subprocess.run(["git", "check-ignore", "-q", str(profile)], cwd=root).returncode == 0,
@@ -220,10 +228,22 @@ def main():
             require(len(haps) == 1 and len(apps) == 1, "Expected one signed HAP and APP")
             verify_signed_package(haps[0], jar, temp, version, build, "HAP")
             verify_signed_package(apps[0], jar, temp, version, build, "APP")
+            if is_alpha:
+                # Both outputs have passed official signature verification before staging.
+                # Only the HAP is authorized for Alpha distribution; never stage the APP.
+                staging = Path(os.environ["RUNNER_TEMP"]) / "ohos-verified-alpha"
+                staging.mkdir(mode=0o700, exist_ok=False)
+                destination = staging / f"AnxReader-{tag}-harmonyos-arm64-signed.hap"
+                shutil.copyfile(haps[0], destination)
+                require(sha256(destination) == sha256(haps[0]), "Staged HAP checksum mismatch")
+                print(f"Verified signed Alpha HAP staged: {destination.name}")
     finally:
         profile.write_bytes(original)
         cleanup_packages(root)
-    print("Signature validation passed; credentials, signed packages and restricted logs removed.")
+    if is_alpha:
+        print("Signature validation passed; only verified HAP retained for Alpha artifact. APP, credentials and restricted logs removed.")
+    else:
+        print("Signature validation passed; credentials, signed packages and restricted logs removed.")
 
 
 if __name__ == "__main__":
