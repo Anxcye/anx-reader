@@ -176,10 +176,12 @@ def main():
     root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
     require(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("CI") == "true"
             and os.getenv("GITHUB_REPOSITORY") == "Anxcye/anx-reader"
+            and os.getenv("GITHUB_ACTOR") == "Anxcye"
+            and os.getenv("GITHUB_TRIGGERING_ACTOR") == "Anxcye"
             and os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
             and os.getenv("GITHUB_REF") == "refs/heads/develop"
             and root == Path.cwd().resolve() and os.getuid() != 0,
-            "Signing verification is restricted to trusted manual CI")
+            "Signing verification is restricted to owner-triggered trusted CI")
     # This network namespace must have only loopback, not a route outside CI.
     require({name for _, name in socket.if_nameindex()} == {"lo"},
             "Signing requires a network-isolated process")

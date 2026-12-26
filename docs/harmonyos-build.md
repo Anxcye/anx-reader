@@ -112,8 +112,10 @@ before distribution.
 
 The maintainer can manually run **Verify HarmonyOS release signing (private
 test)** on develop. It uses the dedicated `harmonyos-signing` Actions
-Environment with a required maintainer review; the public unsigned companion
-workflow never receives the release signing material. No release tag, store
+Environment restricted to develop. The owner must be both the dispatch and
+rerun actor, so this owner-triggered test starts automatically without a second
+manual approval. The public unsigned companion workflow never receives release
+signing material. No release tag, store
 upload, or signed artifact publication is triggered by the test.
 
 The environment's signing bundle transports only the existing release

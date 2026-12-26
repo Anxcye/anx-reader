@@ -1,7 +1,7 @@
 name: Verify HarmonyOS release signing (private test)
 
 # This is intentionally separate from unsigned builds and standard releases.
-# The protected environment requires the maintainer to approve this test.
+# The dedicated environment is restricted to develop; only the owner can dispatch or rerun.
 on:
   workflow_dispatch:
 
@@ -14,7 +14,10 @@ concurrency:
 
 jobs:
   preflight:
-    if: github.repository == 'Anxcye/anx-reader' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    if: >-
+      github.repository == 'Anxcye/anx-reader' &&
+      github.actor == 'Anxcye' && github.triggering_actor == 'Anxcye' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
@@ -29,7 +32,10 @@ jobs:
 
   signing-verification:
     needs: preflight
-    if: github.repository == 'Anxcye/anx-reader' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    if: >-
+      github.repository == 'Anxcye/anx-reader' &&
+      github.actor == 'Anxcye' && github.triggering_actor == 'Anxcye' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
     environment:
       name: harmonyos-signing
     runs-on: ubuntu-22.04
@@ -39,10 +45,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify approved source ref
+      - name: Verify owner and trusted source ref
         shell: bash
         run: |
           set -euo pipefail
+          test "$GITHUB_ACTOR" = Anxcye
+          test "$GITHUB_TRIGGERING_ACTOR" = Anxcye
           test "$GITHUB_REF" = refs/heads/develop
           git merge-base --is-ancestor HEAD refs/remotes/origin/develop
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
