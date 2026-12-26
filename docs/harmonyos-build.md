@@ -62,7 +62,8 @@ The AOT stage runs
 `dart pub get --enforce-lockfile` with `FLUTTER_ROOT` set to the pinned OH
 Flutter SDK, because `flutter pub get` also tries to regenerate native Hvigor
 files and requires DevEco. The AOT target generates the Dart plugin registrant;
-full packaging still regenerates the native files using DevEco. This is a compile
+full packaging still regenerates the native files using DevEco. Transient network
+errors in the locked dependency fetch are retried up to three attempts. This is a compile
 diagnostic only, **not** a HAP or installable package. Select `package`
 (default) to continue with Huawei's official Linux x64 Command Line Tools.
 

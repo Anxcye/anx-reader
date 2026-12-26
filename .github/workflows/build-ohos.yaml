@@ -55,12 +55,17 @@ jobs:
           # flutter pub get regenerates native Hvigor files, requiring DevEco.
           # Dart pub resolves the same Flutter graph without that native step;
           # the AOT build target generates its Dart plugin registrant itself.
-          if [[ -f ohos/pubspec.lock ]]; then
-            cp ohos/pubspec.lock pubspec.lock
-            dart pub get --enforce-lockfile 2>&1 | tee build/ohos-logs/pub-get.txt
-          else
-            dart pub get 2>&1 | tee build/ohos-logs/pub-get.txt
-          fi
+          cp ohos/pubspec.lock pubspec.lock
+          for attempt in 1 2 3; do
+            if dart pub get --enforce-lockfile 2>&1 | tee "build/ohos-logs/pub-get-$attempt.txt"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]] || ! grep -Eiq 'Git error|SocketException|connection reset|connection closed|TLS|HTTP error' "build/ohos-logs/pub-get-$attempt.txt"; then
+              exit 1
+            fi
+            echo "::warning::Temporary dependency download failure; retrying pinned resolution"
+            sleep $((10 * attempt))
+          done
           flutter gen-l10n
           dart run build_runner build --delete-conflicting-outputs 2>&1 | tee build/ohos-logs/generate.txt
           flutter analyze lib --no-pub --no-fatal-infos --no-fatal-warnings 2>&1 | tee build/ohos-logs/analyze.txt
