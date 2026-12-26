@@ -107,3 +107,33 @@ No signing or store upload is configured. The old OHOS store onboarding
 consent and AI restriction are preserved; the expired historical trial-page
 marketing text is not republished. Review all store policy and product plans
 before distribution.
+
+## Protected release signing verification (manual only)
+
+The maintainer can manually run **Verify HarmonyOS release signing (private
+test)** on develop. It uses the dedicated `harmonyos-signing` Actions
+Environment with a required maintainer review; the public unsigned companion
+workflow never receives the release signing material. No release tag, store
+upload, or signed artifact publication is triggered by the test.
+
+The environment's signing bundle transports only the existing release
+keystore, release certificate, AppGallery provisioning profile, DevEco
+encrypted signing configuration, and matching `material` directory.
+It is not committed, cached, or logged. The test verifies the pinned API26
+DevEco archive, prepares and builds unsigned first without the signing Secret,
+then demonstrates that the cached build works offline. The signing step runs
+unprivileged in an isolated network namespace, restores signing inputs in a
+restricted temporary directory, and invokes DevEco through the Flutter OH
+build commands. It validates both signed HAP and signed APP using the official
+`hap-sign-tool.jar verify-app`, including the expected prior-release
+certificate fingerprint, provisioning profile checksum, app bundle/build
+identity, and ARM64 library. Only non-sensitive verification results and
+package hashes are printed; signed packages, material and raw signing logs
+are discarded. A failed verification does not change the unsigned build or
+standard release workflows.
+
+Keep the current release identity; do not replace keys automatically or add
+a signing secret to the repository-wide scope. If the certificate/profile
+is renewed, separately verify the current AppGallery settings and update the
+pinned public metadata. Signed publication, automatic stable-tag signing
+and device installation are separate follow-up steps.

@@ -1,0 +1,126 @@
+name: Verify HarmonyOS release signing (private test)
+
+# This is intentionally separate from unsigned builds and standard releases.
+# The protected environment requires the maintainer to approve this test.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ohos-release-signing-test
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.repository == 'Anxcye/anx-reader' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Check runner supports network-isolated unprivileged signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n unshare --net --fork --kill-child /bin/bash -c '
+            /usr/sbin/ip link set lo up
+            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --init-groups --no-new-privs /usr/bin/python3 -c "import os,socket; assert os.getuid()!=0 and {name for _,name in socket.if_nameindex()}=={\"lo\"}; print(\"Offline unprivileged execution verified\")"
+          ' anx-ohos-preflight "$(id -u)" "$(id -g)"
+
+  signing-verification:
+    needs: preflight
+    if: github.repository == 'Anxcye/anx-reader' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    environment:
+      name: harmonyos-signing
+    runs-on: ubuntu-22.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify approved source ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/develop
+          git merge-base --is-ancestor HEAD refs/remotes/origin/develop
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install pinned Flutter for HarmonyOS (no signing credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < .github/flutter-ohos-version)
+          revision=$(tr -d '[:space:]' < .github/flutter-ohos-revision)
+          git clone --depth 1 --branch "$version" https://gitcode.com/CPF-Flutter/flutter_flutter.git "$RUNNER_TEMP/flutter-ohos"
+          test "$(git -C "$RUNNER_TEMP/flutter-ohos" rev-parse HEAD)" = "$revision"
+          echo "$RUNNER_TEMP/flutter-ohos/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter-ohos" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified official DevEco Command Line Tools
+        shell: bash
+        env:
+          DEVECO_TOOLS_URL: ${{ secrets.DEVECO_COMMAND_LINE_TOOLS_URL }}
+          DEVECO_TOOLS_SHA256: ${{ vars.DEVECO_COMMAND_LINE_TOOLS_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ -n "$DEVECO_TOOLS_URL" && "$DEVECO_TOOLS_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev unzip
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 "$DEVECO_TOOLS_URL" -o "$RUNNER_TEMP/deveco.zip"
+          echo "$DEVECO_TOOLS_SHA256  $RUNNER_TEMP/deveco.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/deveco.zip" -d "$RUNNER_TEMP/deveco"
+          clt="$RUNNER_TEMP/deveco/command-line-tools"
+          test -d "$clt/sdk/default/openharmony"
+          python3 - "$clt/sdk/default/sdk-pkg.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))["data"]
+          api = int(str(data["apiVersion"]).split(".")[0])
+          assert api == 26
+          print("Verified API26 DevEco toolchain")
+          PY
+          printf '%s\n' "DEVECO_SDK_HOME=$clt/sdk" "HOS_SDK_HOME=$clt/sdk" >> "$GITHUB_ENV"
+          for dir in bin tools/node/bin tool/node/bin tools/ohpm/bin ohpm/bin tools/hvigor/bin hvigor/bin sdk/default/openharmony/toolchains; do
+            if [[ -d "$clt/$dir" ]]; then echo "$clt/$dir" >> "$GITHUB_PATH"; fi
+          done
+      - name: Prepare and build unsigned source before loading signing Secret
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter precache --ohos --universal
+          test -d "$FLUTTER_ROOT/bin/cache/pkg/sky_engine"
+          ruby scripts/prepare_ohos.rb
+          cp ohos/pubspec.lock pubspec.lock
+          for attempt in 1 2 3; do
+            if dart pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/ohos-pub-$attempt.txt"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]] || ! grep -Eiq 'Git error|SocketException|connection reset|connection closed|TLS|HTTP error' "$RUNNER_TEMP/ohos-pub-$attempt.txt"; then
+              exit 1
+            fi
+            sleep $((10 * attempt))
+          done
+          bash scripts/build_ohos.sh
+      - name: Demonstrate offline compilation with cached unsigned dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/run_ohos_offline.sh flutter --no-version-check build hap --release --no-pub --no-codesign --target-platform=ohos-arm64 --dart-define=isOhosStore=true
+      - name: Sign and verify HAP and APP offline; never upload signed output
+        shell: bash
+        env:
+          OHOS_RELEASE_SIGNING_BUNDLE_B64: ${{ secrets.OHOS_RELEASE_SIGNING_BUNDLE_B64 }}
+        run: |
+          set +x
+          set -euo pipefail
+          bundle="$OHOS_RELEASE_SIGNING_BUNDLE_B64"
+          unset OHOS_RELEASE_SIGNING_BUNDLE_B64
+          test -n "$bundle"
+          printf '%s' "$bundle" | bash scripts/run_ohos_offline.sh python3 scripts/verify_ohos_release_signing.py
+          unset bundle
