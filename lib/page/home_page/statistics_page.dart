@@ -11,15 +11,17 @@ import 'package:anx_reader/utils/date/week_of_year.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:anx_reader/widgets/common/container/outlined_container.dart';
+import 'package:anx_reader/widgets/common/reader_progress.dart';
+import 'package:anx_reader/widgets/common/reader_swipe_row.dart';
 import 'package:anx_reader/widgets/hint/hint_banner.dart';
 import 'package:anx_reader/widgets/statistic/statistic_card.dart';
-import 'package:anx_reader/widgets/statistic/statistics_dashboard_title.dart';
 import 'package:anx_reader/widgets/statistic/statistics_dashboard.dart';
+import 'package:anx_reader/widgets/statistic/statistics_dashboard_title.dart';
 import 'package:anx_reader/widgets/tips/statistic_tips.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:anx_reader_ui/home_layouts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
 
 class StatisticPage extends StatefulWidget {
   const StatisticPage({super.key, this.controller});
@@ -152,25 +154,14 @@ class _DateBooksState extends ConsumerState<DateBooks> {
             ),
           );
         }
-        ActionPane actionPane = ActionPane(
-          motion: const StretchMotion(),
-          children: [
-            SlidableAction(
-              onPressed: (context) {
-                localSetState(() {
-                  deleteBookIds.add(bookId);
-                });
-              },
-              icon: Icons.delete,
-              label: L10n.of(context).commonDelete,
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            ),
-          ],
-        );
-        return Slidable(
+        return ReaderSwipeRow(
           key: ValueKey(bookId),
-          startActionPane: actionPane,
-          endActionPane: actionPane,
+          actions: [
+            ui.AnxMenuItem(L10n.of(context).commonDelete, ui.AnxGlyph.trash,
+                () {
+              localSetState(() => deleteBookIds.add(bookId));
+            }, destructive: true),
+          ],
           child: child,
         );
       });
@@ -313,11 +304,8 @@ class BookStatisticItem extends StatelessWidget {
                           Row(
                             children: [
                               Expanded(
-                                child: LinearProgressIndicator(
+                                child: ReaderProgress(
                                   value: snapshot.data!.readingPercentage,
-                                  backgroundColor: Colors.grey[300],
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Theme.of(context).colorScheme.primary),
                                 ),
                               ),
                               const SizedBox(width: 10),

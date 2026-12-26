@@ -1,40 +1,23 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 class BookshelfTips extends StatelessWidget {
   const BookshelfTips({super.key});
 
-  final TextStyle textStyleBig = const TextStyle(
-    fontSize: 20,
-    fontWeight: FontWeight.bold,
-  );
-  final TextStyle textStyle = const TextStyle(
-    fontSize: 15,
-  );
-
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text('(´。＿。｀)',
-              style: TextStyle(
-                  fontSize: 50,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey)),
-          const SizedBox(height: 50),
-          Text(
-            L10n.of(context).bookshelfTips_1,
-            style: textStyleBig,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            L10n.of(context).bookshelfTips_2,
-            style: textStyle,
-          ),
-        ],
-      ),
-    );
+    final l10n = L10n.of(context);
+    return ReaderComponentTheme.ensure(
+        context,
+        Center(
+            child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: ui.AnxStatusView(
+              title: l10n.bookshelfTips_1,
+              detail: l10n.bookshelfTips_2,
+              glyph: ui.AnxGlyph.shelf),
+        )));
   }
 }

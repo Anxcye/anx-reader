@@ -11,11 +11,11 @@ import 'package:anx_reader/utils/get_current_language_code.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/settings/service_config_form.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
 import 'package:anx_reader/widgets/settings/settings_tile.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class NarrateSettings extends ConsumerStatefulWidget {
@@ -78,10 +78,9 @@ class _NarrateSettingsState extends ConsumerState<NarrateSettings>
       AnxLog.severe('TTS Test Speak Error: $e');
       if (mounted) {
         final errorColor = Theme.of(context).colorScheme.error;
-        SmartDialog.show(
-          useSystem: true,
-          animationType: SmartAnimationType.centerFade_otherSlide,
-          builder: (dialogContext) => AlertDialog(
+        showReaderDialog(
+          context: context,
+          builder: (dialogContext) => ReaderDialog(
             title: Row(
               children: [
                 Icon(Icons.error, color: errorColor),
@@ -91,9 +90,10 @@ class _NarrateSettingsState extends ConsumerState<NarrateSettings>
             ),
             content: Text(e.toString()),
             actions: [
-              TextButton(
-                onPressed: () => SmartDialog.dismiss(),
-                child: Text(L10n.of(dialogContext).commonOk),
+              ReaderDialogAction(
+                primary: true,
+                onPressed: () => Navigator.pop(dialogContext),
+                label: L10n.of(dialogContext).commonOk,
               ),
             ],
           ),

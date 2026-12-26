@@ -139,7 +139,7 @@ ThemeData colorSchema(
         // #986: strip Material motion on e-ink to avoid ghosting / extra refreshes
         splashFactory: isEinkMode ? NoSplash.splashFactory : null,
         highlightColor: isEinkMode ? Colors.transparent : null,
-        pageTransitionsTheme: isEinkMode
+        pageTransitionsTheme: !motion
             ? PageTransitionsTheme(
                 builders: {
                   for (final platform in TargetPlatform.values)

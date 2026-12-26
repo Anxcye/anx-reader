@@ -5,10 +5,10 @@ import 'package:anx_reader/utils/app_version.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/markdown/styled_markdown.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Future<void> checkUpdate(bool manualCheck) async {
@@ -59,11 +59,11 @@ Future<void> checkUpdate(bool manualCheck) async {
     if (manualCheck) {
       Navigator.of(context).pop();
     }
-    SmartDialog.show(
+    showReaderDialog(
       builder: (BuildContext context) {
         final body =
             response.data['body'].toString().split('\n').skip(1).join('\n');
-        return AlertDialog(
+        return ReaderDialog(
           title: Text(L10n.of(context).commonNewVersion,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
@@ -75,27 +75,28 @@ ${L10n.of(context).updateCurrentVersion} $currentVersion\n
 $body'''),
           ),
           actions: <Widget>[
-            TextButton(
+            ReaderDialogAction(
               onPressed: () {
-                SmartDialog.dismiss();
+                Navigator.pop(context);
               },
-              child: Text(L10n.of(context).commonCancel),
+              label: L10n.of(context).commonCancel,
             ),
-            TextButton(
+            ReaderDialogAction(
               onPressed: () {
                 launchUrl(
                     Uri.parse(
                         'https://github.com/Anxcye/anx-reader/releases/latest'),
                     mode: LaunchMode.externalApplication);
               },
-              child: Text(L10n.of(context).updateViaGithub),
+              label: L10n.of(context).updateViaGithub,
             ),
-            TextButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () {
                 launchUrl(Uri.parse('https://anx.anxcye.com/download'),
                     mode: LaunchMode.externalApplication);
               },
-              child: Text(L10n.of(context).updateViaOfficialWebsite),
+              label: L10n.of(context).updateViaOfficialWebsite,
             ),
           ],
         );

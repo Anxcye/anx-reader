@@ -1,24 +1,26 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
-import 'package:anx_reader/enums/ai_prompts.dart';
 import 'package:anx_reader/enums/ai_chat_display_mode.dart';
 import 'package:anx_reader/enums/ai_panel_position.dart';
+import 'package:anx_reader/enums/ai_prompts.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/settings_page/ai_provider_list_page.dart';
 import 'package:anx_reader/providers/ai_cache_count.dart';
 import 'package:anx_reader/providers/ai_providers.dart';
 import 'package:anx_reader/providers/user_prompts.dart';
 import 'package:anx_reader/service/ai/tools/ai_tool_registry.dart';
+import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
 import 'package:anx_reader/widgets/settings/settings_tile.dart';
 import 'package:anx_reader/widgets/settings/settings_title.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:anx_reader/utils/toast/common.dart';
 
 class AISettings extends ConsumerStatefulWidget {
   const AISettings({super.key});
@@ -96,78 +98,13 @@ class _AISettingsState extends ConsumerState<AISettings> {
           return SettingsTile.navigation(
             title: Text(prompts[index]["title"]),
             onPressed: (context) {
-              SmartDialog.show(builder: (context) {
-                final controller = TextEditingController(
-                  text: Prefs().getAiPrompt(
-                    AiPrompts.values[index],
-                  ),
-                );
-
-                return AlertDialog(
-                  title: Text(L10n.of(context).commonEdit),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        maxLines: 10,
-                        controller: controller,
-                        decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      Wrap(
-                        children: [
-                          for (var variable in prompts[index]["variables"])
-                            TextButton(
-                              onPressed: () {
-                                // insert the variables at the cursor
-                                if (controller.selection.start == -1 ||
-                                    controller.selection.end == -1) {
-                                  return;
-                                }
-
-                                TextSelection.fromPosition(
-                                  TextPosition(
-                                    offset: controller.selection.start,
-                                  ),
-                                );
-
-                                controller.text = controller.text.replaceRange(
-                                  controller.selection.start,
-                                  controller.selection.end,
-                                  '{{$variable}}',
-                                );
-                              },
-                              child: Text(
-                                '{{$variable}}',
-                              ),
-                            ),
-                        ],
-                      )
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () {
-                        Prefs().deleteAiPrompt(AiPrompts.values[index]);
-                        controller.text = Prefs().getAiPrompt(
-                          AiPrompts.values[index],
-                        );
-                      },
-                      child: Text(L10n.of(context).commonReset),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Prefs().saveAiPrompt(
-                          AiPrompts.values[index],
-                          controller.text,
-                        );
-                      },
-                      child: Text(L10n.of(context).commonSave),
-                    ),
-                  ],
-                );
-              });
+              final prompt = prompts[index];
+              showPromptEditor(
+                context,
+                prompt: prompt['identifier'] as AiPrompts,
+                title: prompt['title'] as String,
+                variables: List<String>.from(prompt['variables']),
+              );
             },
           );
         },
@@ -291,12 +228,12 @@ class _AISettingsState extends ConsumerState<AISettings> {
                 children: [
                   Text(Prefs().maxAiCacheCount.toString()),
                   Expanded(
-                    child: Slider(
+                    child: ReaderSlider(
                       value: Prefs().maxAiCacheCount.toDouble(),
                       min: 0,
                       max: 1000,
                       divisions: 100,
-                      label: Prefs().maxAiCacheCount.toString(),
+                      label: L10n.of(context).settingsAiCacheSize,
                       onChanged: (value) {
                         Prefs().maxAiCacheCount = value.toInt();
                         setState(() {});
@@ -310,22 +247,24 @@ class _AISettingsState extends ConsumerState<AISettings> {
           SettingsTile.navigation(
               title: Text(L10n.of(context).settingsAiCacheClear),
               onPressed: (context) {
-                SmartDialog.show(
-                  builder: (context) => AlertDialog(
+                showReaderDialog(
+                  context: context,
+                  builder: (context) => ReaderDialog(
                     title: Text(L10n.of(context).commonConfirm),
                     actions: [
-                      TextButton(
+                      ReaderDialogAction(
                         onPressed: () {
-                          SmartDialog.dismiss();
+                          Navigator.pop(context);
                         },
-                        child: Text(L10n.of(context).commonCancel),
+                        label: L10n.of(context).commonCancel,
                       ),
-                      TextButton(
+                      ReaderDialogAction(
+                        primary: true,
                         onPressed: () {
                           ref.read(aiCacheCountProvider.notifier).clearCache();
-                          SmartDialog.dismiss();
+                          Navigator.pop(context);
                         },
-                        child: Text(L10n.of(context).commonConfirm),
+                        label: L10n.of(context).commonConfirm,
                       ),
                     ],
                   ),
@@ -698,53 +637,40 @@ class _AISettingsState extends ConsumerState<AISettings> {
 
   void _showAddPromptDialog() {
     final notifier = ref.read(userPromptsProvider.notifier);
-    final nameController = TextEditingController();
-    final contentController = TextEditingController();
+    var name = '';
+    var content = '';
 
-    SmartDialog.show(
-      builder: (context) => AlertDialog(
+    showReaderDialog(
+      context: context,
+      builder: (context) => ReaderDialog(
         title: Text(L10n.of(context).settingsAiUserPromptsAdd),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: L10n.of(context).settingsAiUserPromptsName,
-                  border: const OutlineInputBorder(),
-                ),
-                maxLength: 50,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: contentController,
-                decoration: InputDecoration(
-                  labelText: L10n.of(context).settingsAiUserPromptsContent,
-                  border: const OutlineInputBorder(),
-                  alignLabelWithHint: true,
-                ),
-                maxLines: 8,
-                minLines: 5,
-                maxLength: 2000,
-              ),
-            ],
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ui.AnxTextFormField(
+              label: L10n.of(context).settingsAiUserPromptsName,
+              maxLength: 50,
+              onChanged: (value) => name = value.trim(),
+            ),
+            const SizedBox(height: 12),
+            ui.AnxTextFormField(
+              label: L10n.of(context).settingsAiUserPromptsContent,
+              maxLines: 6,
+              maxLength: 2000,
+              onChanged: (value) => content = value.trim(),
+            ),
+          ],
         ),
         actions: [
-          TextButton(
+          ReaderDialogAction(
             onPressed: () {
-              SmartDialog.dismiss();
-              nameController.dispose();
-              contentController.dispose();
+              Navigator.pop(context);
             },
-            child: Text(L10n.of(context).commonCancel),
+            label: L10n.of(context).commonCancel,
           ),
-          TextButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: () {
-              final name = nameController.text.trim();
-              final content = contentController.text.trim();
-
               if (name.isEmpty || content.isEmpty) {
                 AnxToast.show(L10n.of(context).commonInputCannotBeEmpty);
                 return;
@@ -752,18 +678,75 @@ class _AISettingsState extends ConsumerState<AISettings> {
 
               notifier.addPrompt(name: name, content: content);
 
-              SmartDialog.dismiss();
-              nameController.dispose();
-              contentController.dispose();
+              Navigator.pop(context);
 
               AnxToast.show(L10n.of(context).commonAddSuccess);
             },
-            child: Text(L10n.of(context).commonConfirm),
+            label: L10n.of(context).commonConfirm,
           ),
         ],
       ),
     );
   }
+}
+
+Future<void> showPromptEditor(
+  BuildContext context, {
+  required AiPrompts prompt,
+  required String title,
+  required List<String> variables,
+}) {
+  final field = GlobalKey<ui.AnxTextFormFieldState>();
+  final initial = Prefs().getAiPrompt(prompt);
+  final l10n = L10n.of(context);
+  return showReaderDialog<void>(
+    context: context,
+    builder: (context) => ReaderDialog(
+      title: Text(title),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ui.AnxTextFormField(
+            key: field,
+            label: l10n.settingsAiUserPromptsContent,
+            maxLines: 8,
+            initialValue: initial,
+          ),
+          if (variables.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final variable in variables)
+                ui.AnxButton(
+                  label: '{{$variable}}',
+                  style: ui.AnxButtonStyle.secondary,
+                  onTap: () => field.currentState?.insertText('{{$variable}}'),
+                ),
+            ]),
+          ],
+        ],
+      ),
+      actions: [
+        ReaderDialogAction(
+          label: l10n.commonReset,
+          onPressed: () => field.currentState?.didChange(prompt.getPrompt()),
+        ),
+        ReaderDialogAction(
+          primary: true,
+          label: l10n.commonSave,
+          onPressed: () {
+            final text = field.currentState?.value ?? initial;
+            if (text == prompt.getPrompt()) {
+              Prefs().deleteAiPrompt(prompt);
+            } else {
+              Prefs().saveAiPrompt(prompt, text);
+            }
+            Navigator.pop(context);
+          },
+        ),
+      ],
+    ),
+  );
 }
 
 class _AiRpmTile extends StatefulWidget {

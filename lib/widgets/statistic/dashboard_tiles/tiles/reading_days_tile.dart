@@ -30,8 +30,7 @@ class ReadingDaysTile extends StatisticsDashboardTileBase {
 
     return AsyncSkeletonWrapper<int>(
       asyncValue: asyncValue,
-      mock: 28,
-      builder: (count, _) => DashboardMiniMetric(
+      builder: (count) => DashboardMiniMetric(
         value: count,
         label: l10nLocal.tileReadingDaysUnit,
         icon: metadata.icon,

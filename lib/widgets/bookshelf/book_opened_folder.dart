@@ -4,6 +4,7 @@ import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/providers/book_list.dart';
 import 'package:anx_reader/providers/tb_groups.dart';
 import 'package:anx_reader/widgets/bookshelf/book_item.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,7 +69,8 @@ class _BookOpenedFolderState extends ConsumerState<BookOpenedFolder> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return ReaderDialog(
+      maxWidth: 720,
       title: isEditingName
           ? Row(
               children: [

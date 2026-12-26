@@ -1,5 +1,4 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/providers/random_highlight_provider.dart';
 import 'package:anx_reader/utils/date/relative_time_formatter.dart';
 import 'package:anx_reader/widgets/common/async_skeleton_wrapper.dart';
@@ -35,7 +34,7 @@ class RandomHighlightTile extends StatisticsDashboardTileBase {
     final asyncValue = ref.watch(randomHighlightProvider);
     return AsyncSkeletonWrapper<RandomHighlightData?>(
       asyncValue: asyncValue,
-      builder: (data, _) {
+      builder: (data) {
         if (data == null) {
           return _EmptyHighlight(
             onRefresh: () =>
@@ -47,18 +46,6 @@ class RandomHighlightTile extends StatisticsDashboardTileBase {
           onRefresh: () => ref.read(randomHighlightProvider.notifier).refresh(),
         );
       },
-      mock: RandomHighlightData(
-        note: BookNote(
-          bookId: -1,
-          content: 'Stay hungry, stay foolish.',
-          cfi: '',
-          chapter: 'Mock chapter',
-          type: 'highlight',
-          color: '000000',
-          updateTime: DateTime.now(),
-        ),
-        book: null,
-      ),
     );
   }
 }

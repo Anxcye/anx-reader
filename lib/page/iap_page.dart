@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_progress.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/iap_state.dart';
 import 'package:anx_reader/service/iap/iap_service.dart';
@@ -313,11 +314,9 @@ class IAPPage extends ConsumerWidget {
             if (state.status == IAPStatus.trial)
               Padding(
                 padding: const EdgeInsets.only(top: 8.0),
-                child: LinearProgressIndicator(
+                child: ReaderProgress(
+                  label: L10n.of(context).iapStatusTrial,
                   value: state.trialDaysLeft / IAPService.kTrialDays,
-                  backgroundColor: Colors.grey.shade300,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                      Theme.of(context).primaryColor),
                 ),
               ),
           ],

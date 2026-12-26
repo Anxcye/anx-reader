@@ -1,7 +1,8 @@
 import 'package:anx_reader/enums/sync_protocol.dart';
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/service/sync/sync_connection_tester.dart';
-import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 
 class SyncTestHelper {
@@ -13,40 +14,20 @@ class SyncTestHelper {
     VoidCallback? onTestStart,
     Function(bool success, String message)? onTestComplete,
   }) async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        content: Row(
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 20),
-            Text(L10n.of(context).testingConnection),
-          ],
-        ),
-      ),
-    );
-
     onTestStart?.call();
 
     try {
-      final result = await SyncConnectionTester.testConnection(
-        protocol: protocol,
-        config: config,
+      final result = await withReaderLoading(
+        context: context,
+        label: L10n.of(context).testingConnection,
+        run: () => SyncConnectionTester.testConnection(
+            protocol: protocol, config: config),
       );
-
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
 
       _showTestResult(navigatorKey.currentContext!, result);
 
       onTestComplete?.call(result.isSuccess, result.message);
     } catch (e) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
-
       final result = SyncTestResult.failure(
           L10n.of(navigatorKey.currentContext!)
                   .unknownErrorWhenTestingConnection +
@@ -65,40 +46,20 @@ class SyncTestHelper {
     VoidCallback? onTestStart,
     Function(bool success, String message)? onTestComplete,
   }) async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        content: Row(
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 20),
-            Text(L10n.of(context).testingConnection),
-          ],
-        ),
-      ),
-    );
-
     onTestStart?.call();
 
     try {
-      final result = await SyncConnectionTester.testFullConnection(
-        protocol: protocol,
-        config: config,
+      final result = await withReaderLoading(
+        context: context,
+        label: L10n.of(context).testingConnection,
+        run: () => SyncConnectionTester.testFullConnection(
+            protocol: protocol, config: config),
       );
-
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
 
       _showTestResult(navigatorKey.currentContext!, result);
 
       onTestComplete?.call(result.isSuccess, result.message);
     } catch (e) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
-
       final result = SyncTestResult.failure(
           L10n.of(navigatorKey.currentContext!)
                   .unknownErrorWhenTestingConnection +
@@ -111,9 +72,9 @@ class SyncTestHelper {
 
   static void _showTestResult(BuildContext context, SyncTestResult result) {
     if (result.isSuccess) {
-      showDialog(
+      showReaderDialog(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => ReaderDialog(
           title: Row(
             children: [
               const Icon(Icons.check_circle, color: Colors.green),
@@ -123,17 +84,18 @@ class SyncTestHelper {
           ),
           content: Text(result.message),
           actions: [
-            TextButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(L10n.of(context).commonOk),
+              label: L10n.of(context).commonOk,
             ),
           ],
         ),
       );
     } else {
-      showDialog(
+      showReaderDialog(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => ReaderDialog(
           title: Row(
             children: [
               const Icon(Icons.error, color: Colors.red),
@@ -143,9 +105,10 @@ class SyncTestHelper {
           ),
           content: Text(result.message),
           actions: [
-            TextButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(L10n.of(context).commonOk),
+              label: L10n.of(context).commonOk,
             ),
           ],
         ),

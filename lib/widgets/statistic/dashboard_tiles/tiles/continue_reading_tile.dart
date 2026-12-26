@@ -5,6 +5,7 @@ import 'package:anx_reader/service/book.dart';
 import 'package:anx_reader/utils/date/relative_time_formatter.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/common/async_skeleton_wrapper.dart';
+import 'package:anx_reader/widgets/common/reader_progress.dart';
 import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_base.dart';
 import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_metadata.dart';
 import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_registry.dart';
@@ -41,11 +42,7 @@ class ContinueReadingTile extends StatisticsDashboardTileBase {
 
     return AsyncSkeletonWrapper<LastReadBookData?>(
       asyncValue: asyncValue,
-      mock: LastReadBookData(
-        book: Book.mock(),
-        lastReadDate: DateTime.now(),
-      ),
-      builder: (data, _) {
+      builder: (data) {
         if (data == null) {
           return _EmptyState(
             onRefresh: () => ref.read(lastReadBookProvider.notifier).refresh(),
@@ -130,9 +127,8 @@ class _ContinueReadingContent extends StatelessWidget {
                 style: theme.textTheme.labelSmall,
               ),
               const SizedBox(height: 6),
-              LinearProgressIndicator(
+              ReaderProgress(
                 value: book.readingPercentage.clamp(0, 1),
-                minHeight: 6,
               ),
             ],
           ),

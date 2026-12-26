@@ -1,13 +1,16 @@
+import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/dao/database.dart';
 import 'package:anx_reader/enums/sync_direction.dart';
 import 'package:anx_reader/enums/sync_trigger.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/home_page/ai_page.dart';
-import 'package:anx_reader/service/initialization_check.dart';
 import 'package:anx_reader/page/home_page/bookshelf_page.dart';
 import 'package:anx_reader/page/home_page/notes_page.dart';
 import 'package:anx_reader/page/home_page/settings_page.dart';
 import 'package:anx_reader/page/home_page/statistics_page.dart';
+import 'package:anx_reader/providers/iap.dart';
+import 'package:anx_reader/providers/sync.dart';
+import 'package:anx_reader/service/initialization_check.dart';
 import 'package:anx_reader/service/receive_file/receive_share.dart';
 import 'package:anx_reader/service/vibration_service.dart';
 import 'package:anx_reader/utils/check_update.dart';
@@ -16,20 +19,16 @@ import 'package:anx_reader/utils/get_path/get_temp_dir.dart';
 import 'package:anx_reader/utils/load_default_font.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
-import 'package:anx_reader/providers/sync.dart';
-import 'package:anx_reader/providers/iap.dart';
-import 'package:anx_reader/config/shared_preference_provider.dart';
-import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/ai/ai_chat_stream.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/settings/about.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_floating_bottom_bar/flutter_floating_bottom_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_floating_bottom_bar/flutter_floating_bottom_bar.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:anx_reader_ui/anx_ui.dart' as ui;
-import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 WebViewEnvironment? webViewEnvironment;
@@ -57,19 +56,22 @@ class _HomePageState extends ConsumerState<HomePage> {
     AnxLog.info('WebView2 version: $availableVersion');
 
     if (availableVersion == null) {
-      SmartDialog.show(
-        builder: (context) => AlertDialog(
+      if (!mounted) return;
+      showReaderDialog(
+        context: context,
+        builder: (context) => ReaderDialog(
           title: const Icon(Icons.error),
           content: Text(L10n.of(context).webview2NotInstalled),
           actions: [
-            TextButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () => {
                 launchUrl(
                     Uri.parse(
                         'https://developer.microsoft.com/en-us/microsoft-edge/webview2'),
                     mode: LaunchMode.externalApplication)
               },
-              child: Text(L10n.of(context).webview2Install),
+              label: L10n.of(context).webview2Install,
             ),
           ],
         ),
@@ -83,17 +85,19 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   void _showDbUpdatedDialog() {
-    SmartDialog.show(
-      clickMaskDismiss: false,
-      builder: (context) => AlertDialog(
+    showReaderDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => ReaderDialog(
         title: Text(L10n.of(context).commonAttention),
         content: Text(L10n.of(context).dbUpdatedTip),
         actions: [
-          TextButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: () {
-              SmartDialog.dismiss();
+              Navigator.pop(context);
             },
-            child: Text(L10n.of(context).commonOk),
+            label: L10n.of(context).commonOk,
           ),
         ],
       ),
@@ -104,7 +108,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (EnvVar.enableInAppPurchase) {
       ref.read(iapProvider.future);
     }
-    AnxToast.init(context);
     checkUpdate(false);
     InitializationCheck.check();
     if (Prefs().webdavStatus) {

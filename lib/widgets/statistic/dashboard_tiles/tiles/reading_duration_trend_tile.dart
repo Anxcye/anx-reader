@@ -50,8 +50,7 @@ abstract class _BaseReadingDurationTile extends StatisticsDashboardTileBase {
     final asyncValue = ref.watch(readingDurationTrendProvider);
     return AsyncSkeletonWrapper<ReadingDurationTrendData>(
       asyncValue: asyncValue,
-      mock: ReadingDurationTrendData.mock(),
-      builder: (data, _) => _ReadingDurationTileBody(
+      builder: (data) => _ReadingDurationTileBody(
         series: _selectSeries(data),
       ),
     );

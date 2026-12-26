@@ -1,37 +1,36 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:url_launcher/url_launcher.dart';
-
+import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/sync_protocol.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/service/sync/sync_client_factory.dart';
+import 'package:anx_reader/utils/get_path/backup_restore_app.dart';
+import 'package:anx_reader/utils/get_path/databases_path.dart';
+import 'package:anx_reader/utils/get_path/get_base_path.dart';
+import 'package:anx_reader/utils/get_path/get_temp_dir.dart';
+import 'package:anx_reader/utils/get_path/storage_migration.dart';
+import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/save_file_to_download.dart';
-import 'package:anx_reader/utils/get_path/get_temp_dir.dart';
-import 'package:anx_reader/utils/get_path/databases_path.dart';
-import 'package:anx_reader/utils/get_path/backup_restore_app.dart';
-import 'package:anx_reader/utils/get_path/storage_migration.dart';
-import 'package:anx_reader/utils/get_path/get_base_path.dart';
-import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/sync_test_helper.dart';
 import 'package:anx_reader/utils/toast/common.dart';
-import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/utils/webdav/test_webdav.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/settings/settings_section.dart';
+import 'package:anx_reader/widgets/settings/settings_tile.dart';
 import 'package:anx_reader/widgets/settings/settings_title.dart';
 import 'package:anx_reader/widgets/settings/webdav_switch.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:path/path.dart' as path;
-import 'package:anx_reader/widgets/settings/settings_section.dart';
-import 'package:anx_reader/widgets/settings/settings_tile.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const String _prefsBackupFileName = 'anx_shared_prefs.json';
 
@@ -66,8 +65,10 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
                 child: GestureDetector(
                   onTap: () async {
                     if (!await launchUrl(
-                        Uri.parse('https://anx.anxcye.com/docs/sync/webdav'),
-                        mode: LaunchMode.externalApplication)) {
+                            Uri.parse(
+                                'https://anx.anxcye.com/docs/sync/webdav'),
+                            mode: LaunchMode.externalApplication) &&
+                        context.mounted) {
                       AnxToast.show(L10n.of(context).commonFailed);
                     }
                   },
@@ -147,37 +148,22 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
     );
   }
 
-  void _showDataDialog(String title) {
-    Future.microtask(() {
-      SmartDialog.show(
-        builder: (BuildContext context) => SimpleDialog(
-          title: Center(child: Text(title)),
-          children: const [
-            Center(
-              child: CircularProgressIndicator(),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
   Future<void> exportData(BuildContext context) async {
     AnxLog.info('exportData: start');
     if (!mounted) return;
 
-    _showDataDialog(L10n.of(context).exporting);
-
-    final File prefsBackupFile = await _createPrefsBackupFile();
-
-    RootIsolateToken token = RootIsolateToken.instance!;
-    final zipPath = await compute(createZipFile, {
-      'token': token,
-      'prefsBackupFilePath': prefsBackupFile.path,
-    });
-
-    final file = File(zipPath);
-    SmartDialog.dismiss();
+    final file = await withReaderLoading(
+      context: context,
+      label: L10n.of(context).exporting,
+      run: () async {
+        final prefsBackupFile = await _createPrefsBackupFile();
+        final zipPath = await compute(createZipFile, {
+          'token': RootIsolateToken.instance!,
+          'prefsBackupFilePath': prefsBackupFile.path,
+        });
+        return File(zipPath);
+      },
+    );
     if (await file.exists()) {
       // SaveFileDialogParams params = SaveFileDialogParams(
       //   sourceFilePath: file.path,
@@ -232,20 +218,22 @@ class _SyncSettingState extends ConsumerState<SyncSetting> {
           L10n.of(navigatorKey.currentContext!).importCannotGetFilePath);
       return;
     }
-    _showDataDialog(L10n.of(navigatorKey.currentContext!).importing);
+    if (!mounted) return;
 
     try {
       if (hasPendingStorageMigration) {
         throw StateError('Restart Anx Reader to finish moving its storage');
       }
-      await (await backupRestoreForStorage()).queue(zipFile);
+      await withReaderLoading(
+        context: context,
+        label: L10n.of(context).importing,
+        run: () async => (await backupRestoreForStorage()).queue(zipFile),
+      );
       if (!mounted) return;
       AnxToast.show(L10n.of(context).importQueuedRestartApp);
     } catch (e) {
       AnxLog.info('Import could not be prepared: ${e.runtimeType}');
       if (mounted) AnxToast.show(L10n.of(context).importFailed(e.toString()));
-    } finally {
-      SmartDialog.dismiss();
     }
   }
 }
@@ -308,82 +296,53 @@ Future<File> _createPrefsBackupFile() async {
   return backupFile;
 }
 
-void showWebdavDialog(BuildContext context) {
-  final title = L10n.of(context).settingsSyncWebdav;
-  // final prefs = Prefs().saveWebdavInfo;
-  final webdavInfo = Prefs().getSyncInfo(SyncProtocol.webdav);
-  final webdavUrlController = TextEditingController(text: webdavInfo['url']);
-  final webdavUsernameController =
-      TextEditingController(text: webdavInfo['username']);
-  final webdavPasswordController =
-      TextEditingController(text: webdavInfo['password']);
-  Widget buildTextField(String labelText, TextEditingController controller) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        obscureText: labelText == L10n.of(context).settingsSyncWebdavPassword
-            ? true
-            : false,
-        controller: controller,
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          labelText: labelText,
-        ),
-      ),
-    );
-  }
-
-  showDialog(
-    context: context,
-    builder: (context) {
-      return SimpleDialog(
-        title: Text(title),
-        contentPadding: const EdgeInsets.all(20),
-        children: [
-          buildTextField(
-              L10n.of(context).settingsSyncWebdavUrl, webdavUrlController),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              L10n.of(context).settingsSyncWebdavUrlHint,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          buildTextField(L10n.of(context).settingsSyncWebdavUsername,
-              webdavUsernameController),
-          buildTextField(L10n.of(context).settingsSyncWebdavPassword,
-              webdavPasswordController),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton.icon(
-                onPressed: () => SyncTestHelper.handleFullTestConnection(
-                  context,
-                  protocol: SyncProtocol.webdav,
-                  config: {
-                    'url': webdavUrlController.text.trim(),
-                    'username': webdavUsernameController.text,
-                    'password': webdavPasswordController.text,
-                  },
-                ),
-                icon: const Icon(Icons.wifi_find),
-                label: Text(L10n.of(context).settingsSyncWebdavTestConnection),
-              ),
-              TextButton(
-                onPressed: () {
-                  webdavInfo['url'] = webdavUrlController.text.trim();
-                  webdavInfo['username'] = webdavUsernameController.text;
-                  webdavInfo['password'] = webdavPasswordController.text;
-                  Prefs().setSyncInfo(SyncProtocol.webdav, webdavInfo);
-                  SyncClientFactory.initializeCurrentClient();
-                  Navigator.pop(context);
-                },
-                child: Text(L10n.of(context).commonSave),
-              ),
-            ],
-          ),
-        ],
+Future<void> showWebdavDialog(BuildContext context) {
+  final l10n = L10n.of(context);
+  final saved = Prefs().getSyncInfo(SyncProtocol.webdav);
+  final config = {
+    for (final key in ['url', 'username', 'password'])
+      key: saved[key]?.toString() ?? ''
+  };
+  Map<String, String> values() =>
+      {...config, 'url': config['url']?.trim() ?? ''};
+  Widget field(String key, String label) => ui.AnxTextFormField(
+        label: label,
+        initialValue: config[key] ?? '',
+        obscureText: key == 'password',
+        keyboardType: key == 'url' ? TextInputType.url : null,
+        onChanged: (text) => config[key] = text,
       );
-    },
+  return showReaderDialog<void>(
+    context: context,
+    builder: (context) => ReaderDialog(
+      title: Text(l10n.settingsSyncWebdav),
+      content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            field('url', l10n.settingsSyncWebdavUrl),
+            const SizedBox(height: 6),
+            Text(l10n.settingsSyncWebdavUrlHint,
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 16),
+            field('username', l10n.settingsSyncWebdavUsername),
+            const SizedBox(height: 16),
+            field('password', l10n.settingsSyncWebdavPassword),
+          ]),
+      actions: [
+        ReaderDialogAction(
+            label: l10n.settingsSyncWebdavTestConnection,
+            onPressed: () => SyncTestHelper.handleFullTestConnection(context,
+                protocol: SyncProtocol.webdav, config: values())),
+        ReaderDialogAction(
+            label: l10n.commonSave,
+            primary: true,
+            onPressed: () {
+              Prefs().setSyncInfo(SyncProtocol.webdav, {...saved, ...values()});
+              SyncClientFactory.initializeCurrentClient();
+              Navigator.pop(context);
+            }),
+      ],
+    ),
   );
 }

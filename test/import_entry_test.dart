@@ -10,11 +10,11 @@ import 'package:anx_reader/utils/get_path/backup_restore.dart';
 import 'package:anx_reader/utils/get_path/backup_restore_app.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -114,12 +114,11 @@ void main() {
       locale: const Locale('en'),
       supportedLocales: L10n.supportedLocales,
       localizationsDelegates: L10n.localizationsDelegates,
-      navigatorObservers: [FlutterSmartDialog.observer],
-      builder: FlutterSmartDialog.init(),
-      home: Builder(builder: (context) {
-        AnxToast.init(context);
-        return const Scaffold(body: SyncSetting());
-      }),
+      builder: (context, child) => ReaderComponentTheme(
+        motion: false,
+        child: AnxToast.wrap(context, child!),
+      ),
+      home: const Scaffold(body: SyncSetting()),
     )));
     await tester.pumpAndSettle();
     final l10n = L10n.of(navigatorKey.currentContext!);

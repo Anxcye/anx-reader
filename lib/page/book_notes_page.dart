@@ -1,17 +1,18 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/models/book_notes_state.dart';
+import 'package:anx_reader/page/book_detail.dart';
+import 'package:anx_reader/providers/book_notes.dart';
 import 'package:anx_reader/service/notes/export_notes.dart';
 import 'package:anx_reader/service/notes/import_notes.dart';
-import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/book_notes/book_notes_list.dart';
-import 'package:anx_reader/models/book.dart';
-import 'package:anx_reader/page/book_detail.dart';
+import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'package:anx_reader/widgets/highlight_digit.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
-import 'package:anx_reader/providers/book_notes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
@@ -116,7 +117,7 @@ class _BookNotesPageState extends ConsumerState<BookNotesPage> {
 
   Future<void> handleExportNotes(BuildContext context, Book book,
       {List<BookNote>? notes}) async {
-    showModalBottomSheet(
+    showReaderSheet<void>(
       context: context,
       builder: (context) {
         bool mergeChapters = Prefs().notesExportMergeChapters;
@@ -130,7 +131,7 @@ class _BookNotesPageState extends ConsumerState<BookNotesPage> {
                     final bool allowMerge =
                         state.exportSortMode.field == NotesSortField.cfi;
                     return Padding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -147,8 +148,8 @@ class _BookNotesPageState extends ConsumerState<BookNotesPage> {
                             },
                           ),
                           const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          Wrap(
+                            alignment: WrapAlignment.spaceEvenly,
                             children: [
                               _exportButton(
                                 context,

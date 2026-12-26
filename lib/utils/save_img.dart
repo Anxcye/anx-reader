@@ -1,13 +1,13 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
+import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/save_file_to_download.dart';
-import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:saver_gallery/saver_gallery.dart';
 
@@ -17,19 +17,19 @@ class SaveImg {
     PermissionStatus status = await Permission.storage.status;
     if (status == PermissionStatus.denied ||
         status == PermissionStatus.permanentlyDenied) {
-      SmartDialog.show(
-        useSystem: true,
-        animationType: SmartAnimationType.centerFade_otherSlide,
+      showReaderDialog(
         builder: (BuildContext context) {
-          return AlertDialog(
-            title: Text(L10n.of(context).storagePermissionDenied),
+          return ReaderDialog(
+            title: Text(L10n.of(context).commonAttention),
             content: Text(L10n.of(context).storagePermissionDenied),
             actions: [
-              TextButton(
+              ReaderDialogAction(
+                primary: true,
                 onPressed: () async {
-                  openAppSettings();
+                  Navigator.of(context).pop();
+                  await openAppSettings();
                 },
-                child: Text(L10n.of(context).gotoAuthorize),
+                label: L10n.of(context).gotoAuthorize,
               )
             ],
           );
@@ -46,19 +46,19 @@ class SaveImg {
     PermissionStatus status = await Permission.photos.status;
     if (status == PermissionStatus.denied ||
         status == PermissionStatus.permanentlyDenied) {
-      SmartDialog.show(
-        useSystem: true,
-        animationType: SmartAnimationType.centerFade_otherSlide,
+      showReaderDialog(
         builder: (BuildContext context) {
-          return AlertDialog(
+          return ReaderDialog(
             title: Text(L10n.of(context).commonAttention),
             content: Text(L10n.of(context).galleryPermissionDenied),
             actions: [
-              TextButton(
+              ReaderDialogAction(
+                primary: true,
                 onPressed: () async {
-                  openAppSettings();
+                  Navigator.of(context).pop();
+                  await openAppSettings();
                 },
-                child: Text(L10n.of(context).gotoAuthorize),
+                label: L10n.of(context).gotoAuthorize,
               )
             ],
           );
@@ -76,27 +76,25 @@ class SaveImg {
     String name,
   ) async {
     try {
-      SmartDialog.showLoading(
-          msg: L10n.of(navigatorKey.currentContext!).commonSaving);
-
-      final SaveResult result = await SaverGallery.saveImage(
-        img,
-        fileName: '$name.$extension',
-        skipIfExists: false,
-        androidRelativePath: "Pictures/AnxReader",
-      );
-
-      SmartDialog.dismiss();
+      final result = await withReaderLoading(
+          label: L10n.of(navigatorKey.currentContext!).commonSaving,
+          run: () => SaverGallery.saveImage(
+                img,
+                fileName: '$name.$extension',
+                skipIfExists: false,
+                androidRelativePath: "Pictures/AnxReader",
+              ));
       if (result.isSuccess) {
-        await SmartDialog.showToast(
+        AnxToast.show(
             '「${'$name.$extension'}」${L10n.of(navigatorKey.currentContext!).commonSaved}');
+      } else {
+        AnxToast.show(L10n.of(navigatorKey.currentContext!).commonFailed);
       }
-      return true;
+      return result.isSuccess;
     } catch (err) {
-      SmartDialog.dismiss();
       AnxToast.show(L10n.of(navigatorKey.currentContext!).commonFailed);
       AnxLog.severe("saveImage: saveImage error: $err");
-      return true;
+      return false;
     }
   }
 
@@ -119,10 +117,9 @@ class SaveImg {
       }
       return await saveImg(img, extension, name);
     } catch (err) {
-      SmartDialog.dismiss();
       AnxToast.show(L10n.of(navigatorKey.currentContext!).commonFailed);
       AnxLog.severe("saveImage: saveImage error: $err");
-      return true;
+      return false;
     }
   }
 

@@ -6,7 +6,8 @@ import 'package:anx_reader/widgets/markdown/styled_markdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import 'package:anx_reader/widgets/common/async_skeleton_wrapper.dart';
+import 'package:anx_reader/widgets/ai/thinking_panel.dart';
 import 'package:anx_reader/utils/ai_reasoning_parser.dart';
 import 'package:anx_reader/widgets/ai/tool_step_tile.dart';
 import 'package:anx_reader/widgets/ai/tool_tiles/mindmap_step_tile.dart';
@@ -67,11 +68,7 @@ class AiStreamState extends ConsumerState<AiStream> {
 
         if (!snapshot.hasData) {
           return SizedBox(
-              width: 300,
-              height: 60,
-              child: Skeletonizer.zone(
-                child: Bone.multiText(),
-              ));
+              width: 300, height: 60, child: const ReaderSkeleton());
         }
 
         final l10n = L10n.of(context);
@@ -89,13 +86,13 @@ class AiStreamState extends ConsumerState<AiStream> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (reasoningWidgets.isNotEmpty)
-                _buildThinkingPanel(reasoningWidgets),
+                ThinkingPanel(children: reasoningWidgets),
               if (reasoningWidgets.isNotEmpty && answerWidgets.isNotEmpty)
                 const SizedBox(height: 8),
               if (answerWidgets.isNotEmpty)
                 ...answerWidgets
               else if (!isCompleted)
-                Skeletonizer.zone(child: Bone.multiText())
+                const ReaderSkeleton()
               else
                 const SizedBox.shrink(),
               if (widget.canCopy)
@@ -164,59 +161,6 @@ class AiStreamState extends ConsumerState<AiStream> {
       }
     }
     return widgets;
-  }
-
-  Widget _buildThinkingPanel(List<Widget> children) {
-    final theme = Theme.of(context);
-    final accentColor = theme.colorScheme.secondary.withValues(alpha: 0.82);
-    final subtleColor = theme.colorScheme.secondary.withValues(alpha: 0.68);
-    return Theme(
-      data: theme.copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        initiallyExpanded: false,
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.fromLTRB(28, 2, 0, 8),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        iconColor: subtleColor,
-        collapsedIconColor: subtleColor,
-        leading: Icon(
-          Icons.psychology_alt_outlined,
-          size: 15,
-          color: accentColor,
-        ),
-        title: Text(
-          L10n.of(context).aiThinkingHint,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: accentColor,
-            fontSize: 12,
-          ),
-        ),
-        children: [
-          Container(
-            margin: const EdgeInsets.only(left: 7),
-            padding: const EdgeInsets.only(left: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: subtleColor.withValues(alpha: 0.55),
-                  width: 2,
-                ),
-              ),
-            ),
-            child: Opacity(
-              opacity: 0.9,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: children,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildToolTile(ParsedToolStep step) {

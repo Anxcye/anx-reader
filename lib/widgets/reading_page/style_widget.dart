@@ -1,22 +1,24 @@
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/dao/theme.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/book_style.dart';
 import 'package:anx_reader/models/font_model.dart';
+import 'package:anx_reader/models/read_theme.dart';
+import 'package:anx_reader/page/book_player/epub_player.dart';
 import 'package:anx_reader/page/reading_page.dart';
 import 'package:anx_reader/page/settings_page/subpage/fonts.dart';
 import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/font.dart';
 import 'package:anx_reader/utils/font_parser.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/more_settings.dart';
 import 'package:anx_reader/widgets/reading_page/widget_title.dart';
-import 'package:anx_reader/dao/theme.dart';
-import 'package:anx_reader/main.dart';
-import 'package:anx_reader/models/read_theme.dart';
-import 'package:anx_reader/page/book_player/epub_player.dart';
 import 'package:anx_reader/widgets/reading_page/widgets/bgimg_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
@@ -257,8 +259,7 @@ class StyleWidgetState extends State<StyleWidget> {
           text: L10n.of(context).readingPageLineSpacing,
         ),
         Expanded(
-          child: Slider(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: ReaderSlider(
               value: bookStyle.lineHeight,
               onChanged: enabled
                   ? (double value) {
@@ -273,15 +274,15 @@ class StyleWidgetState extends State<StyleWidget> {
               min: 0,
               max: 3,
               divisions: 10,
-              label: (bookStyle.lineHeight / 3 * 10).round().toString()),
+              label: L10n.of(context).readingPageLineSpacing,
+              format: (v) => (v / 3 * 10).round().toString()),
         ),
         IconAndText(
           icon: const Icon(Icons.height),
           text: L10n.of(context).readingPageParagraphSpacing,
         ),
         Expanded(
-          child: Slider(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: ReaderSlider(
             value: bookStyle.paragraphSpacing,
             onChanged: enabled
                 ? (double value) {
@@ -295,7 +296,8 @@ class StyleWidgetState extends State<StyleWidget> {
             min: 0,
             max: 5,
             divisions: 10,
-            label: (bookStyle.paragraphSpacing / 5 * 10).round().toString(),
+            label: L10n.of(context).readingPageParagraphSpacing,
+            format: (v) => (v / 5 * 10).round().toString(),
           ),
         ),
       ],
@@ -311,7 +313,7 @@ class StyleWidgetState extends State<StyleWidget> {
           text: L10n.of(context).readingPageFontSize,
         ),
         Expanded(
-          child: Slider(
+          child: ReaderSlider(
             value: bookStyle.fontSize,
             onChanged: enabled
                 ? (double value) {
@@ -325,7 +327,8 @@ class StyleWidgetState extends State<StyleWidget> {
             min: 0.5,
             max: 3.0,
             divisions: 25,
-            label: bookStyle.fontSize.toStringAsFixed(2),
+            label: L10n.of(context).readingPageFontSize,
+            format: (v) => v.toStringAsFixed(2),
           ),
         ),
       ],
@@ -514,12 +517,13 @@ class _ThemeChangeWidgetState extends State<ThemeChangeWidget> {
   Future<String?> showColorPickerDialog(String currColor) async {
     Color pickedColor = Color(int.parse('0x$currColor'));
 
-    await showDialog<void>(
+    await showReaderDialog<void>(
       context: navigatorKey.currentState!.overlay!.context,
       builder: (BuildContext context) {
-        return AlertDialog(
+        return ReaderDialog(
           content: SingleChildScrollView(
             child: ColorPicker(
+              portraitOnly: true,
               hexInputBar: true,
               pickerColor: pickedColor,
               onColorChanged: (Color color) {

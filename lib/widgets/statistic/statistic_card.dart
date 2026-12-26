@@ -1,12 +1,13 @@
 import 'package:anx_reader/enums/chart_mode.dart';
-import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme;
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/providers/statistic_data.dart';
 import 'package:anx_reader/utils/date/week_of_year.dart';
-import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/statistic/heatmap_chart.dart';
 import 'package:anx_reader/widgets/statistic/statistic_chart.dart';
+import 'package:anx_reader_ui/anx_ui.dart' show AnxTheme, AnxCalendar;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
@@ -100,14 +101,9 @@ class StatisticCard extends ConsumerWidget {
                   const Spacer(),
                   TextButton(
                     onPressed: () async {
-                      final newDate = await showDatePicker(
-                        context: context,
-                        initialEntryMode: DatePickerEntryMode.calendarOnly,
-                        firstDate: DateTime(2024),
-                        lastDate: DateTime.now(),
-                        initialDate: data.date,
-                      );
-                      if (newDate != null) {
+                      final newDate =
+                          await showReadingDatePicker(context, data.date);
+                      if (newDate != null && context.mounted) {
                         ref
                             .read(statisticDataProvider.notifier)
                             .setDate(newDate);
@@ -175,4 +171,40 @@ class StatisticCard extends ConsumerWidget {
       child: card,
     );
   }
+}
+
+Future<DateTime?> showReadingDatePicker(
+    BuildContext context, DateTime initial) {
+  final l10n = L10n.of(context);
+  final material = MaterialLocalizations.of(context);
+  final weekdays = material.narrowWeekdays;
+  final first = DateTime(2024);
+  final today = DateUtils.dateOnly(DateTime.now());
+  DateTime selected = DateUtils.dateOnly(initial);
+  if (selected.isBefore(first)) selected = first;
+  if (selected.isAfter(today)) selected = today;
+  return showReaderDialog<DateTime>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+            builder: (context, update) => ReaderDialog(
+              content: AnxCalendar(
+                value: selected,
+                firstDate: first,
+                lastDate: today,
+                weekdays: [...weekdays.skip(1), weekdays.first],
+                previousLabel: material.previousMonthTooltip,
+                nextLabel: material.nextMonthTooltip,
+                onChanged: (day) => update(() => selected = day),
+              ),
+              actions: [
+                ReaderDialogAction(
+                    label: l10n.commonCancel,
+                    onPressed: () => Navigator.pop(context)),
+                ReaderDialogAction(
+                    primary: true,
+                    label: l10n.commonConfirm,
+                    onPressed: () => Navigator.pop(context, selected)),
+              ],
+            ),
+          ));
 }

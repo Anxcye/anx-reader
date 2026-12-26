@@ -3,18 +3,29 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'controls.dart';
+import 'feedback.dart';
 import 'line_icon.dart';
 import 'popover.dart';
 import 'theme.dart';
 
 class AnxMenuItem {
-  const AnxMenuItem(this.label, this.glyph, this.onTap) : children = const [];
+  const AnxMenuItem(
+    this.label,
+    this.glyph,
+    this.onTap, {
+    this.destructive = false,
+  }) : children = const [];
   const AnxMenuItem.submenu(this.label, this.glyph, this.children)
-    : onTap = null;
+    : onTap = null,
+      destructive = false;
+  final bool destructive;
   final String label;
   final AnxGlyph glyph;
   final VoidCallback? onTap;
   final List<AnxMenuItem> children;
+  Color color(AnxTheme s) => destructive && !s.ink
+      ? (s.dark ? const Color(0xffffaaa0) : const Color(0xffab3027))
+      : s.accent;
 }
 
 /// Nested choices share a single bounded popover on compact screens.
@@ -85,7 +96,7 @@ class _MenuTreeState extends State<_MenuTree> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             children: [
-              AnxLineIcon(item.glyph, size: 19, color: s.accent),
+              AnxLineIcon(item.glyph, size: 19, color: item.color(s)),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -155,11 +166,14 @@ class AnxSwipeActions extends StatefulWidget {
     required this.actions,
     required this.showLabel,
     required this.hideLabel,
+    this.bothDirections = false,
+    this.maintainChildWidth = false,
     super.key,
   }) : assert(actions.length > 0);
   final Widget child;
   final List<AnxMenuItem> actions;
   final String showLabel, hideLabel;
+  final bool bothDirections, maintainChildWidth;
   @override
   State<AnxSwipeActions> createState() => _SwipeState();
 }
@@ -168,6 +182,7 @@ class _SwipeState extends State<AnxSwipeActions>
     with SingleTickerProviderStateMixin {
   late final slide = AnimationController(vsync: this);
   bool open = false;
+  bool leading = false;
   void settle(bool reveal) {
     open = reveal;
     final target = open ? 1.0 : 0.0;
@@ -197,7 +212,8 @@ class _SwipeState extends State<AnxSwipeActions>
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
-    final sign = Directionality.of(context) == TextDirection.ltr ? -1 : 1;
+    final forward = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    int getSign() => leading ? forward : -forward;
     return LayoutBuilder(
       builder: (context, c) {
         final extent = math.min(c.maxWidth * .8, widget.actions.length * 62.0);
@@ -209,11 +225,15 @@ class _SwipeState extends State<AnxSwipeActions>
             behavior: HitTestBehavior.opaque,
             onHorizontalDragStart: (_) => slide.stop(),
             onHorizontalDragUpdate: (d) {
-              if (extent > 0) slide.value += sign * d.delta.dx / extent;
+              if (extent <= 0) return;
+              if (widget.bothDirections && slide.value == 0) {
+                leading = forward * d.delta.dx > 0;
+              }
+              slide.value += getSign() * d.delta.dx / extent;
             },
             onHorizontalDragCancel: () => settle(open),
             onHorizontalDragEnd: (d) {
-              final speed = sign * d.velocity.pixelsPerSecond.dx;
+              final speed = getSign() * d.velocity.pixelsPerSecond.dx;
               settle(speed.abs() > 350 ? speed > 0 : slide.value > .45);
             },
             child: AnimatedBuilder(
@@ -221,6 +241,12 @@ class _SwipeState extends State<AnxSwipeActions>
               child: widget.child,
               builder: (_, child) {
                 final shown = slide.value > 0;
+                final distance = extent * slide.value;
+                final foreground = GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: shown ? () => settle(false) : null,
+                  child: AbsorbPointer(absorbing: shown, child: child),
+                );
                 return Semantics(
                   customSemanticsActions: {
                     CustomSemanticsAction(
@@ -233,41 +259,53 @@ class _SwipeState extends State<AnxSwipeActions>
                       children: [
                         if (shown)
                           PositionedDirectional(
-                            end: 0,
+                            start: leading ? 0 : null,
+                            end: leading ? null : 0,
                             top: 0,
                             bottom: 0,
-                            width: extent * slide.value,
+                            width: distance,
                             child: ClipRect(
                               child: OverflowBox(
-                                alignment: AlignmentDirectional.centerStart,
+                                alignment: leading
+                                    ? AlignmentDirectional.centerEnd
+                                    : AlignmentDirectional.centerStart,
                                 minWidth: extent,
                                 maxWidth: extent,
                                 child: Row(
                                   children: [
                                     for (final action in widget.actions)
                                       Expanded(
-                                        child: AnxPress(
-                                          label: action.label,
-                                          onTap: action.onTap == null
-                                              ? null
-                                              : () {
-                                                  settle(false);
-                                                  action.onTap!();
-                                                },
-                                          child: Container(
-                                            alignment: Alignment.center,
-                                            margin: const EdgeInsets.all(3),
-                                            decoration: BoxDecoration(
-                                              color: s.tint(.12),
-                                              borderRadius: s.corners(15),
-                                              border: s.ink
-                                                  ? Border.all(color: s.text)
-                                                  : null,
-                                            ),
-                                            child: AnxLineIcon(
-                                              action.glyph,
-                                              color: s.accent,
-                                              size: 21,
+                                        child: AnxTooltip(
+                                          message: action.label,
+                                          child: AnxPress(
+                                            label: action.label,
+                                            onTap: action.onTap == null
+                                                ? null
+                                                : () {
+                                                    settle(false);
+                                                    action.onTap!();
+                                                  },
+                                            child: Container(
+                                              alignment: Alignment.center,
+                                              margin: const EdgeInsets.all(3),
+                                              decoration: BoxDecoration(
+                                                color: s.ink
+                                                    ? s.panel
+                                                    : Color.lerp(
+                                                        s.panel,
+                                                        action.color(s),
+                                                        .12,
+                                                      ),
+                                                borderRadius: s.corners(15),
+                                                border: s.ink
+                                                    ? Border.all(color: s.text)
+                                                    : null,
+                                              ),
+                                              child: AnxLineIcon(
+                                                action.glyph,
+                                                color: action.color(s),
+                                                size: 21,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -277,19 +315,19 @@ class _SwipeState extends State<AnxSwipeActions>
                               ),
                             ),
                           ),
-                        Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            end: extent * slide.value,
-                          ),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: shown ? () => settle(false) : null,
-                            child: AbsorbPointer(
-                              absorbing: shown,
-                              child: child,
+                        if (widget.maintainChildWidth)
+                          Transform.translate(
+                            offset: Offset(getSign() * distance, 0),
+                            child: foreground,
+                          )
+                        else
+                          Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              start: leading ? distance : 0,
+                              end: leading ? 0 : distance,
                             ),
+                            child: foreground,
                           ),
-                        ),
                       ],
                     ),
                   ),

@@ -1,16 +1,18 @@
 import 'dart:io' as io;
-import 'package:anx_reader/utils/platform_utils.dart';
+
 import 'package:anx_reader/dao/database.dart';
-import 'package:anx_reader/service/sync/sync_client_base.dart';
-import 'package:anx_reader/utils/get_path/get_cache_dir.dart';
-import 'package:anx_reader/utils/get_path/databases_path.dart';
-import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
-import 'package:path/path.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:anx_reader/service/sync/sync_client_base.dart';
+import 'package:anx_reader/utils/get_path/databases_path.dart';
+import 'package:anx_reader/utils/get_path/get_cache_dir.dart';
+import 'package:anx_reader/utils/log/common.dart';
+import 'package:anx_reader/utils/platform_utils.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 // import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Database safe sync manager
@@ -315,13 +317,14 @@ class DatabaseSyncManager {
         content = result.message;
     }
 
-    await SmartDialog.show(
-      builder: (context) => AlertDialog(
+    await showReaderDialog(
+      context: context,
+      builder: (context) => ReaderDialog(
         title: Row(
           children: [
             const Icon(Icons.error, color: Colors.red),
             const SizedBox(width: 8),
-            Text(title),
+            Expanded(child: Text(title)),
           ],
         ),
         content: Column(
@@ -337,9 +340,10 @@ class DatabaseSyncManager {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => SmartDialog.dismiss(),
-            child: Text(L10n.of(navigatorKey.currentContext!).commonOk),
+          ReaderDialogAction(
+            primary: true,
+            onPressed: () => Navigator.pop(context),
+            label: L10n.of(context).commonOk,
           ),
         ],
       ),

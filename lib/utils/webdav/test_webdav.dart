@@ -1,12 +1,14 @@
-import 'package:anx_reader/enums/sync_direction.dart';
-import 'package:anx_reader/enums/sync_trigger.dart';
-import 'package:anx_reader/enums/sync_protocol.dart';
-import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/enums/sync_direction.dart';
+import 'package:anx_reader/enums/sync_protocol.dart';
+import 'package:anx_reader/enums/sync_trigger.dart';
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
+import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/service/sync/sync_connection_tester.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,37 +37,31 @@ Future<bool> testEnableWebdav() async {
   return false;
 }
 
-void chooseDirection(WidgetRef ref) {
-  // BuildContext context = navigatorKey.currentContext!;
-  showDialog(
-      context: navigatorKey.currentContext!,
-      builder: (context) {
-        return SimpleDialog(
-          title: Text(L10n.of(context).webdavChoose_Sources),
-          children: [
-            SimpleDialogOption(
-              onPressed: () async {
-                Navigator.pop(context);
-                await Sync().syncData(SyncDirection.upload, ref,
-                    trigger: SyncTrigger.manual);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(L10n.of(context).webdavUpload),
-              ),
-            ),
-            SimpleDialogOption(
-              onPressed: () async {
-                Navigator.pop(context);
-                await Sync().syncData(SyncDirection.download, ref,
-                    trigger: SyncTrigger.manual);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(L10n.of(context).webdavDownload),
-              ),
-            ),
-          ],
-        );
-      });
+Future<void> chooseDirection(WidgetRef ref) async {
+  final direction = await showReaderDialog<SyncDirection>(
+    builder: (context) {
+      final l10n = L10n.of(context);
+      return ReaderDialog.options(
+        title: Text(l10n.webdavChoose_Sources),
+        children: [
+          ui.AnxButton(
+            label: l10n.webdavUpload,
+            glyph: ui.AnxGlyph.cloudUp,
+            style: ui.AnxButtonStyle.secondary,
+            onTap: () => Navigator.pop(context, SyncDirection.upload),
+          ),
+          const SizedBox(height: 12),
+          ui.AnxButton(
+            label: l10n.webdavDownload,
+            glyph: ui.AnxGlyph.cloudDown,
+            style: ui.AnxButtonStyle.secondary,
+            onTap: () => Navigator.pop(context, SyncDirection.download),
+          ),
+        ],
+      );
+    },
+  );
+  if (direction != null && ref.context.mounted) {
+    await Sync().syncData(direction, ref, trigger: SyncTrigger.manual);
+  }
 }

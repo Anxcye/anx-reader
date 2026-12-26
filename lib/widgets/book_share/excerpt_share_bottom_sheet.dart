@@ -12,13 +12,14 @@ import 'package:anx_reader/utils/save_img.dart';
 import 'package:anx_reader/utils/share_file.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_card.dart';
-import 'package:anx_reader/widgets/icon_and_text.dart';
-import 'package:anx_reader/widgets/show_loading.dart';
+import 'package:anx_reader/widgets/common/async_skeleton_wrapper.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as anx;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 class ExcerptShareBottomSheet extends ConsumerStatefulWidget {
@@ -43,10 +44,6 @@ class ExcerptShareBottomSheet extends ConsumerStatefulWidget {
 class _ExcerptShareBottomSheetState
     extends ConsumerState<ExcerptShareBottomSheet> {
   final GlobalKey _cardKey = GlobalKey();
-
-  // Color _textColor = Colors.black;
-  // Color _backgroundColor = Colors.white;
-  // String? _backgroundImage;
 
   set _template(ExcerptShareTemplateEnum template) {
     Prefs().excerptShareTemplate = template;
@@ -77,8 +74,6 @@ class _ExcerptShareBottomSheetState
   String? get _backgroundImage =>
       _backgroundImages[Prefs().excerptShareBgimgIndex];
 
-  // final List<String> _fonts = ['default', 'serif', 'sans-serif', 'monospace'];
-
   final List<Map<String, Color>> _colorSchemes = [
     {'text': Colors.black, 'background': Colors.white},
     {
@@ -107,11 +102,14 @@ class _ExcerptShareBottomSheetState
       RenderRepaintBoundary boundary =
           _cardKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
       ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
-      return byteData?.buffer.asUint8List();
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        return data?.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
     } catch (e) {
-      AnxToast.show('Capture card error');
+      if (mounted) AnxToast.show(L10n.of(context).commonFailed);
       AnxLog.severe('Capture card error: $e');
       return null;
     }
@@ -119,10 +117,7 @@ class _ExcerptShareBottomSheetState
 
   Future<void> _shareAsImage() async {
     final imageData = await _captureCard();
-    if (imageData == null) {
-      SmartDialog.dismiss();
-      return;
-    }
+    if (imageData == null) return;
 
     final tempDir = (await getAnxTempDir()).path;
     final file = File('$tempDir/anx_excerpt_share.png');
@@ -132,265 +127,195 @@ class _ExcerptShareBottomSheetState
   }
 
   Future<void> _saveAsImage() async {
-    showLoading();
-    final imageData = await _captureCard();
-    SmartDialog.dismiss();
+    final imageData = await withReaderLoading(
+      context: context,
+      label: L10n.of(context).commonSaving,
+      run: _captureCard,
+    );
     if (imageData == null) return;
 
     final fileName = 'AnxReader_${widget.bookTitle.replaceAll(' ', '_')}';
     await SaveImg.downloadImg(imageData, 'png', fileName);
   }
 
-  TextStyle _getTitleStyle(BuildContext context) {
-    return TextStyle(
-      fontSize: 13,
-      color: Theme.of(context).colorScheme.primary,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.85,
-      child: Column(
-        children: [
-          Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: MediaQuery.of(context).size.height * 0.3,
+    final l10n = L10n.of(context);
+    final theme = anx.AnxTheme.of(context);
+
+    Widget choices(String label, int count, IndexedWidgetBuilder buildChoice) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    color: theme.secondary,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(height: 7),
+            SizedBox(
+              height: 48,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: count,
+                separatorBuilder: (_, __) => const SizedBox(width: 9),
+                itemBuilder: buildChoice,
               ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: FittedBox(
-                  fit: BoxFit.contain,
-                  child: ExcerptShareCard(
-                    key: _cardKey,
-                    bookTitle: widget.bookTitle,
-                    author: widget.author,
-                    excerpt: widget.excerpt,
-                    chapter: widget.chapter,
-                    template: _template,
-                    font: _font,
-                    textColor: _textColor,
-                    backgroundColor: _backgroundColor,
-                    backgroundImage: _backgroundImage,
+            ),
+          ]),
+        );
+
+    Widget swatch({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+      required Color color,
+      String? image,
+      Widget? child,
+    }) =>
+        anx.AnxPress(
+          label: label,
+          selected: selected,
+          onTap: onTap,
+          child: Container(
+            width: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color,
+              image: image == null
+                  ? null
+                  : DecorationImage(
+                      image: AssetImage(image), fit: BoxFit.cover),
+              borderRadius: theme.corners(13),
+              border: Border.all(
+                  color: selected ? theme.accent : theme.line,
+                  width: selected ? 2.5 : 1),
+            ),
+            child: child,
+          ),
+        );
+
+    Widget action(String label, anx.AnxGlyph glyph, VoidCallback onTap) =>
+        Expanded(
+            child: anx.AnxPress(
+                label: label,
+                onTap: onTap,
+                child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      anx.AnxLineIcon(glyph, size: 21, color: theme.accent),
+                      const SizedBox(height: 5),
+                      FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(label,
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  color: theme.text,
+                                  fontWeight: FontWeight.w500))),
+                    ]))));
+
+    return LayoutBuilder(
+        builder: (context, box) => Column(children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * .38),
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 18),
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: ExcerptShareCard(
+                      key: _cardKey,
+                      bookTitle: widget.bookTitle,
+                      author: widget.author,
+                      excerpt: widget.excerpt,
+                      chapter: widget.chapter,
+                      template: _template,
+                      font: _font,
+                      textColor: _textColor,
+                      backgroundColor: _backgroundColor,
+                      backgroundImage: _backgroundImage,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.4,
-            ),
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
+              Expanded(
+                  child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.only(top: 6),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      L10n.of(context).readingPageShareTemplate,
-                      style: _getTitleStyle(context),
-                    ),
-                    SizedBox(
-                      height: 50,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: ExcerptShareTemplateEnum.values.length,
-                        itemBuilder: (context, index) {
-                          final template =
-                              ExcerptShareTemplateEnum.values[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: ChoiceChip(
-                              label: Text(template.getL10n(context)),
-                              selected: _template == template,
-                              onSelected: (selected) {
-                                if (selected) {
-                                  setState(() {
-                                    _template = template;
-                                  });
-                                }
-                              },
-                            ),
-                          );
-                        },
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      choices(l10n.readingPageShareTemplate,
+                          ExcerptShareTemplateEnum.values.length, (context, i) {
+                        final template = ExcerptShareTemplateEnum.values[i];
+                        return anx.AnxButton(
+                            label: template.getL10n(context),
+                            style: anx.AnxButtonStyle.secondary,
+                            selected: template == _template,
+                            onTap: () => setState(() => _template = template));
+                      }),
+                      AsyncSkeletonWrapper<List<FontModel>>(
+                        asyncValue: ref.watch(fontListProvider),
+                        skeleton: const SizedBox(
+                            height: 68, child: ReaderSkeleton(lines: 2)),
+                        builder: (fonts) =>
+                            choices(l10n.readingPageShareFont, fonts.length,
+                                (context, i) {
+                          final font = fonts[i];
+                          return anx.AnxButton(
+                              label: font.label,
+                              style: anx.AnxButtonStyle.secondary,
+                              selected: font == _font,
+                              onTap: () => setState(() => _font = font));
+                        }),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      L10n.of(context).readingPageShareFont,
-                      style: _getTitleStyle(context),
-                    ),
-                    SizedBox(
-                      height: 50,
-                      child: ref.watch(fontListProvider).when(
-                            data: (data) => ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: data.length,
-                              itemBuilder: (context, index) {
-                                final font = data[index];
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8.0),
-                                  child: ChoiceChip(
-                                    label: Text(font.label),
-                                    selected: _font == font,
-                                    onSelected: (selected) {
-                                      if (selected) {
-                                        setState(() {
-                                          _font = font;
-                                        });
-                                      }
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
-                            loading: () => const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                            error: (error, stack) => Center(
-                              child: Text(error.toString()),
-                            ),
-                          ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      L10n.of(context).readingPageShareColor,
-                      style: _getTitleStyle(context),
-                    ),
-                    SizedBox(
-                      height: 50,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _colorSchemes.length,
-                        itemBuilder: (context, index) {
-                          final scheme = _colorSchemes[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _colorIndex = index;
-                                });
-                              },
-                              child: Container(
-                                width: 45,
-                                height: 45,
-                                decoration: BoxDecoration(
-                                  color: scheme['background'],
-                                  border: Border.all(
-                                    color: (_textColor == scheme['text'] &&
-                                            _backgroundColor ==
-                                                scheme['background'])
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Colors.grey,
-                                    width: (_textColor == scheme['text'] &&
-                                            _backgroundColor ==
-                                                scheme['background'])
-                                        ? 2
-                                        : 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    'Aa',
-                                    style: TextStyle(
-                                      color: scheme['text'],
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      L10n.of(context).readingPageShareBackground,
-                      style: _getTitleStyle(context),
-                    ),
-                    SizedBox(
-                      height: 60,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _backgroundImages.length,
-                        itemBuilder: (context, index) {
-                          final bgImage = _backgroundImages[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _bgimgIndex = index;
-                                });
-                              },
-                              child: Container(
-                                width: 60,
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  color: bgImage == null
-                                      ? Colors.grey.withAlpha(100)
-                                      : null,
-                                  image: bgImage != null
-                                      ? DecorationImage(
-                                          image: AssetImage(bgImage),
-                                          fit: BoxFit.cover,
-                                        )
-                                      : null,
-                                  border: Border.all(
-                                    color: _backgroundImage == bgImage
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Colors.grey,
-                                    width: _backgroundImage == bgImage ? 2 : 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: bgImage == null
-                                    ? const Icon(Icons.block)
-                                    : null,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconAndText(
-                icon: const Icon(Icons.save_alt),
-                text: L10n.of(context).readingPageShareSave,
-                onTap: _saveAsImage,
-              ),
-              IconAndText(
-                icon: const Icon(Icons.share),
-                text: L10n.of(context).readingPageShareShare,
-                onTap: _shareAsImage,
-              ),
-              IconAndText(
-                icon: const Icon(Icons.copy),
-                text: L10n.of(context).commonCopy,
-                onTap: () {
+                      choices(l10n.readingPageShareColor, _colorSchemes.length,
+                          (context, i) {
+                        final scheme = _colorSchemes[i];
+                        return swatch(
+                          label: '${l10n.readingPageShareColor} ${i + 1}',
+                          selected: i == Prefs().excerptShareColorIndex,
+                          onTap: () => setState(() => _colorIndex = i),
+                          color: scheme['background']!,
+                          child: Text('Aa',
+                              style: TextStyle(
+                                  color: scheme['text'],
+                                  fontWeight: FontWeight.bold)),
+                        );
+                      }),
+                      choices(l10n.readingPageShareBackground,
+                          _backgroundImages.length, (context, i) {
+                        final image = _backgroundImages[i];
+                        return swatch(
+                          label: image == null
+                              ? l10n.readingPageStyleNoBackgroundImage
+                              : '${l10n.readingPageShareBackground} $i',
+                          selected: i == Prefs().excerptShareBgimgIndex,
+                          onTap: () => setState(() => _bgimgIndex = i),
+                          color: theme.wash,
+                          image: image,
+                          child: image == null
+                              ? anx.AnxLineIcon(anx.AnxGlyph.close,
+                                  color: theme.secondary)
+                              : null,
+                        );
+                      }),
+                    ]),
+              )),
+              Divider(color: theme.line, height: 12),
+              Row(children: [
+                action(l10n.readingPageShareSave, anx.AnxGlyph.download,
+                    _saveAsImage),
+                action(l10n.readingPageShareShare, anx.AnxGlyph.share,
+                    _shareAsImage),
+                action(l10n.commonCopy, anx.AnxGlyph.copy, () {
                   Clipboard.setData(ClipboardData(text: widget.excerpt));
-                  AnxToast.show(L10n.of(context).notesPageCopied);
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+                  AnxToast.show(l10n.notesPageCopied);
+                }),
+              ]),
+            ]));
   }
 }
 
@@ -401,10 +326,10 @@ Future<void> showExcerptShareBottomSheet({
   required String excerpt,
   String? chapter,
 }) async {
-  await showModalBottomSheet(
+  await showReaderSheet<void>(
     context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
+    initialHeight: .85,
+    fill: true,
     builder: (context) => PointerInterceptor(
       child: ExcerptShareBottomSheet(
         bookTitle: bookTitle,

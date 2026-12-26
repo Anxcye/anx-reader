@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:anx_reader/utils/platform_utils.dart';
-
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/dao/database.dart';
 import 'package:anx_reader/enums/sync_direction.dart';
@@ -10,30 +8,29 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/window_info.dart';
 import 'package:anx_reader/page/home_page.dart';
 import 'package:anx_reader/page/migration_page.dart';
+import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/network/http_proxy_overrides.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
-import 'package:anx_reader/utils/get_path/backup_restore_app.dart';
-import 'package:anx_reader/utils/get_path/macos_migration.dart';
-import 'package:anx_reader/utils/get_path/storage_migration.dart';
 import 'package:anx_reader/utils/color_scheme.dart';
 import 'package:anx_reader/utils/error/common.dart';
+import 'package:anx_reader/utils/get_path/backup_restore_app.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
+import 'package:anx_reader/utils/get_path/macos_migration.dart';
+import 'package:anx_reader/utils/get_path/storage_migration.dart';
 import 'package:anx_reader/utils/log/common.dart';
+import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/toast/common.dart';
-import 'package:anx_reader/utils/windows_close_handoff.dart';
 import 'package:anx_reader/utils/window_position_validator.dart';
-import 'package:anx_reader/providers/sync.dart';
+import 'package:anx_reader/utils/windows_close_handoff.dart';
 import 'package:anx_reader/widgets/common/reader_component_theme.dart';
-import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:heroine/heroine.dart';
 import 'package:provider/provider.dart' as provider;
-import 'package:window_manager/window_manager.dart';
 import 'package:webview_cef/webview_cef.dart' as cef;
+import 'package:window_manager/window_manager.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 late AudioHandler audioHandler;
@@ -85,12 +82,6 @@ Future<void> main() async {
     ),
   );
 
-  SmartDialog.config.custom = SmartConfigCustom(
-    maskColor: Colors.black.withAlpha(35),
-    useAnimation: !Prefs().eInkMode,
-    animationType: SmartAnimationType.centerFade_otherSlide,
-  );
-
   runApp(
     const ProviderScope(
       child: MyApp(),
@@ -138,7 +129,8 @@ class _MyAppState extends ConsumerState<MyApp>
           }, const Duration(seconds: 2));
         },
         forceExit: () {
-          AnxLog.warning('onWindowClose: graceful exit timed out, forcing exit');
+          AnxLog.warning(
+              'onWindowClose: graceful exit timed out, forcing exit');
           exit(0);
         },
       );
@@ -158,8 +150,8 @@ class _MyAppState extends ConsumerState<MyApp>
     // 关闭窗口时先立即隐藏窗口：原先要等 Server/WebView2/数据库全部释放完
     // 才真正关闭窗口，期间窗口会长时间「无响应」（实测十几秒）。
     // 现在每一步都带超时兜底，任何一步卡住都不再拖住关闭流程。
-    await _shutdownStep('hide window',
-        () => windowManager.hide(), const Duration(seconds: 2));
+    await _shutdownStep(
+        'hide window', () => windowManager.hide(), const Duration(seconds: 2));
 
     await _shutdownStep(
         'stop local server', () => Server().stop(), const Duration(seconds: 3));
@@ -178,7 +170,6 @@ class _MyAppState extends ConsumerState<MyApp>
 
     await _shutdownStep(
         'close database', () => DBHelper.close(), const Duration(seconds: 3));
-
   }
 
   /// 执行一步关闭清理：记录耗时、设置超时；返回是否在超时内完成。
@@ -272,27 +263,17 @@ class _MyAppState extends ConsumerState<MyApp>
               //   PointerDeviceKind.mouse,
               // },
             ),
-            navigatorObservers: [
-              FlutterSmartDialog.observer,
-              heroineController
-            ],
-            builder: FlutterSmartDialog.init(builder: (context, child) {
+            navigatorObservers: [heroineController],
+            builder: (context, child) {
               return ReaderComponentTheme(
                 ink: prefsNotifier.eInkMode,
+                highMaterial: prefsNotifier.componentHighMaterial,
                 motion: prefsNotifier.componentMotion,
                 radius: prefsNotifier.componentRadius,
                 seed: prefsNotifier.themeColor,
-                child: ui.AnxToaster(
-                  key: AnxToast.host,
-                  bottom: MediaQuery.paddingOf(context).bottom + 72,
-                  dismissLabel:
-                      MaterialLocalizations.of(context).closeButtonTooltip,
-                  expandLabel: L10n.of(context).aiHintExpand,
-                  foldLabel: L10n.of(context).aiHintCollapse,
-                  child: child ?? const SizedBox.shrink(),
-                ),
+                child: AnxToast.wrap(context, child ?? const SizedBox.shrink()),
               );
-            }),
+            },
             navigatorKey: navigatorKey,
             locale: prefsNotifier.locale,
             localeListResolutionCallback: _resolveLocale,

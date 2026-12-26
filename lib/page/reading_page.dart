@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -33,12 +34,12 @@ import 'package:anx_reader/widgets/reading_page/style_widget.dart';
 import 'package:anx_reader/widgets/reading_page/toc_widget.dart';
 import 'package:anx_reader/widgets/common/axis_flex.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // import 'package:flutter/foundation.dart'
 // show debugPrint, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -526,8 +527,10 @@ class ReadingPageState extends ConsumerState<ReadingPage>
       final previousContent =
           await epubPlayerKey.currentState!.previousContent(2000);
       final prompt = generatePromptSummaryThePreviousContent(previousContent);
-      SmartDialog.show(
-        builder: (context) => AlertDialog(
+      if (!mounted) return;
+      showReaderDialog(
+        context: context,
+        builder: (context) => ReaderDialog(
           title: Text(L10n.of(context).readingPageSummaryPreviousContent),
           content: AiStream(
             prompt: prompt,
@@ -652,27 +655,17 @@ class ReadingPageState extends ConsumerState<ReadingPage>
     }
 
     if (shouldShowAsPopup) {
-      showModalBottomSheet(
+      showReaderSheet<void>(
           context: navigatorKey.currentContext!,
-          isScrollControlled: true,
-          showDragHandle: false,
-          clipBehavior: Clip.hardEdge,
+          initialHeight: .8,
+          fill: true,
           builder: (context) => PointerInterceptor(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.8,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8.0),
-                    child: AiChatStream(
-                      key: aiChatKey,
-                      initialMessage: content,
-                      sendImmediate: sendImmediate,
-                      quickPromptChips: quickPrompts,
-                    ),
-                  ),
-                ),
-              ));
+                  child: AiChatStream(
+                key: aiChatKey,
+                initialMessage: content,
+                sendImmediate: sendImmediate,
+                quickPromptChips: quickPrompts,
+              )));
     } else {
       setState(() {
         final maxWidth = _aiChatMaxWidth(navigatorKey.currentContext!);

@@ -1,6 +1,5 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/constants/note_annotations.dart';
-import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/enums/hint_key.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/book.dart';
@@ -11,12 +10,16 @@ import 'package:anx_reader/providers/book_notes.dart';
 import 'package:anx_reader/service/book.dart';
 import 'package:anx_reader/widgets/book_notes/book_note_tile.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_service.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
+import 'package:anx_reader/widgets/common/reader_swipe_row.dart';
+import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:anx_reader/widgets/hint/hint_banner.dart';
 import 'package:anx_reader/widgets/tips/notes_tips.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:sticky_headers/sticky_headers.dart';
 
@@ -71,7 +74,7 @@ class BookNotesList extends ConsumerWidget {
                       child: Text(L10n.of(context).bookNotesOperationsHint),
                     ),
                     ...state.visibleNotes.map(
-                      (bookNote) => _slidableNote(
+                      (bookNote) => _noteActions(
                         context,
                         ref,
                         bookNote,
@@ -152,7 +155,7 @@ class BookNotesList extends ConsumerWidget {
   }
 
   void _showFilterSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
+    showReaderSheet<void>(
       context: context,
       builder: (context) {
         return Consumer(
@@ -160,7 +163,7 @@ class BookNotesList extends ConsumerWidget {
             final asyncState = ref.watch(bookNotesControllerProvider(book));
             return asyncState.when(
               data: (state) => Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -371,46 +374,29 @@ class BookNotesList extends ConsumerWidget {
     );
   }
 
-  Widget _slidableNote(
+  Widget _noteActions(
     BuildContext context,
     WidgetRef ref,
     BookNote bookNote,
     Widget child,
   ) {
-    return Slidable(
+    final l10n = L10n.of(context);
+    return ReaderSwipeRow(
       key: ValueKey(bookNote.id),
-      startActionPane: _actionPane(context, ref, bookNote),
-      endActionPane: _actionPane(context, ref, bookNote),
-      child: child,
-    );
-  }
-
-  ActionPane _actionPane(
-      BuildContext context, WidgetRef ref, BookNote bookNote) {
-    return ActionPane(
-      motion: const StretchMotion(),
-      children: [
-        SlidableAction(
-          onPressed: (context) {
-            ExcerptShareService.showShareExcerpt(
-              context: context,
-              bookTitle: book.title,
-              author: book.author,
-              excerpt: bookNote.content,
-              chapter: bookNote.chapter,
-            );
-          },
-          icon: Icons.share,
-          label: L10n.of(context).readingPageShareShare,
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        ),
-        SlidableAction(
-          onPressed: (context) => _editBookNote(context, ref, bookNote),
-          icon: Icons.edit,
-          label: L10n.of(context).commonEdit,
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        ),
+      actions: [
+        ui.AnxMenuItem(l10n.readingPageShareShare, ui.AnxGlyph.share, () {
+          ExcerptShareService.showShareExcerpt(
+            context: context,
+            bookTitle: book.title,
+            author: book.author,
+            excerpt: bookNote.content,
+            chapter: bookNote.chapter,
+          );
+        }),
+        ui.AnxMenuItem(l10n.commonEdit, ui.AnxGlyph.edit,
+            () => _editBookNote(context, ref, bookNote)),
       ],
+      child: child,
     );
   }
 
@@ -424,12 +410,12 @@ class BookNotesList extends ConsumerWidget {
     final noteController = TextEditingController(text: currentNote);
     final contentController = TextEditingController(text: currentContent);
 
-    showDialog(
+    showReaderDialog(
       context: context,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {
-            return AlertDialog(
+            return ReaderDialog(
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -558,11 +544,12 @@ class BookNotesList extends ConsumerWidget {
                 ),
               ),
               actions: [
-                TextButton(
+                ReaderDialogAction(
                   onPressed: () => Navigator.pop(context),
-                  child: Text(L10n.of(context).commonCancel),
+                  label: L10n.of(context).commonCancel,
                 ),
-                TextButton(
+                ReaderDialogAction(
+                  primary: true,
                   onPressed: () async {
                     final updatedNote = BookNote(
                       id: bookNote.id,
@@ -581,7 +568,7 @@ class BookNotesList extends ConsumerWidget {
                         .read(bookNotesControllerProvider(book).notifier)
                         .updateNote(updatedNote);
                   },
-                  child: Text(L10n.of(context).commonSave),
+                  label: L10n.of(context).commonSave,
                 ),
               ],
             );

@@ -376,15 +376,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.1"
-  contentsize_tabbarview:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: "feat/animation"
-      resolved-ref: def3fab2fdf586d531c1fe6999fed126bf849243
-      url: "https://github.com/Anxcye/contentsize_tabbarview.git"
-    source: git
-    version: "0.0.2"
   convert:
     dependency: transitive
     description:
@@ -553,14 +544,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.7"
-  expandable_page_view:
-    dependency: transitive
-    description:
-      name: expandable_page_view
-      sha256: "210dc6961cfc29f7ed42867824eb699c9a4b9b198a7c04b8bdc1c05844969dc6"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.17"
   fake_async:
     dependency: transitive
     description:
@@ -859,14 +842,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.26"
-  flutter_rating_bar:
-    dependency: "direct main"
-    description:
-      name: flutter_rating_bar
-      sha256: d2af03469eac832c591a1eba47c91ecc871fe5708e69967073c043b2d775ed93
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.1"
   flutter_reorderable_grid_view:
     dependency: "direct main"
     description:
@@ -883,22 +858,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.6.1"
-  flutter_slidable:
-    dependency: "direct main"
-    description:
-      name: flutter_slidable
-      sha256: ab7dbb16f783307c9d7762ede2593ce32c220ba2ba0fd540a3db8e9a3acba71a
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.0"
-  flutter_smart_dialog:
-    dependency: "direct main"
-    description:
-      name: flutter_smart_dialog
-      sha256: a3aaf690b2737ee6b2c7e7a983bc685e5f118e5de7e2042d2e0b7db26eb074f2
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.9.8+7"
   flutter_svg:
     dependency: transitive
     description:
@@ -926,14 +885,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  fluttertoast:
-    dependency: "direct main"
-    description:
-      name: fluttertoast
-      sha256: "25e51620424d92d3db3832464774a6143b5053f15e382d8ffbfd40b6e795dcf1"
-      url: "https://pub.dev"
-    source: hosted
-    version: "8.2.12"
   freezed:
     dependency: "direct dev"
     description:
@@ -1874,14 +1825,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.0"
-  skeletonizer:
-    dependency: "direct main"
-    description:
-      name: skeletonizer
-      sha256: eebc03dc86b298e2d7f61e0ebce5713e9dbbc3e786f825909b4591756f196eb6
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.1.0+1"
   sky_engine:
     dependency: transitive
     description: flutter

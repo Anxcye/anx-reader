@@ -11,6 +11,7 @@ import 'package:anx_reader/enums/writing_mode.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/book.dart';
+import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/models/book_style.dart';
 import 'package:anx_reader/models/bookmark.dart';
 import 'package:anx_reader/models/font_model.dart';
@@ -27,21 +28,21 @@ import 'package:anx_reader/providers/book_toc.dart';
 import 'package:anx_reader/providers/bookmark.dart';
 import 'package:anx_reader/providers/chapter_content_bridge.dart';
 import 'package:anx_reader/providers/current_reading.dart';
-import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/providers/toc_search.dart';
+import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/models/tts_sentence.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/utils/coordinates_to_part.dart';
 import 'package:anx_reader/utils/js/convert_dart_color_to_js.dart';
-import 'package:anx_reader/utils/platform_utils.dart';
-import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/utils/log/common.dart';
+import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/webView/epub_webview.dart';
 import 'package:anx_reader/utils/webView/epub_webview_controller.dart';
 import 'package:anx_reader/utils/webView/gererate_url.dart';
 import 'package:anx_reader/utils/webView/webview_console_message.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/context_menu/context_menu.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/diagram.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/types_and_icons.dart';
@@ -526,11 +527,11 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       return;
     }
 
-    final shouldOpen = await showDialog<bool>(
+    final shouldOpen = await showReaderDialog<bool>(
       context: context,
       builder: (dialogContext) {
         final l10n = L10n.of(dialogContext);
-        return AlertDialog(
+        return ReaderDialog(
           title: Text(l10n.readingPageOpenExternalLinkTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -542,13 +543,14 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
             ],
           ),
           actions: [
-            TextButton(
+            ReaderDialogAction(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.commonCancel),
+              label: l10n.commonCancel,
             ),
-            TextButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.readingPageOpenExternalLinkAction),
+              label: l10n.readingPageOpenExternalLinkAction,
             ),
           ],
         );

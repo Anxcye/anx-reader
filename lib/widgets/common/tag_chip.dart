@@ -1,9 +1,10 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/utils/color/hash_color.dart';
 import 'package:anx_reader/widgets/common/color_picker_sheet.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:flutter/material.dart';
-import 'package:anx_reader/utils/color/hash_color.dart';
 
 class TagChip extends StatelessWidget {
   const TagChip({
@@ -87,14 +88,14 @@ class TagChip extends StatelessWidget {
   }) async {
     final l10n = L10n.of(context);
     final controller = TextEditingController(text: initialName);
-    await showDialog(
+    await showReaderDialog(
       context: context,
       builder: (dialogContext) {
         Color colorValue =
             (initialColor ?? hashColor(initialName)).withAlpha(0xFF);
         return StatefulBuilder(
           builder: (context, setStateDialog) {
-            return AlertDialog(
+            return ReaderDialog(
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -128,14 +129,15 @@ class TagChip extends StatelessWidget {
                     }
                   },
                 ),
-                TextButton(
+                ReaderDialogAction(
+                  primary: true,
                   onPressed: () async {
                     final newName = controller.text.trim();
                     if (newName.isEmpty) return;
                     await onRename(newName);
                     if (context.mounted) Navigator.of(dialogContext).pop();
                   },
-                  child: Text(l10n.commonSave),
+                  label: l10n.commonSave,
                 ),
               ],
             );

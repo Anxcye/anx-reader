@@ -2,6 +2,8 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/ai_provider.dart';
 import 'package:anx_reader/service/ai/ai_model_service.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 /// A dialog that lets the user either type a model name manually or pick one
@@ -13,7 +15,7 @@ Future<String?> showModelPickerDialog({
   required AiProvider provider,
   String? currentModel,
 }) {
-  return showDialog<String>(
+  return showReaderDialog<String>(
     context: context,
     builder: (context) => _ModelPickerDialog(
       provider: provider,
@@ -36,7 +38,8 @@ class _ModelPickerDialog extends StatefulWidget {
 }
 
 class _ModelPickerDialogState extends State<_ModelPickerDialog> {
-  late TextEditingController _controller;
+  final _input = GlobalKey<ui.AnxTextFormFieldState>();
+  String get _model => _input.currentState?.value ?? widget.currentModel ?? '';
   List<String>? _fetchedModels;
   bool _isFetching = false;
   String? _fetchError;
@@ -45,20 +48,6 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
       widget.provider.protocol == AiProtocol.openai &&
       widget.provider.hasValidKey &&
       widget.provider.url.isNotEmpty;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(
-      text: widget.currentModel ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   Future<void> _fetchModels() async {
     setState(() {
@@ -98,39 +87,34 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
 
-    return AlertDialog(
+    return ReaderDialog(
       title: Text(l10n.aiModelSwitchTitle),
-      contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Manual input row
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    decoration: InputDecoration(
-                      labelText: l10n.aiModelEnterManually,
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    autofocus: !_canFetch,
-                  ),
-                ),
-                if (_canFetch) ...[
-                  const SizedBox(width: 8),
-                  AnxButton(
-                    onPressed: _isFetching ? null : _fetchModels,
-                    isLoading: _isFetching,
-                    child: Text(l10n.settingsAiProviderFetchModels),
-                  ),
-                ],
-              ],
+            ui.AnxTextFormField(
+              key: _input,
+              initialValue: widget.currentModel ?? '',
+              autofocus: !_canFetch,
+              label: l10n.aiModelEnterManually,
+              onChanged: (_) {
+                if (_fetchedModels != null) setState(() {});
+              },
             ),
+            if (_canFetch) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: AnxButton(
+                  onPressed: _isFetching ? null : _fetchModels,
+                  isLoading: _isFetching,
+                  child: Text(l10n.settingsAiProviderFetchModels),
+                ),
+              ),
+            ],
 
             // Error message
             if (_fetchError != null)
@@ -161,14 +145,12 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
                   itemCount: _fetchedModels!.length,
                   itemBuilder: (context, index) {
                     final modelId = _fetchedModels![index];
-                    final isSelected = _controller.text == modelId;
-                    return ListTile(
-                      dense: true,
-                      title: Text(modelId),
-                      selected: isSelected,
-                      selectedColor: theme.colorScheme.primary,
+                    return ui.AnxChoiceRow(
+                      label: modelId,
+                      radio: true,
+                      selected: _model == modelId,
                       onTap: () {
-                        setState(() => _controller.text = modelId);
+                        setState(() => _input.currentState?.didChange(modelId));
                       },
                     );
                   },
@@ -179,16 +161,17 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        ReaderDialogAction(
           onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
+          label: l10n.commonCancel,
         ),
-        TextButton(
+        ReaderDialogAction(
+          primary: true,
           onPressed: () {
-            final text = _controller.text.trim();
+            final text = _model.trim();
             Navigator.pop(context, text.isEmpty ? null : text);
           },
-          child: Text(l10n.commonConfirm),
+          label: l10n.commonConfirm,
         ),
       ],
     );

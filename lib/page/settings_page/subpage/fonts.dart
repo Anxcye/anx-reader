@@ -1,10 +1,11 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/providers/fonts.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_progress.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:anx_reader/providers/fonts.dart';
 import 'package:url_launcher/url_launcher_string.dart';
-import 'package:anx_reader/l10n/generated/L10n.dart';
 
 class FontsSettingPage extends ConsumerWidget {
   const FontsSettingPage({super.key});
@@ -141,7 +142,9 @@ class FontsSettingPage extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              LinearProgressIndicator(value: downloadState.progress),
+              ReaderProgress(
+                  label: L10n.of(context).commonDownloading,
+                  value: downloadState.progress),
               const SizedBox(height: 8),
               Row(
                 children: [

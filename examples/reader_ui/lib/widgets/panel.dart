@@ -134,17 +134,66 @@ Future<T?> showAnxDialog<T>(
 }) {
   final s = AnxTheme.of(context);
   final locale = Localizations.localeOf(context);
-  return showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: false,
-    barrierDismissible: true,
+  return Navigator.of(context).push(
+    anxDialogRoute<T>(
+      closeLabel: closeLabel,
+      motion: s.motion,
+      ink: s.ink,
+      pageBuilder: (context, _, _) => Localizations.override(
+        context: context,
+        locale: locale,
+        child: AnxTheme(
+          display: s.display,
+          dark: s.dark,
+          motion: s.motion,
+          accentColor: s.accentColor,
+          cornerRadius: s.cornerRadius,
+          child: SafeArea(
+            minimum: const EdgeInsets.all(22),
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    child: AnxPanel(
+                      overlay: true,
+                      child: Builder(builder: builder),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A route shared by compact panels and host dialogs with pinned actions.
+/// Callers doing asynchronous work can keep and remove this exact route.
+RawDialogRoute<T> anxDialogRoute<T>({
+  required String closeLabel,
+  required bool motion,
+  required bool ink,
+  required RoutePageBuilder pageBuilder,
+  bool barrierDismissible = true,
+}) {
+  return RawDialogRoute<T>(
+    pageBuilder: pageBuilder,
+    traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+    barrierDismissible: barrierDismissible,
     barrierLabel: closeLabel,
-    barrierColor: s.ink ? const Color(0x24000000) : const Color(0x55101628),
-    transitionDuration: s.motion
+    barrierColor: ink ? const Color(0x24000000) : const Color(0x55101628),
+    transitionDuration: motion
         ? const Duration(milliseconds: 200)
         : Duration.zero,
     transitionBuilder: (_, animation, _, child) {
-      if (!s.motion) return child;
+      if (!motion) return child;
       final progress = animation.drive(CurveTween(curve: AnxMotion.settle));
       return FadeTransition(
         opacity: progress,
@@ -154,36 +203,5 @@ Future<T?> showAnxDialog<T>(
         ),
       );
     },
-    pageBuilder: (context, _, _) => Localizations.override(
-      context: context,
-      locale: locale,
-      child: AnxTheme(
-        display: s.display,
-        dark: s.dark,
-        motion: s.motion,
-        accentColor: s.accentColor,
-        cornerRadius: s.cornerRadius,
-        child: SafeArea(
-          minimum: const EdgeInsets.all(22),
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  child: AnxPanel(
-                    overlay: true,
-                    child: Builder(builder: builder),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
   );
 }

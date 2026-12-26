@@ -9,12 +9,13 @@ class ReaderComponentTheme extends StatelessWidget {
     required this.child,
     this.ink = false,
     this.motion = true,
+    this.highMaterial = true,
     this.radius,
     this.seed,
   });
 
   final Widget child;
-  final bool ink, motion;
+  final bool ink, motion, highMaterial;
   final double? radius;
   final Color? seed;
 
@@ -28,7 +29,11 @@ class ReaderComponentTheme extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
     return ui.AnxTheme(
-      display: ink ? ui.Display.ink : ui.Display.soft,
+      display: ink
+          ? ui.Display.ink
+          : highMaterial
+              ? ui.Display.liquid
+              : ui.Display.soft,
       motion: motion && !MediaQuery.disableAnimationsOf(context),
       dark: dark,
       accentColor: readableAccent(seed ?? scheme.primary, dark),

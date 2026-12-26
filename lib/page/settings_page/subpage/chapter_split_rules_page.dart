@@ -3,6 +3,7 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/chapter_split_presets.dart';
 import 'package:anx_reader/models/chapter_split_rule.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 
 class ChapterSplitRulesPage extends StatefulWidget {
@@ -83,15 +84,15 @@ class _ChapterSplitRulesPageState extends State<ChapterSplitRulesPage> {
   }
 
   Future<void> _onDeleteRule(ChapterSplitRule rule) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showReaderDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => ReaderDialog(
         title: Text(L10n.of(context).deleteCustomRule),
         content: Text(L10n.of(context).removeRule(rule.name)),
         actions: [
-          TextButton(
+          ReaderDialogAction(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(L10n.of(context).commonCancel),
+            label: L10n.of(context).commonCancel,
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -465,9 +466,10 @@ class _ChapterSplitRuleEditorPageState
             ? L10n.of(context).newCustomRule
             : L10n.of(context).editCustomRule),
         actions: [
-          TextButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: _canSave ? _onSave : null,
-            child: Text(L10n.of(context).commonSave),
+            label: L10n.of(context).commonSave,
           ),
         ],
       ),

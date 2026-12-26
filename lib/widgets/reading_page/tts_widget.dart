@@ -1,17 +1,19 @@
-import 'package:anx_reader/widgets/common/reader_slider.dart';
+import 'dart:async';
+
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
+import 'package:anx_reader/page/book_player/epub_player.dart';
+import 'package:anx_reader/page/settings_page/narrate.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/service/tts/tts_service.dart' as tts_svc;
-import 'package:anx_reader/widgets/reading_page/widget_title.dart';
-import 'package:anx_reader/page/book_player/epub_player.dart';
-import 'package:anx_reader/page/settings_page/narrate.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/more_settings.dart';
+import 'package:anx_reader/widgets/reading_page/widget_title.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
-import 'dart:async';
 
 class TtsWidget extends StatefulWidget {
   const TtsWidget({super.key, required this.epubPlayerKey});
@@ -147,21 +149,13 @@ class _TtsWidgetState extends State<TtsWidget> {
                     const Spacer(),
                     GestureDetector(
                       onTap: () {
-                        showModalBottomSheet(
+                        showReaderSheet<void>(
                           context: context,
-                          isScrollControlled: true,
-                          builder: (context) {
-                            return FractionallySizedBox(
-                              heightFactor: 0.7,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 16.0),
-                                child: const NarrateSettings(),
-                              ),
-                            );
-                          },
+                          initialHeight: .7,
+                          fill: true,
+                          builder: (context) => const NarrateSettings(),
                         ).then((_) {
-                          // Refresh state if needed when sheet closes
-                          setState(() {});
+                          if (mounted) setState(() {});
                         });
                       },
                       child: Row(
@@ -249,7 +243,7 @@ class _TtsWidgetState extends State<TtsWidget> {
                 const Icon(EvaIcons.clock_outline),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Slider(
+                  child: ReaderSlider(
                     value: stopSeconds / 60,
                     onChanged: (newValue) {
                       setState(() {
@@ -282,7 +276,9 @@ class _TtsWidgetState extends State<TtsWidget> {
                     min: 0.0,
                     max: 60.0,
                     label: L10n.of(context)
-                        .commonMinutesFull((stopSeconds / 60).round()),
+                        .ttsStopAfter((stopSeconds / 60).ceil()),
+                    format: (v) =>
+                        L10n.of(context).commonMinutesFull(v.round()),
                   ),
                 ),
                 Text(

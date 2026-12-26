@@ -1,4 +1,5 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
@@ -11,12 +12,13 @@ Future<Color?> showRgbColorPicker({
 }) async {
   Color pickedColor = initialColor;
 
-  final result = await showDialog<Color>(
+  final result = await showReaderDialog<Color>(
     context: context,
     builder: (dialogContext) {
-      return AlertDialog(
+      return ReaderDialog(
         content: SingleChildScrollView(
           child: ColorPicker(
+            portraitOnly: true,
             hexInputBar: true,
             enableAlpha: allowAlpha,
             pickerColor: pickedColor,
@@ -27,14 +29,15 @@ Future<Color?> showRgbColorPicker({
           ),
         ),
         actions: <Widget>[
-          TextButton(
-            child: Text(L10n.of(context).commonCancel),
+          ReaderDialogAction(
+            label: L10n.of(context).commonCancel,
             onPressed: () {
               Navigator.of(dialogContext).pop();
             },
           ),
-          TextButton(
-            child: Text(L10n.of(context).commonOk),
+          ReaderDialogAction(
+            primary: true,
+            label: L10n.of(context).commonOk,
             onPressed: () {
               Navigator.of(dialogContext).pop(pickedColor);
             },

@@ -1,5 +1,6 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/config/config_item.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -170,12 +171,13 @@ class _ServiceConfigFormState extends State<ServiceConfigForm> {
                   ),
                 ),
               ),
-            Slider(
+            ReaderSlider(
               value: currentValue.clamp(min, max),
               min: min,
               max: max,
               divisions: ((max - min) / step).round(),
-              label: '${currentValue.round()}$unit',
+              label: item.label,
+              format: (v) => '${v.round()}$unit',
               onChanged: (value) {
                 _updateConfig(item.key, value.round());
               },

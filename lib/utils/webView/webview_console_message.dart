@@ -1,16 +1,15 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/log/common.dart';
+import 'package:anx_reader/utils/platform_utils.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 const minWebviewVersion = 70;
 void showUnsupportedWebviewDialog(int version) {
-  SmartDialog.show(
-    animationType: SmartAnimationType.fade,
+  showReaderDialog(
     builder: (context) {
-      return AlertDialog(
+      return ReaderDialog(
         title: const Center(
           child: Icon(Icons.warning_rounded),
         ),
@@ -26,7 +25,7 @@ void showUnsupportedWebviewDialog(int version) {
         actions: [
           TextButton(
               onPressed: () {
-                SmartDialog.dismiss();
+                Navigator.pop(context);
               },
               child: Text(L10n.of(context).webviewCancel)),
         ],

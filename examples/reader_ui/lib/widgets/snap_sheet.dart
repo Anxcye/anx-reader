@@ -328,7 +328,11 @@ Future<T?> showAnxSheetRoute<T>(
   required String closeLabel,
   required WidgetBuilder builder,
 }) {
-  final s = AnxTheme.of(context);
+  final s = AnxTheme.maybeOf(context);
+  final motion =
+      (s?.motion ?? true) && !MediaQuery.disableAnimationsOf(context);
+  final dark =
+      s?.dark ?? MediaQuery.platformBrightnessOf(context) == Brightness.dark;
   final localizations = Localizations.localeOf(context);
   return showGeneralDialog<T>(
     context: context,
@@ -336,20 +340,21 @@ Future<T?> showAnxSheetRoute<T>(
     barrierDismissible: true,
     barrierLabel: closeLabel,
     barrierColor: const Color(0x00000000),
-    transitionDuration: s.motion ? AnxMotion.enter : Duration.zero,
+    transitionDuration: motion ? AnxMotion.enter : Duration.zero,
     pageBuilder: (context, animation, _) {
       void close() => Navigator.of(context).pop();
       return Localizations.override(
         context: context,
         locale: localizations,
         child: AnxTheme(
-          display: s.display,
-          dark: s.dark,
-          motion: s.motion,
-          accentColor: s.accentColor,
-          cornerRadius: s.cornerRadius,
+          display: s?.display ?? Display.soft,
+          dark: dark,
+          motion: motion,
+          accentColor: s?.accentColor,
+          study: s?.study,
+          cornerRadius: s?.cornerRadius,
           child: AnxSheetLayer(
-            animation: s.motion ? animation : const AlwaysStoppedAnimation(1.0),
+            animation: motion ? animation : const AlwaysStoppedAnimation(1.0),
             dismissLabel: closeLabel,
             onDismiss: close,
             child: SafeArea(

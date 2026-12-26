@@ -1,4 +1,3 @@
-import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -11,9 +10,11 @@ import 'package:anx_reader/page/reading_page.dart';
 import 'package:anx_reader/providers/bgimg.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
+import 'package:anx_reader/widgets/common/reader_swipe_row.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
 
 class BgimgSelector extends ConsumerStatefulWidget {
   const BgimgSelector({super.key});
@@ -323,42 +324,21 @@ class _BgimgSelectorState extends ConsumerState<BgimgSelector> {
 
     // Local files support swipe to delete
     if (isLocalFile) {
-      final List<Widget> actions = [
-        SlidableAction(
-          onPressed: (context) {
-            ref.read(bgimgProvider.notifier).deleteBgimg(bgimgModel);
-          },
-          icon: Icons.delete,
-          label: L10n.of(context).commonDelete,
-          backgroundColor: Theme.of(context).colorScheme.errorContainer,
-          foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
-        ),
-      ];
-
-      // If there is a night image, add delete night image option
-      if (hasNightImg) {
-        actions.insert(
-          0,
-          SlidableAction(
-            onPressed: (context) {
-              ref.read(bgimgProvider.notifier).removeNightImg(bgimgModel.path);
-            },
-            icon: Icons.nightlight_outlined,
-            label: L10n.of(context).readingPageStyleDeleteNightImage,
-            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-            foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
-          ),
-        );
-      }
-
-      final actionPane = ActionPane(
-        motion: const StretchMotion(),
-        children: actions,
-      );
-      return Slidable(
+      final l10n = L10n.of(context);
+      return ReaderSwipeRow(
         key: ValueKey(bgimgModel.path),
-        startActionPane: actionPane,
-        endActionPane: actionPane,
+        actions: [
+          if (hasNightImg)
+            ui.AnxMenuItem(
+                l10n.readingPageStyleDeleteNightImage,
+                ui.AnxGlyph.moon,
+                () => ref
+                    .read(bgimgProvider.notifier)
+                    .removeNightImg(bgimgModel.path)),
+          ui.AnxMenuItem(l10n.commonDelete, ui.AnxGlyph.trash,
+              () => ref.read(bgimgProvider.notifier).deleteBgimg(bgimgModel),
+              destructive: true),
+        ],
         child: itemContent,
       );
     }

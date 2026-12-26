@@ -1,15 +1,15 @@
-import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/enums/code_highlight_theme.dart';
 import 'package:anx_reader/enums/convert_chinese_mode.dart';
 import 'package:anx_reader/enums/reading_info.dart';
 import 'package:anx_reader/enums/translation_mode.dart';
 import 'package:anx_reader/enums/writing_mode.dart';
-import 'package:anx_reader/enums/code_highlight_theme.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/reading_info.dart';
 import 'package:anx_reader/page/reading_page.dart';
 import 'package:anx_reader/page/settings_page/subpage/fonts.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
 
@@ -201,12 +201,13 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                       color: Colors.grey,
                     ),
               ),
-            Slider(
+            ReaderSlider(
               value: Prefs().bookStyle.columnThreshold,
               min: 400,
               max: 1200,
               divisions: 40,
-              label: '${Prefs().bookStyle.columnThreshold.toInt()}px',
+              label: L10n.of(context).readingPageColumnThreshold,
+              format: (v) => '${v.round()}px',
               onChanged: Prefs().bookStyle.maxColumnCount == 0
                   ? (value) {
                       setState(() {

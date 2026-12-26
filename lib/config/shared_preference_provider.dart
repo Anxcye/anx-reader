@@ -25,7 +25,6 @@ import 'package:anx_reader/enums/bgimg_fit.dart';
 import 'package:anx_reader/enums/code_highlight_theme.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:anx_reader/models/bgimg.dart';
 import 'package:anx_reader/models/book_style.dart';
@@ -617,6 +616,16 @@ class Prefs extends ChangeNotifier {
     return FontModel.fromJson(fontJson);
   }
 
+  /// Liquid Glass is the default. E-ink overrides the rendered material
+  /// without overwriting the user's preference.
+  bool get componentHighMaterial =>
+      prefs.getBool('componentHighMaterial') ?? true;
+
+  set componentHighMaterial(bool value) {
+    prefs.setBool('componentHighMaterial', value);
+    notifyListeners();
+  }
+
   bool get componentMotion => prefs.getBool('componentMotion') ?? true;
 
   set componentMotion(bool value) {
@@ -643,15 +652,7 @@ class Prefs extends ChangeNotifier {
 
   set eInkMode(bool status) {
     prefs.setBool('eInkMode', status);
-    // E-ink refreshes poorly with motion; force open-book Hero off.
-    if (status) {
-      prefs.setBool('openBookAnimation', false);
-    }
-    SmartDialog.config.custom = SmartConfigCustom(
-      maskColor: Colors.black.withAlpha(35),
-      useAnimation: !status,
-      animationType: SmartAnimationType.centerFade_otherSlide,
-    );
+    // E-ink overrides rendering, but does not erase saved preferences.
     notifyListeners();
   }
 
@@ -1230,9 +1231,11 @@ class Prefs extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get openBookAnimation {
-    return prefs.getBool('openBookAnimation') ?? true;
-  }
+  bool get openBookAnimationPreference =>
+      prefs.getBool('openBookAnimation') ?? true;
+
+  bool get openBookAnimation =>
+      openBookAnimationPreference && componentMotion && !eInkMode;
 
   set onlySyncWhenWifi(bool status) {
     prefs.setBool('onlySyncWhenWifi', status);

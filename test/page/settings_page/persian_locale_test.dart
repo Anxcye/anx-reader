@@ -2,6 +2,7 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart' show navigatorKey;
 import 'package:anx_reader/page/settings_page/appearance.dart';
+import 'package:anx_reader_ui/anx_ui.dart' show AnxChoiceRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,9 +38,8 @@ void main() {
 
     await tester.tap(find.byType(TextButton));
     await tester.pumpAndSettle();
-    expect(
-        find.widgetWithText(SimpleDialogOption, 'Tiếng Việt'), findsOneWidget);
-    final persian = find.widgetWithText(SimpleDialogOption, 'فارسی');
+    expect(find.widgetWithText(AnxChoiceRow, 'Tiếng Việt'), findsOneWidget);
+    final persian = find.widgetWithText(AnxChoiceRow, 'فارسی');
     await tester.ensureVisible(persian);
     await tester.tap(persian);
     await tester.pumpAndSettle();

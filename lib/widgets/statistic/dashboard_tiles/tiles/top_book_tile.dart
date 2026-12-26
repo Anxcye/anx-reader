@@ -1,4 +1,3 @@
-import 'package:anx_reader/models/statistic_data_model.dart';
 import 'package:anx_reader/providers/book_daily_reading_provider.dart';
 import 'package:anx_reader/providers/statistic_data.dart';
 import 'package:anx_reader/utils/date/convert_seconds.dart';
@@ -37,8 +36,7 @@ class TopBookTile extends StatisticsDashboardTileBase {
   ) {
     return AsyncSkeletonWrapper(
       asyncValue: ref.watch(statisticDataProvider),
-      mock: StatisticDataModel.mock(),
-      builder: (statisticData, _) {
+      builder: (statisticData) {
         if (statisticData.bookReadingTime.isEmpty) {
           return Center(child: FittedBox(child: StatisticsTips()));
         }
@@ -94,22 +92,18 @@ class TopBookTile extends StatisticsDashboardTileBase {
                         asyncValue: ref.watch(
                           bookDailyReadingProvider(bookId: book.id),
                         ),
-                        mock: BookDailyReadingData.mock(),
-                        builder: (bookReadingData, ready) {
-                          return ready
-                              ? Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16.0),
-                                    child: BookReadingChart(
-                                      cumulativeValues:
-                                          bookReadingData.readingTimes,
-                                      dailySeconds:
-                                          bookReadingData.readingTimes,
-                                      dates: bookReadingData.dates,
-                                    ),
-                                  ),
-                                )
-                              : const SizedBox.shrink();
+                        skeleton: const Expanded(child: ReaderSkeleton()),
+                        builder: (bookReadingData) {
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: BookReadingChart(
+                                cumulativeValues: bookReadingData.readingTimes,
+                                dailySeconds: bookReadingData.readingTimes,
+                                dates: bookReadingData.dates,
+                              ),
+                            ),
+                          );
                         }),
                   ]),
             ),

@@ -10,8 +10,9 @@ import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_service.dart';
-import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/widgets/common/axis_flex.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -284,10 +285,10 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     reader?.setSelectionClearLocked(true);
     widget.onSetMenuHidden?.call(true);
     try {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showReaderDialog<bool>(
         context: context,
         builder: (dialogContext) {
-          return AlertDialog(
+          return ReaderDialog(
             title: Text(l10n.annotationColorRemovePresetTitle),
             content: Row(
               children: [
@@ -302,13 +303,14 @@ class ExcerptMenuState extends State<ExcerptMenu> {
               ],
             ),
             actions: [
-              TextButton(
+              ReaderDialogAction(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.commonCancel),
+                label: l10n.commonCancel,
               ),
-              TextButton(
+              ReaderDialogAction(
+                primary: true,
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.commonDelete),
+                label: l10n.commonDelete,
               ),
             ],
           );

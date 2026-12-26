@@ -30,8 +30,7 @@ class BooksTotalTile extends StatisticsDashboardTileBase {
 
     return AsyncSkeletonWrapper<int>(
         asyncValue: asyncValue,
-        mock: 12,
-        builder: (count, _) {
+        builder: (count) {
           return DashboardMiniMetric(
             value: count,
             label: l10nLocal.tileBooksReadUnit,

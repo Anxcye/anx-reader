@@ -171,12 +171,14 @@ class AnxTextFormField extends FormField<String> {
     ValueChanged<String>? onSubmitted,
     TextInputType? keyboardType,
     bool obscureText = false,
+    bool autofocus = false,
     int maxLines = 1,
+    int? maxLength,
     Widget? suffix,
   }) : super(
          initialValue: initialValue,
          builder: (field) {
-           final state = field as _TextFieldState;
+           final state = field as AnxTextFormFieldState;
            final s = AnxTheme.of(state.context);
            final error = s.ink
                ? s.text
@@ -192,10 +194,12 @@ class AnxTextFormField extends FormField<String> {
                  listenable: state.focus,
                  builder: (_, child) => CupertinoTextField(
                    enabled: field.widget.enabled,
-                   controller: state.input,
+                   controller: state._input,
                    focusNode: state.focus,
+                   autofocus: autofocus,
                    obscureText: obscureText,
                    maxLines: obscureText ? 1 : maxLines,
+                   maxLength: maxLength,
                    keyboardType: keyboardType,
                    suffix: suffix,
                    placeholder: hint,
@@ -227,6 +231,15 @@ class AnxTextFormField extends FormField<String> {
                    onSubmitted: onSubmitted,
                  ),
                ),
+               if (maxLength != null)
+                 Padding(
+                   padding: const EdgeInsets.only(top: 4),
+                   child: Text(
+                     '${field.value?.characters.length ?? 0}/$maxLength',
+                     textAlign: TextAlign.end,
+                     style: type(12, color: s.secondary),
+                   ),
+                 ),
                if (field.hasError)
                  Padding(
                    padding: const EdgeInsets.only(top: 6),
@@ -243,21 +256,42 @@ class AnxTextFormField extends FormField<String> {
          },
        );
   @override
-  FormFieldState<String> createState() => _TextFieldState();
+  AnxTextFormFieldState createState() => AnxTextFormFieldState();
 }
 
-class _TextFieldState extends FormFieldState<String> {
-  late final input = TextEditingController(text: widget.initialValue);
+class AnxTextFormFieldState extends FormFieldState<String> {
+  late final _input = TextEditingController(text: widget.initialValue);
   final focus = FocusNode();
+
+  /// Used by template editors. Preserve the caret after replacing a selection.
+  void insertText(String text) {
+    final selection = _input.selection;
+    final start = selection.isValid ? selection.start : _input.text.length;
+    final end = selection.isValid ? selection.end : start;
+    final updated = _input.text.replaceRange(start, end, text);
+    _input.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + text.length),
+    );
+    didChange(updated);
+    focus.requestFocus();
+  }
+
+  @override
+  void didChange(String? value) {
+    if (_input.text != (value ?? '')) _input.text = value ?? '';
+    super.didChange(value);
+  }
+
   @override
   void reset() {
     super.reset();
-    input.text = value ?? '';
+    _input.text = value ?? '';
   }
 
   @override
   void dispose() {
-    input.dispose();
+    _input.dispose();
     focus.dispose();
     super.dispose();
   }

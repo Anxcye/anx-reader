@@ -1,24 +1,22 @@
-import 'package:anx_reader/main.dart';
-import 'package:anx_reader/widgets/common/container/filled_container.dart';
-import 'package:flutter/material.dart';
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
-import 'package:fluttertoast/fluttertoast.dart';
+import 'package:flutter/material.dart';
 
 class AnxToast {
   static final host = GlobalKey<ui.AnxToasterState>();
 
-  static FToast fToast = FToast();
-
-  static void init(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      fToast.init(context);
-    });
-  }
+  static Widget wrap(BuildContext context, Widget child) => ui.AnxToaster(
+        key: host,
+        bottom: MediaQuery.paddingOf(context).bottom + 72,
+        dismissLabel: MaterialLocalizations.of(context).closeButtonTooltip,
+        expandLabel: L10n.of(context).aiHintExpand,
+        foldLabel: L10n.of(context).aiHintCollapse,
+        child: child,
+      );
 
   static void show(String message, {Icon? icon, int duration = 2000}) {
-    final state = host.currentState;
-    if (state != null) {
-      state.show(
+    void deliver() {
+      host.currentState?.show(
         message,
         icon: ui.AnxGlyph.info,
         leading: icon == null
@@ -30,39 +28,12 @@ class AnxToast {
               }),
         duration: Duration(milliseconds: duration),
       );
-      return;
     }
-    Widget toast = FilledContainer(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          icon ?? const Icon(Icons.info_outline),
-          const SizedBox(
-            width: 12.0,
-          ),
-          Flexible(
-            child: Text(
-              message,
-              // wrap
-              style: TextStyle(
-                color: Theme.of(navigatorKey.currentContext!)
-                    .colorScheme
-                    .onSurface,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
 
-    // close previous toast
-    fToast.removeQueuedCustomToasts();
-
-    fToast.showToast(
-      child: toast,
-      gravity: ToastGravity.BOTTOM,
-      toastDuration: Duration(milliseconds: duration),
-    );
+    if (host.currentState != null) {
+      deliver();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => deliver());
+    }
   }
 }

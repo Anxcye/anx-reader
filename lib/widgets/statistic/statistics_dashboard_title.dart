@@ -2,17 +2,13 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/providers/dashboard_tiles_provider.dart';
 import 'package:anx_reader/providers/total_reading_time.dart';
-import 'package:anx_reader/widgets/common/anx_button.dart';
 import 'package:anx_reader/widgets/common/async_skeleton_wrapper.dart';
-import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'package:anx_reader/widgets/highlight_digit.dart';
 import 'package:anx_reader/widgets/statistic/dashboard_tiles/dashboard_tile_registry.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:introduction_screen/introduction_screen.dart';
-
-// Provider to track current page index in IntroductionScreen
-final _currentPageIndexProvider = StateProvider<int>((ref) => 0);
 
 class StatisticsDashboardTitle extends ConsumerStatefulWidget {
   const StatisticsDashboardTitle({super.key});
@@ -33,12 +29,12 @@ class _StatisticDashboardTitleState
 
     void showAddTileSheet() {
       if (availableTiles.isEmpty) return;
-      showModalBottomSheet(
+      showReaderSheet<void>(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
+        initialHeight: .7,
+        fill: true,
         builder: (context) {
-          return AddTileSheetContent();
+          return const AddTileSheetContent();
         },
       );
     }
@@ -92,129 +88,75 @@ class _AddTileSheetContentState extends ConsumerState<AddTileSheetContent> {
     availableTiles = notifier.availableTiles;
   }
 
+  int index = 0;
+
   @override
   Widget build(BuildContext context) {
-    final notifier = ref.read(dashboardTilesProvider.notifier);
-
-    final currentIndex = ref.watch(_currentPageIndexProvider);
-
-    // Bounds checking to prevent IndexError
-    if (availableTiles.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    // Ensure currentIndex is within valid bounds
-    final validIndex = currentIndex.clamp(0, availableTiles.length - 1);
-    if (currentIndex != validIndex) {
-      // Schedule index correction for next frame
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref.read(_currentPageIndexProvider.notifier).state = validIndex;
-        }
-      });
-    }
+    if (availableTiles.isEmpty) return const SizedBox.shrink();
     final l10n = L10n.of(context);
-
-    return FilledContainer(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      height: MediaQuery.of(context).size.height * 0.6,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              children: [
-                Text(
-                  l10n.statisticsDashboardAddTileTitle,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          ),
-          // Introduction Screen
+    final current = availableTiles[index];
+    final added = ref.watch(
+        dashboardTilesProvider.select((s) => s.workingTiles.contains(current)));
+    final title = dashboardTileRegistry[current]!.metadata.title;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
           Expanded(
-            child: IntroductionScreen(
-              showDoneButton: false,
-              pages: availableTiles.map((type) {
-                final dashboardTile = dashboardTileRegistry[type]!;
-                final metadata = dashboardTile.metadata;
-                return PageViewModel(
-                    titleWidget: Text(
-                      metadata.title,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    bodyWidget: Column(
-                      children: [
-                        SizedBox(
-                            height: dashboardTile.tileSize(context).height,
-                            width: dashboardTile.tileSize(context).width,
-                            child: dashboardTile.buildTile(context, ref)),
-                        SizedBox(height: 40),
-                        Text(
-                          metadata.description,
-                          style: Theme.of(context).textTheme.bodyLarge,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                    decoration: PageDecoration(
-                      bodyPadding: EdgeInsets.all(0),
-                      pageMargin: EdgeInsets.all(0),
-                    ));
-              }).toList(),
-              onDone: () {
-                // Navigator.pop(context);
-              },
-              onChange: (index) {
-                ref.read(_currentPageIndexProvider.notifier).state = index;
-              },
-              showBackButton: false,
-              showNextButton: false,
-              dotsDecorator: DotsDecorator(
-                size: const Size.square(10.0),
-                activeSize: const Size(20.0, 10.0),
-                activeColor: Theme.of(context).primaryColor,
-                color: Colors.black26,
-                spacing: const EdgeInsets.symmetric(horizontal: 3.0),
-                activeShape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(25.0),
-                ),
-              ),
-            ),
-          ),
-          // Add Button
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: SizedBox(
-              width: double.infinity,
-              child: AnxButton.icon(
-                disabled:
-                    notifier.workingTiles.contains(availableTiles[validIndex]),
-                onPressed: () {
-                  notifier.addTile(availableTiles[validIndex]);
-                  setState(() {});
-                },
-                icon: const Icon(Icons.add),
-                label: Text(
-                  l10n.statisticsDashboardAddTileButton(
-                    dashboardTileRegistry[availableTiles[validIndex]]!
-                        .metadata
-                        .title,
-                  ),
-                  style: const TextStyle(fontSize: 16),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+              child: Text(l10n.statisticsDashboardAddTileTitle,
+                  style: Theme.of(context).textTheme.titleLarge)),
+          ui.AnxButton(
+              label: MaterialLocalizations.of(context).closeButtonTooltip,
+              style: ui.AnxButtonStyle.icon,
+              glyph: ui.AnxGlyph.close,
+              onTap: () => Navigator.pop(context)),
+        ]),
+        Expanded(
+            child: ui.AnxCarousel(
+          count: availableTiles.length,
+          index: index,
+          label: l10n.statisticsDashboardAddTileTitle,
+          fraction: 1,
+          onChanged: (i) => setState(() => index = i),
+          itemBuilder: (context, i) {
+            final tile = dashboardTileRegistry[availableTiles[i]]!;
+            final size = tile.tileSize(context);
+            return Center(
+                child: SingleChildScrollView(
+              primary: false,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(tile.metadata.title,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 14),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox.fromSize(
+                        size: size,
+                        child: IgnorePointer(
+                            child: Consumer(
+                                builder: (context, ref, _) =>
+                                    tile.buildTile(context, ref))))),
+                const SizedBox(height: 18),
+                Text(tile.metadata.description,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    textAlign: TextAlign.center),
+              ]),
+            ));
+          },
+        )),
+        const SizedBox(height: 10),
+        ui.AnxButton(
+            label: added ? title : l10n.statisticsDashboardAddTileButton(title),
+            glyph: added ? ui.AnxGlyph.check : ui.AnxGlyph.add,
+            style:
+                added ? ui.AnxButtonStyle.secondary : ui.AnxButtonStyle.filled,
+            onTap: added
+                ? null
+                : () =>
+                    ref.read(dashboardTilesProvider.notifier).addTile(current)),
+      ],
     );
   }
 }
@@ -236,7 +178,7 @@ class TotalReadTime extends ConsumerWidget {
 
     return AsyncSkeletonWrapper<int>(
         asyncValue: ref.watch(totalReadingTimeProvider),
-        builder: (seconds, _) {
+        builder: (seconds) {
           final hours = seconds ~/ 3600;
           final minutes = (seconds % 3600) ~/ 60;
 

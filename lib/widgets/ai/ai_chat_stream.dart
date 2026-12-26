@@ -5,31 +5,32 @@ import 'package:anx_reader/enums/hint_key.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/ai_provider.dart';
+import 'package:anx_reader/models/ai_quick_prompt_chip.dart';
 import 'package:anx_reader/providers/ai_chat.dart';
 import 'package:anx_reader/providers/ai_history.dart';
 import 'package:anx_reader/providers/ai_providers.dart';
-import 'package:anx_reader/service/ai/ai_services.dart';
 import 'package:anx_reader/service/ai/ai_history.dart';
+import 'package:anx_reader/service/ai/ai_services.dart';
 import 'package:anx_reader/service/ai/index.dart';
+import 'package:anx_reader/utils/ai_reasoning_parser.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
-import 'package:anx_reader/utils/ai_reasoning_parser.dart';
 import 'package:anx_reader/widgets/ai/model_picker_dialog.dart';
+import 'package:anx_reader/widgets/ai/thinking_panel.dart';
 import 'package:anx_reader/widgets/ai/tool_step_tile.dart';
 import 'package:anx_reader/widgets/ai/tool_tiles/apply_book_tags_step_tile.dart';
 import 'package:anx_reader/widgets/ai/tool_tiles/mindmap_step_tile.dart';
 import 'package:anx_reader/widgets/ai/tool_tiles/organize_bookshelf_step_tile.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
+import 'package:anx_reader/widgets/common/async_skeleton_wrapper.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:anx_reader/widgets/markdown/styled_markdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 import 'package:langchain_core/chat_models.dart';
-
-import 'package:anx_reader/models/ai_quick_prompt_chip.dart';
 
 class AiChatStream extends ConsumerStatefulWidget {
   const AiChatStream({
@@ -419,8 +420,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
 
   void _useQuickPrompt(String prompt, {bool sendImmediately = false}) {
     final existing = inputController.text.trim();
-    inputController.text =
-        existing.isEmpty ? prompt : '$prompt $existing';
+    inputController.text = existing.isEmpty ? prompt : '$prompt $existing';
     inputController.selection = TextSelection.collapsed(
       offset: inputController.text.length,
     );
@@ -521,7 +521,8 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       Expanded(
-                        child: Slider(
+                        child: ReaderSlider(
+                          label: L10n.of(context).aiChatFontSize,
                           value: _fontSize,
                           min: 10.0,
                           max: 24.0,
@@ -826,7 +827,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                           stream: _messageStream,
                           builder: (context, snapshot) {
                             if (!snapshot.hasData) {
-                              return Skeletonizer.zone(child: Bone.multiText());
+                              return const ReaderSkeleton();
                             }
 
                             final messages = snapshot.data!;
@@ -845,8 +846,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
 
                               return _buildMessageList(messages);
                             },
-                            loading: () =>
-                                Skeletonizer.zone(child: Bone.multiText()),
+                            loading: () => const ReaderSkeleton(),
                             error: (error, stack) =>
                                 Center(child: Text('error: $error')),
                           ),
@@ -1042,9 +1042,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
 
   Widget _buildAssistantTimeline(ParsedReasoning parsed, bool isStreaming) {
     if (parsed.timeline.isEmpty) {
-      return isStreaming
-          ? Skeletonizer.zone(child: Bone.multiText())
-          : const SizedBox.shrink();
+      return isStreaming ? const ReaderSkeleton() : const SizedBox.shrink();
     }
 
     final reasoningWidgets = _buildTimelineWidgets(
@@ -1058,7 +1056,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     final widgets = <Widget>[];
 
     if (reasoningWidgets.isNotEmpty) {
-      widgets.add(_buildThinkingPanel(reasoningWidgets));
+      widgets.add(ThinkingPanel(children: reasoningWidgets));
     }
     if (answerWidgets.isNotEmpty) {
       if (widgets.isNotEmpty) {
@@ -1066,7 +1064,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
       }
       widgets.addAll(answerWidgets);
     } else if (widgets.isEmpty && isStreaming) {
-      widgets.add(Skeletonizer.zone(child: Bone.multiText()));
+      widgets.add(const ReaderSkeleton());
     }
 
     return Column(
@@ -1106,59 +1104,6 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
       }
     }
     return widgets;
-  }
-
-  Widget _buildThinkingPanel(List<Widget> children) {
-    final theme = Theme.of(context);
-    final accentColor = theme.colorScheme.secondary.withValues(alpha: 0.82);
-    final subtleColor = theme.colorScheme.secondary.withValues(alpha: 0.68);
-    return Theme(
-      data: theme.copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        initiallyExpanded: false,
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.fromLTRB(28, 2, 0, 8),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        iconColor: subtleColor,
-        collapsedIconColor: subtleColor,
-        leading: Icon(
-          Icons.psychology_alt_outlined,
-          size: 15,
-          color: accentColor,
-        ),
-        title: Text(
-          L10n.of(context).aiThinkingHint,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: accentColor,
-            fontSize: 12,
-          ),
-        ),
-        children: [
-          Container(
-            margin: const EdgeInsets.only(left: 7),
-            padding: const EdgeInsets.only(left: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: subtleColor.withValues(alpha: 0.55),
-                  width: 1,
-                ),
-              ),
-            ),
-            child: Opacity(
-              opacity: 0.9,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: children,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildToolTile(ParsedToolStep step) {

@@ -5,6 +5,7 @@ import 'package:anx_reader/page/book_player/epub_player.dart';
 import 'package:anx_reader/providers/book_toc.dart';
 import 'package:anx_reader/providers/toc_search.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -348,7 +349,7 @@ class _BookTocState extends ConsumerState<BookToc> {
       children: [
         const SizedBox(height: 6.0),
         if (showSearchProgress)
-          LinearProgressIndicator(
+          ReaderProgress(
             value: progressValue,
           ),
         Expanded(

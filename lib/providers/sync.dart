@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'dart:io' as io;
+
+import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/dao/book.dart';
+import 'package:anx_reader/dao/database.dart';
 import 'package:anx_reader/enums/sync_direction.dart';
 import 'package:anx_reader/enums/sync_trigger.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
@@ -10,23 +14,20 @@ import 'package:anx_reader/models/sync_state_model.dart';
 import 'package:anx_reader/providers/book_list.dart';
 import 'package:anx_reader/providers/sync_status.dart';
 import 'package:anx_reader/providers/tb_groups.dart';
-import 'package:anx_reader/service/sync/sync_client_factory.dart';
-import 'package:anx_reader/service/sync/sync_client_base.dart';
 import 'package:anx_reader/service/database_sync_manager.dart';
-import 'package:anx_reader/dao/database.dart';
+import 'package:anx_reader/service/notes/notes_json.dart';
+import 'package:anx_reader/service/sync/sync_client_base.dart';
+import 'package:anx_reader/service/sync/sync_client_factory.dart';
 import 'package:anx_reader/utils/get_path/databases_path.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:dio/dio.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:path/path.dart';
+import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/toast/common.dart';
-import 'package:anx_reader/utils/get_path/get_base_path.dart';
-import 'package:anx_reader/config/shared_preference_provider.dart';
-import 'package:anx_reader/dao/book.dart';
-import 'package:anx_reader/service/notes/notes_json.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'sync.g.dart';
@@ -102,7 +103,6 @@ class Sync extends _$Sync {
 
     return true;
   }
-
 
   Future<int> _nonDeletedBookCount() async {
     final books = await bookDao.selectNotDeleteBooks();
@@ -208,10 +208,10 @@ class Sync extends _$Sync {
 
     _isShowingDirectionDialog = true;
     try {
-      return await showDialog<SyncDirection>(
+      return await showReaderDialog<SyncDirection>(
         context: navigatorKey.currentContext!,
         barrierDismissible: false, // Prevent dismissing by tapping outside
-        builder: (context) => AlertDialog(
+        builder: (context) => ReaderDialog(
           title: Text(L10n.of(context).commonAttention),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -225,21 +225,19 @@ class Sync extends _$Sync {
                   '${L10n.of(context).syncRemoteDataUpdateTime} ${remoteDb.mTime}'),
             ],
           ),
-          actionsOverflowDirection: VerticalDirection.up,
-          actionsOverflowAlignment: OverflowBarAlignment.center,
-          actionsOverflowButtonSpacing: 10,
           actions: [
-            TextButton(
+            ReaderDialogAction(
               onPressed: () {
                 Navigator.of(context).pop(SyncDirection.upload);
               },
-              child: Text(L10n.of(context).webdavUpload),
+              label: L10n.of(context).webdavUpload,
             ),
-            FilledButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () {
                 Navigator.of(context).pop(SyncDirection.download);
               },
-              child: Text(L10n.of(context).webdavDownload),
+              label: L10n.of(context).webdavDownload,
             ),
           ],
         ),
@@ -250,18 +248,19 @@ class Sync extends _$Sync {
   }
 
   Future<void> _showDatabaseVersionMismatchDialog(int remoteVersion) async {
-    await SmartDialog.show(
-      clickMaskDismiss: false,
-      builder: (context) => AlertDialog(
+    await showReaderDialog(
+      barrierDismissible: false,
+      builder: (context) => ReaderDialog(
         title: Text(L10n.of(context).webdavSyncAborted),
         content: Text(
             L10n.of(context).syncMismatchTip(currentDbVersion, remoteVersion)),
         actions: [
-          TextButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: () {
-              SmartDialog.dismiss();
+              Navigator.pop(context);
             },
-            child: Text(L10n.of(context).commonOk),
+            label: L10n.of(context).commonOk,
           ),
         ],
       ),
@@ -747,8 +746,8 @@ class Sync extends _$Sync {
     try {
       final backups = await getAvailableBackups();
 
-      await SmartDialog.show(
-        builder: (context) => AlertDialog(
+      await showReaderDialog(
+        builder: (context) => ReaderDialog(
           title: Text(L10n.of(context).databaseBackupManagement),
           content: SizedBox(
             width: double.maxFinite,
@@ -792,9 +791,9 @@ class Sync extends _$Sync {
             ),
           ),
           actions: [
-            TextButton(
+            ReaderDialogAction(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(L10n.of(context).commonCancel),
+              label: L10n.of(context).commonCancel,
             ),
           ],
         ),
@@ -812,18 +811,19 @@ class Sync extends _$Sync {
       final localDbPath = join(databasePath, 'app_database.db');
 
       // Confirmation dialog
-      final confirmed = await SmartDialog.show<bool>(
-        builder: (context) => AlertDialog(
+      final confirmed = await showReaderDialog<bool>(
+        builder: (context) => ReaderDialog(
           title: Text(L10n.of(context).confirmRestore),
           content: Text(L10n.of(context).restoreWarning),
           actions: [
-            TextButton(
-              onPressed: () => SmartDialog.dismiss(result: false),
-              child: Text(L10n.of(context).commonCancel),
+            ReaderDialogAction(
+              onPressed: () => Navigator.pop(context, false),
+              label: L10n.of(context).commonCancel,
             ),
-            FilledButton(
-              onPressed: () => SmartDialog.dismiss(result: true),
-              child: Text(L10n.of(context).commonConfirm),
+            ReaderDialogAction(
+              primary: true,
+              onPressed: () => Navigator.pop(context, true),
+              label: L10n.of(context).commonConfirm,
             ),
           ],
         ),
@@ -853,16 +853,17 @@ class Sync extends _$Sync {
   }
 
   Future<void> _showSyncAbortedDialog() async {
-    await SmartDialog.show(
-      builder: (context) => AlertDialog(
+    await showReaderDialog(
+      builder: (context) => ReaderDialog(
         title: Text(L10n.of(context).webdavSyncAborted),
         content: Text(L10n.of(context).webdavSyncAbortedContent),
         actions: [
-          TextButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: () {
-              SmartDialog.dismiss();
+              Navigator.pop(context);
             },
-            child: Text(L10n.of(context).commonOk),
+            label: L10n.of(context).commonOk,
           ),
         ],
       ),

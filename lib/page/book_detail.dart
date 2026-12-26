@@ -1,4 +1,3 @@
-import 'package:anx_reader/utils/toast/common.dart';
 import 'dart:io';
 import 'dart:ui';
 
@@ -11,24 +10,25 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/reading_time.dart';
 import 'package:anx_reader/models/tag.dart';
-import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/providers/book_list.dart';
+import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/providers/tags.dart';
 import 'package:anx_reader/service/book.dart';
+import 'package:anx_reader/utils/color/hash_color.dart';
 import 'package:anx_reader/utils/date/convert_seconds.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/log/common.dart';
-import 'package:anx_reader/utils/color/hash_color.dart';
+import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/common/async_skeleton_wrapper.dart';
-import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:anx_reader/widgets/common/color_picker_sheet.dart';
+import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:anx_reader/widgets/common/tag_chip.dart';
-import 'package:anx_reader/widgets/highlight_digit.dart';
 import 'package:anx_reader/widgets/hint/hint_banner.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 
@@ -43,6 +43,8 @@ class BookDetail extends ConsumerStatefulWidget {
 
 class _BookDetailState extends ConsumerState<BookDetail> {
   late double rating;
+  late final Future<int> _readingSeconds =
+      readingTimeDao.selectTotalReadingTimeByBookId(widget.book.id);
   bool isEditing = false;
   late Book _book;
   bool _isCollapsed = false;
@@ -73,14 +75,17 @@ class _BookDetailState extends ConsumerState<BookDetail> {
   @override
   Widget build(BuildContext context) {
     Widget buildBackground() {
+      if (ui.AnxTheme.maybeOf(context)?.ink == true) {
+        return const SizedBox.shrink();
+      }
       var bg = ShaderMask(
         shaderCallback: (rect) {
           return LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Theme.of(context).colorScheme.surface.withAlpha(200),
-              Theme.of(context).colorScheme.surface.withAlpha(150),
+              Theme.of(context).colorScheme.surface.withAlpha(83),
+              Theme.of(context).colorScheme.surface.withAlpha(56),
               Theme.of(context).colorScheme.surface.withAlpha(10),
               // Colors.transparent,
             ],
@@ -106,61 +111,52 @@ class _BookDetailState extends ConsumerState<BookDetail> {
 
     Widget buildBookBaseDetail(double width) {
       TextStyle bookTitleStyle = TextStyle(
-        fontSize: 24,
-        fontFamily: 'SourceHanSerif',
+        fontSize: 22,
         fontWeight: FontWeight.bold,
         color: Theme.of(context).textTheme.bodyLarge!.color,
       );
       TextStyle bookAuthorStyle = TextStyle(
         fontSize: 15,
-        fontFamily: 'SourceHanSerif',
         color: Theme.of(context).textTheme.bodyLarge!.color,
       );
-      double top = 60;
+      final coverWidth = (width * .46).clamp(100.0, 160.0);
+      final coverHeight = coverWidth * 1.4375;
+      const top = 24.0;
+      const inset = 16.0;
+      final infoStart = inset + coverWidth + 18;
 
       return SizedBox(
-        height: 280 + top,
+        height: coverHeight + top + 48,
         child: Stack(
           children: [
             // background card
             Positioned(
               left: 0,
-              top: 150 + top,
+              top: coverHeight + top - 68,
               child: SizedBox(
-                  height: 120,
+                  height: 116,
                   width: width,
                   child: FilledContainer(
                     margin: const EdgeInsets.only(bottom: 3),
                     child: Row(
                       children: [
                         const Spacer(),
-                        // progress ring
-                        Stack(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(20),
-                              width: 100,
-                              height: 100,
-                              child: CircularProgressIndicator(
-                                value: widget.book.readingPercentage,
-                                strokeWidth: 6,
-                                backgroundColor: Colors.grey[400],
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                    Theme.of(context).colorScheme.primary),
-                              ),
-                            ),
-                            Positioned.fill(
-                              child: Center(
+                        Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: ReaderComponentTheme.ensure(
+                              context,
+                              ui.AnxRing(
+                                label: L10n.of(context)
+                                    .readingPageReadingInfoBookProgress,
+                                value: widget.book.readingPercentage
+                                    .clamp(0.0, 1.0),
+                                size: 66,
                                 child: Text(
-                                  "${(widget.book.readingPercentage * 100).toStringAsFixed(0)}%",
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                                    '${(widget.book.readingPercentage * 100).round()}%',
+                                    style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600)),
+                              )),
                         ),
                       ],
                     ),
@@ -168,8 +164,8 @@ class _BookDetailState extends ConsumerState<BookDetail> {
             ),
             // book cover
             Positioned(
-              left: 20,
-              top: 0 + top,
+              left: inset,
+              top: top,
               child: GestureDetector(
                 onTap: () async {
                   if (!isEditing) {
@@ -246,43 +242,36 @@ class _BookDetailState extends ConsumerState<BookDetail> {
                   ),
                   child: Hero(
                     tag: widget.book.coverFullPath,
-                    child:
-                        BookCover(book: widget.book, height: 230, width: 160),
+                    child: BookCover(
+                        book: widget.book,
+                        height: coverHeight,
+                        width: coverWidth),
                   ),
                 ),
               ),
             ),
-            // rating bar
             Positioned(
-              left: 30,
-              top: 240 + top,
-              child: RatingBar.builder(
-                initialRating: rating,
-                minRating: 0,
-                direction: Axis.horizontal,
-                allowHalfRating: true,
-                itemCount: 5,
-                itemSize: 20,
-                itemPadding: const EdgeInsets.symmetric(horizontal: 4.0),
-                itemBuilder: (context, _) => const Icon(
-                  Icons.star,
-                  color: Colors.amber,
-                ),
-                onRatingUpdate: (rating) {
-                  setState(() {
-                    this.rating = rating;
-                    updateBookRating(widget.book, rating);
-                  });
-                },
-              ),
+              left: inset,
+              top: coverHeight + top,
+              width: coverWidth,
+              child: ReaderComponentTheme.ensure(
+                  context,
+                  ui.AnxRating(
+                    label: L10n.of(context).bookDetailRating,
+                    value: rating.clamp(0, 5),
+                    onChanged: (value) {
+                      setState(() => rating = value);
+                      updateBookRating(widget.book, value);
+                    },
+                  )),
             ),
             // book title and author
             Positioned(
-              left: 190,
+              left: infoStart,
               top: 5 + top,
               child: SizedBox(
-                width: width - 190,
-                height: 140,
+                width: (width - infoStart).clamp(0.0, width),
+                height: coverHeight - 82,
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,164 +327,90 @@ class _BookDetailState extends ConsumerState<BookDetail> {
               child: Text(L10n.of(context).bookDetailEditHint),
             ),
           ),
-          // const Spacer(),
-          isEditing
-              ? OutlinedButton(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.save),
-                      const SizedBox(width: 5),
-                      Text(L10n.of(context).bookDetailSave),
-                    ],
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      isEditing = false;
-                      bookDao.updateBook(widget.book);
-                      Sync().syncData(SyncDirection.upload, ref,
-                          trigger: SyncTrigger.manual);
-                      ref.read(bookListProvider.notifier).refresh();
-                    });
-                  },
-                )
-              : OutlinedButton(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.edit),
-                      const SizedBox(width: 5),
-                      Text(L10n.of(context).bookDetailEdit),
-                    ],
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      isEditing = true;
-                    });
-                  }),
+          ReaderComponentTheme.ensure(
+              context,
+              ui.AnxButton(
+                glyph: isEditing ? ui.AnxGlyph.save : ui.AnxGlyph.edit,
+                label: isEditing
+                    ? L10n.of(context).bookDetailSave
+                    : L10n.of(context).bookDetailEdit,
+                style: isEditing
+                    ? ui.AnxButtonStyle.filled
+                    : ui.AnxButtonStyle.secondary,
+                onTap: () {
+                  setState(() => isEditing = !isEditing);
+                  if (!isEditing) {
+                    bookDao.updateBook(widget.book);
+                    Sync().syncData(SyncDirection.upload, ref,
+                        trigger: SyncTrigger.manual);
+                    ref.read(bookListProvider.notifier).refresh();
+                  }
+                },
+              )),
         ],
       );
     }
 
     Widget buildBookStatistics() {
-      Widget buildNthBooksItem() {
-        TextStyle textStyle = const TextStyle(
-          fontSize: 15,
-          color: Colors.grey,
-        );
-        TextStyle digitStyle = const TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.bold,
-        );
-
-        return Padding(
-          padding: const EdgeInsets.only(left: 20, right: 20),
-          child: highlightDigit(
-              context,
-              L10n.of(context).bookDetailNthBook(widget.book.id),
-              textStyle,
-              digitStyle),
-        );
-      }
-
-      Widget buildRankItem() {
-        return Padding(
-          padding: const EdgeInsets.only(left: 20, right: 20),
-          child: RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: rating.toString(),
-                  style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).textTheme.bodyLarge!.color,
-                  ),
-                ),
-                const TextSpan(
-                  text: ' / 5',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: Colors.grey,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-
-      Widget buildReadingTimeItem() {
-        TextStyle digitStyle = TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).textTheme.bodyLarge!.color,
-        );
-        TextStyle textStyle = const TextStyle(
-          fontSize: 15,
-          color: Colors.grey,
-        );
-        return FutureBuilder<int>(
-          future: readingTimeDao.selectTotalReadingTimeByBookId(widget.book.id),
-          builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
-            if (snapshot.hasData) {
-              int totalReadingTime = snapshot.data!;
-              int hours = totalReadingTime ~/ 3600;
-              int minutes = totalReadingTime % 3600 ~/ 60;
-              return Padding(
-                padding: const EdgeInsets.only(left: 20, right: 20),
-                child: Row(
-                  children: [
-                    highlightDigit(
-                      context,
-                      L10n.of(context).commonHours(hours),
-                      textStyle,
-                      digitStyle,
-                    ),
-                    highlightDigit(
-                      context,
-                      L10n.of(context).commonMinutes(minutes),
-                      textStyle,
-                      digitStyle,
-                    ),
-                  ],
-                ),
-              );
-            } else {
-              return const Padding(
-                padding: EdgeInsets.only(left: 20, right: 20),
-                child: CircularProgressIndicator(),
-              );
-            }
-          },
-        );
-      }
-
-      VerticalDivider verticalDivider = const VerticalDivider(
-        color: Colors.black12,
-        thickness: 1,
-        indent: 15,
-        endIndent: 15,
+      final l10n = L10n.of(context);
+      final theme = Theme.of(context);
+      final valueStyle = theme.textTheme.titleLarge!.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        fontFeatures: const [FontFeature.tabularFigures()],
       );
-
-      return SizedBox(
-        height: 130,
-        width: MediaQuery.of(context).size.width,
-        child: FilledContainer(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            scrollDirection: Axis.horizontal,
-            children: [
-              Row(
-                children: [
-                  buildNthBooksItem(),
-                  verticalDivider,
-                  buildRankItem(),
-                  verticalDivider,
-                  buildReadingTimeItem(),
-                ],
-              ),
-            ],
-          ),
-        ),
+      Widget metric(String label, Widget value, {int flex = 3}) => Expanded(
+            flex: flex,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                FittedBox(fit: BoxFit.scaleDown, child: value),
+                const SizedBox(height: 5),
+                Text(label,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    textAlign: TextAlign.center),
+              ]),
+            ),
+          );
+      Widget divider() =>
+          Container(height: 34, width: 1, color: theme.dividerColor);
+      return FilledContainer(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 20),
+        child: Row(children: [
+          metric(
+              l10n.bookDetailOrder,
+              Semantics(
+                  label: l10n.bookDetailNthBook(widget.book.id),
+                  excludeSemantics: true,
+                  child: Text('#${widget.book.id}', style: valueStyle))),
+          divider(),
+          metric(
+              l10n.bookDetailRating,
+              Text.rich(TextSpan(
+                  text: rating.toStringAsFixed(1),
+                  style: valueStyle,
+                  children: [
+                    TextSpan(text: ' / 5', style: theme.textTheme.bodySmall)
+                  ]))),
+          divider(),
+          metric(
+              l10n.bookDetailDuration,
+              FutureBuilder<int>(
+                  future: _readingSeconds,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) return Text('—', style: valueStyle);
+                    if (!snapshot.hasData) {
+                      return const SizedBox(
+                          width: 84, child: ReaderSkeleton(lines: 1));
+                    }
+                    final seconds = snapshot.requireData;
+                    return Text(
+                        '${l10n.commonHours(seconds ~/ 3600).trim()} ${l10n.commonMinutes(seconds % 3600 ~/ 60).trim()}',
+                        style: valueStyle);
+                  }),
+              flex: 4),
+        ]),
       );
     }
 
@@ -506,7 +421,7 @@ class _BookDetailState extends ConsumerState<BookDetail> {
         padding: const EdgeInsets.all(12),
         child: AsyncSkeletonWrapper(
           asyncValue: ref.watch(bookTagEditorProvider(widget.book.id)),
-          builder: (state, _) {
+          builder: (state) {
             final notifier =
                 ref.read(bookTagEditorProvider(widget.book.id).notifier);
             Future<void> showTagEditDialog(Tag tag) async {
@@ -814,7 +729,9 @@ class _BookDetailState extends ConsumerState<BookDetail> {
                       : Colors.transparent,
                   title: AnimatedOpacity(
                     opacity: _isCollapsed ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 300),
+                    duration: ui.AnxTheme.maybeOf(context)?.motion == false
+                        ? Duration.zero
+                        : const Duration(milliseconds: 300),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(

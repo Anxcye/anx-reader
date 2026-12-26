@@ -7,6 +7,7 @@ import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/service/notes/notes_json.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -14,19 +15,20 @@ import 'package:flutter/material.dart';
 Future<int?> importNotesJsonForBook(BuildContext context, Book book) async {
   final l10n = L10n.of(context);
 
-  final confirmedRisk = await showDialog<bool>(
+  final confirmedRisk = await showReaderDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => ReaderDialog(
       title: Text(l10n.notesJsonImportTitle),
       content: Text(l10n.notesJsonImportRisk),
       actions: [
-        TextButton(
+        ReaderDialogAction(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(l10n.commonCancel),
+          label: l10n.commonCancel,
         ),
-        FilledButton(
+        ReaderDialogAction(
+          primary: true,
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(l10n.commonConfirm),
+          label: l10n.commonConfirm,
         ),
       ],
     ),
@@ -63,15 +65,16 @@ Future<int?> importNotesJsonForBook(BuildContext context, Book book) async {
   final match = matchNotesJsonToBook(payload.book, book);
   if (match == NotesJsonMatchKind.none) {
     if (context.mounted) {
-      await showDialog<void>(
+      await showReaderDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => ReaderDialog(
           title: Text(l10n.notesJsonImportTitle),
           content: Text(l10n.notesJsonImportNoMatch),
           actions: [
-            FilledButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(l10n.commonOk),
+              label: l10n.commonOk,
             ),
           ],
         ),
@@ -82,19 +85,20 @@ Future<int?> importNotesJsonForBook(BuildContext context, Book book) async {
 
   if (match == NotesJsonMatchKind.fuzzyTitleAuthor) {
     if (!context.mounted) return null;
-    final proceed = await showDialog<bool>(
+    final proceed = await showReaderDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => ReaderDialog(
         title: Text(l10n.commonAttention),
         content: Text(l10n.notesJsonImportFuzzyWarn),
         actions: [
-          TextButton(
+          ReaderDialogAction(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.commonCancel),
+            label: l10n.commonCancel,
           ),
-          FilledButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.commonConfirm),
+            label: l10n.commonConfirm,
           ),
         ],
       ),

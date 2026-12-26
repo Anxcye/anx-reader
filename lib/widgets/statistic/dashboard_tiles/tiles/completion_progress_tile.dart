@@ -32,8 +32,7 @@ class CompletionProgressTile extends StatisticsDashboardTileBase {
     final asyncValue = ref.watch(readingCompletionProvider);
     return AsyncSkeletonWrapper<List<Book>>(
       asyncValue: asyncValue,
-      mock: [Book.mock()],
-      builder: (books, _) => _CompletionContent(books: books),
+      builder: (books) => _CompletionContent(books: books),
     );
   }
 }

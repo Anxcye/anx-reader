@@ -2,6 +2,7 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/constants/note_annotations.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
@@ -24,7 +25,7 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
 }) async {
   Color pickedColor = initialColor.withAlpha(0xFF);
 
-  return showDialog<AnnotationColorPickerResult>(
+  return showReaderDialog<AnnotationColorPickerResult>(
     context: context,
     builder: (dialogContext) {
       final l10n = L10n.of(context);
@@ -35,10 +36,7 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
           final isAlreadyPreset = presets.contains(currentHex);
           final colorScheme = Theme.of(context).colorScheme;
 
-          return AlertDialog(
-            titlePadding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
-            contentPadding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
-            actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          return ReaderDialog(
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -65,6 +63,7 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ColorPicker(
+                    portraitOnly: true,
                     hexInputBar: true,
                     enableAlpha: false,
                     pickerColor: pickedColor,
@@ -166,12 +165,12 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
               ),
             ),
             actions: [
-              TextButton(
+              ReaderDialogAction(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(l10n.commonCancel),
+                label: l10n.commonCancel,
               ),
               if (!isAlreadyPreset)
-                TextButton(
+                ReaderDialogAction(
                   onPressed: () {
                     Navigator.of(dialogContext).pop(
                       AnnotationColorPickerResult(
@@ -180,9 +179,10 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
                       ),
                     );
                   },
-                  child: Text(l10n.annotationColorAddPreset),
+                  label: l10n.annotationColorAddPreset,
                 ),
-              FilledButton(
+              ReaderDialogAction(
+                primary: true,
                 onPressed: () {
                   Navigator.of(dialogContext).pop(
                     AnnotationColorPickerResult(
@@ -191,7 +191,7 @@ Future<AnnotationColorPickerResult?> showAnnotationColorPickerDialog({
                     ),
                   );
                 },
-                child: Text(l10n.commonApply),
+                label: l10n.commonApply,
               ),
             ],
           );

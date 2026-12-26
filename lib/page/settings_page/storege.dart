@@ -4,11 +4,11 @@ import 'dart:math';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/providers/storage_info.dart';
-
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
 import 'package:anx_reader/utils/get_path/storage_migration.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
+import 'package:anx_reader/widgets/common/reader_tab_view.dart';
 import 'package:anx_reader/widgets/delete_confirm.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
 import 'package:anx_reader/widgets/settings/settings_tile.dart';
@@ -25,10 +25,7 @@ class StorageSettings extends ConsumerStatefulWidget {
   ConsumerState<StorageSettings> createState() => _StorageSettingsState();
 }
 
-class _StorageSettingsState extends ConsumerState<StorageSettings>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
+class _StorageSettingsState extends ConsumerState<StorageSettings> {
   // Custom storage location state
   String? _selectedNewPath;
   bool _isMigrating = false;
@@ -38,7 +35,6 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
     _loadCurrentPath();
   }
 
@@ -60,12 +56,6 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
         ),
       );
     }
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   Future<void> _selectNewPath() async {
@@ -331,83 +321,70 @@ class _StorageSettingsState extends ConsumerState<StorageSettings>
             CustomSettingsTile(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    TabBar(
-                      controller: _tabController,
-                      tabs: [
-                        Tab(
-                            text: L10n.of(context).storageBookFile,
-                            icon: const Icon(Icons.book)),
-                        Tab(
-                            text: L10n.of(context).storageCoverFile,
-                            icon: const Icon(Icons.image)),
-                        Tab(
-                            text: L10n.of(context).storageFontFile,
-                            icon: const Icon(Icons.font_download)),
-                      ],
-                    ),
-                    SizedBox(
-                      height: MediaQuery.of(context).size.height -
-                          MediaQuery.of(context).padding.top -
-                          MediaQuery.of(context).padding.bottom -
+                child: SizedBox(
+                  height: max(
+                      260.0,
+                      MediaQuery.sizeOf(context).height -
+                          MediaQuery.paddingOf(context).vertical -
                           kToolbarHeight -
-                          140,
-                      child: TabBarView(
-                        controller: _tabController,
-                        children: [
-                          // Books tab
-                          storageInfoAsync.when(
-                            data: (_) => DataFilesDetailTab(
-                              title: L10n.of(context).storageBookFile,
-                              icon: Icons.book,
-                              listFiles: ref
-                                  .read(storageInfoProvider.notifier)
-                                  .listBookFiles(),
-                              showDelete: false,
-                              ref: ref,
-                            ),
-                            loading: () => const Center(
-                                child: CircularProgressIndicator.adaptive()),
-                            error: (_, __) => Center(
-                                child: Text(L10n.of(context).commonError)),
-                          ),
-                          // Covers tab
-                          storageInfoAsync.when(
-                            data: (_) => DataFilesDetailTab(
-                              title: L10n.of(context).storageCoverFile,
-                              icon: Icons.image,
-                              listFiles: ref
-                                  .read(storageInfoProvider.notifier)
-                                  .listCoverFiles(),
-                              showDelete: false,
-                              ref: ref,
-                            ),
-                            loading: () => const Center(
-                                child: CircularProgressIndicator.adaptive()),
-                            error: (_, __) => Center(
-                                child: Text(L10n.of(context).commonError)),
-                          ),
-                          // Fonts tab
-                          storageInfoAsync.when(
-                            data: (_) => DataFilesDetailTab(
-                              title: L10n.of(context).storageFontFile,
-                              icon: Icons.font_download,
-                              listFiles: ref
-                                  .read(storageInfoProvider.notifier)
-                                  .listFontFiles(),
-                              showDelete: true,
-                              ref: ref,
-                            ),
-                            loading: () => const Center(
-                                child: CircularProgressIndicator.adaptive()),
-                            error: (_, __) => Center(
-                                child: Text(L10n.of(context).commonError)),
-                          ),
-                        ],
+                          92),
+                  child: ReaderTabView(
+                    labels: [
+                      L10n.of(context).storageBookFile,
+                      L10n.of(context).storageCoverFile,
+                      L10n.of(context).storageFontFile
+                    ],
+                    children: [
+                      // Books tab
+                      storageInfoAsync.when(
+                        data: (_) => DataFilesDetailTab(
+                          title: L10n.of(context).storageBookFile,
+                          icon: Icons.book,
+                          listFiles: ref
+                              .read(storageInfoProvider.notifier)
+                              .listBookFiles(),
+                          showDelete: false,
+                          ref: ref,
+                        ),
+                        loading: () => const Center(
+                            child: CircularProgressIndicator.adaptive()),
+                        error: (_, __) =>
+                            Center(child: Text(L10n.of(context).commonError)),
                       ),
-                    ),
-                  ],
+                      // Covers tab
+                      storageInfoAsync.when(
+                        data: (_) => DataFilesDetailTab(
+                          title: L10n.of(context).storageCoverFile,
+                          icon: Icons.image,
+                          listFiles: ref
+                              .read(storageInfoProvider.notifier)
+                              .listCoverFiles(),
+                          showDelete: false,
+                          ref: ref,
+                        ),
+                        loading: () => const Center(
+                            child: CircularProgressIndicator.adaptive()),
+                        error: (_, __) =>
+                            Center(child: Text(L10n.of(context).commonError)),
+                      ),
+                      // Fonts tab
+                      storageInfoAsync.when(
+                        data: (_) => DataFilesDetailTab(
+                          title: L10n.of(context).storageFontFile,
+                          icon: Icons.font_download,
+                          listFiles: ref
+                              .read(storageInfoProvider.notifier)
+                              .listFontFiles(),
+                          showDelete: true,
+                          ref: ref,
+                        ),
+                        loading: () => const Center(
+                            child: CircularProgressIndicator.adaptive()),
+                        error: (_, __) =>
+                            Center(child: Text(L10n.of(context).commonError)),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

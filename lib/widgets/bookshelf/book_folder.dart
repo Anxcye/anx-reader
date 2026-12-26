@@ -8,6 +8,7 @@ import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
 import 'package:anx_reader/widgets/bookshelf/book_item.dart';
 import 'package:anx_reader/widgets/bookshelf/book_opened_folder.dart';
 import 'package:anx_reader/widgets/common/container/outlined_container.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart';
@@ -69,7 +70,7 @@ class _BookFolderState extends ConsumerState<BookFolder> {
     }
 
     void openFolder(String groupName) {
-      showDialog(
+      showReaderDialog(
         context: context,
         builder: (context) => BookOpenedFolder(
           books: widget.books,

@@ -30,8 +30,7 @@ class NotesTotalTile extends StatisticsDashboardTileBase {
 
     return AsyncSkeletonWrapper<int>(
       asyncValue: asyncValue,
-      mock: 120,
-      builder: (count, _) => DashboardMiniMetric(
+      builder: (count) => DashboardMiniMetric(
         value: count,
         label: l10nLocal.tileNotesTotalUnit,
         icon: metadata.icon,

@@ -1,5 +1,6 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/book_player/epub_player.dart';
+import 'package:anx_reader/widgets/common/reader_tab_view.dart';
 import 'package:anx_reader/widgets/reading_page/widgets/book_toc.dart';
 import 'package:anx_reader/widgets/reading_page/widgets/bookmark.dart';
 import 'package:flutter/material.dart';
@@ -20,45 +21,15 @@ class TocWidget extends StatefulWidget {
   State<TocWidget> createState() => _TocWidgetState();
 }
 
-class _TocWidgetState extends State<TocWidget>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
+class _TocWidgetState extends State<TocWidget> {
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final l10n = L10n.of(context);
+    return ReaderTabView(
+      labels: [l10n.readingContents, l10n.readingBookmark],
       children: [
-        TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: L10n.of(context).readingContents),
-            Tab(text: L10n.of(context).readingBookmark),
-          ],
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                buildBookToc(),
-                buildBookmarkList(),
-              ],
-            ),
-          ),
-        ),
+        Padding(padding: const EdgeInsets.all(16), child: buildBookToc()),
+        Padding(padding: const EdgeInsets.all(16), child: buildBookmarkList()),
       ],
     );
   }

@@ -3,6 +3,7 @@ import 'package:anx_reader/enums/search_display_mode.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/search/search_engine.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
 import 'package:anx_reader/widgets/settings/settings_tile.dart';
 import 'package:anx_reader/widgets/settings/settings_title.dart';
@@ -118,10 +119,10 @@ class _SearchEnginesSettingState extends State<SearchEnginesSetting> {
     final urlController = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
-    showDialog(
+    showReaderDialog(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return ReaderDialog(
           title: Text(L10n.of(context).searchAddEngine),
           content: Form(
             key: formKey,
@@ -161,11 +162,12 @@ class _SearchEnginesSettingState extends State<SearchEnginesSetting> {
             ),
           ),
           actions: [
-            TextButton(
+            ReaderDialogAction(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(L10n.of(context).commonCancel),
+              label: L10n.of(context).commonCancel,
             ),
-            ElevatedButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: () {
                 if (formKey.currentState?.validate() ?? false) {
                   final engine = SearchEngine(
@@ -180,7 +182,7 @@ class _SearchEnginesSettingState extends State<SearchEnginesSetting> {
                   AnxToast.show(L10n.of(context).searchEngineAdded);
                 }
               },
-              child: Text(L10n.of(context).commonConfirm),
+              label: L10n.of(context).commonConfirm,
             ),
           ],
         );

@@ -1,56 +1,62 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
-import 'package:anx_reader/widgets/common/reader_component_theme.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
+/// Give the sheet one scroll position. Use [sliverBuilder] for lazy lists and
+/// [fill] for independently scrolling viewports such as the chat or carousel.
 Future<T?> showReaderSheet<T>({
   required BuildContext context,
-  required WidgetBuilder builder,
+  WidgetBuilder? builder,
+  WidgetBuilder? sliverBuilder,
+  WidgetBuilder? headerBuilder,
+  bool fill = false,
   double initialHeight = .46,
 }) {
-  final theme = ui.AnxTheme.maybeOf(context);
+  assert((builder == null) != (sliverBuilder == null));
+  assert(!fill || builder != null);
   final l10n = L10n.of(context);
   final close = MaterialLocalizations.of(context).closeButtonTooltip;
-  return showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: false,
-    barrierLabel: close,
-    barrierColor: Colors.transparent,
-    barrierDismissible: true,
-    transitionDuration: theme?.motion == false
-        ? Duration.zero
-        : const Duration(milliseconds: 310),
-    pageBuilder: (context, animation, _) => ReaderComponentTheme.ensure(
-      context,
-      Builder(builder: (context) {
-        final motion = ui.AnxTheme.of(context).motion;
-        void dismiss() => Navigator.of(context).pop();
-        return SafeArea(
-          minimum: const EdgeInsets.all(8),
-          child: Padding(
-            padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom),
-            child: ui.AnxSheetLayer(
-              animation: motion ? animation : const AlwaysStoppedAnimation(1.0),
-              dismissLabel: close,
-              onDismiss: dismiss,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: ui.AnxSnapSheet(
-                    initialHeight: initialHeight,
-                    expandLabel: l10n.aiHintExpand,
-                    collapseLabel: l10n.aiHintCollapse,
-                    onDismiss: dismiss,
-                    children: [Builder(builder: builder)],
-                  ),
-                ),
+  return ui.showAnxSheetRoute<T>(
+    context,
+    closeLabel: close,
+    builder: (context) {
+      final Widget body;
+      if (sliverBuilder != null) {
+        body = Builder(builder: sliverBuilder);
+      } else if (fill) {
+        // A shrinking sheet can become shorter than a chat composer or
+        // toolbar. Let it scroll at that point instead of squeezing the footer.
+        body = SliverLayoutBuilder(builder: (context, constraints) {
+          final height = constraints.viewportMainAxisExtent -
+              constraints.precedingScrollExtent -
+              16;
+          return SliverToBoxAdapter(
+            child: SizedBox(
+              height: height.clamp(220.0, double.infinity),
+              child: MediaQuery.removeViewInsets(
+                context: context,
+                removeBottom: true,
+                child: PrimaryScrollController.none(
+                    child: Builder(builder: builder!)),
               ),
             ),
-          ),
-        );
-      }),
-    ),
+          );
+        });
+      } else {
+        body = SliverToBoxAdapter(child: Builder(builder: builder!));
+      }
+      return Material(
+        type: MaterialType.transparency,
+        child: ui.AnxSnapSheet(
+          initialHeight: initialHeight,
+          expandLabel: l10n.aiHintExpand,
+          collapseLabel: l10n.aiHintCollapse,
+          onDismiss: () => Navigator.of(context).pop(),
+          header:
+              headerBuilder == null ? null : Builder(builder: headerBuilder),
+          bodySliver: body,
+        ),
+      );
+    },
   );
 }

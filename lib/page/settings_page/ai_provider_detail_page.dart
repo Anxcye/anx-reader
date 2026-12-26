@@ -9,9 +9,9 @@ import 'package:anx_reader/widgets/ai/ai_stream.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:uuid/uuid.dart';
 
 class AiProviderDetailPage extends ConsumerStatefulWidget {
@@ -85,9 +85,10 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
             : l10n.settingsAiProviderName),
         actions: [
           if (_isModified)
-            TextButton(
+            ReaderDialogAction(
+              primary: true,
               onPressed: _saveProvider,
-              child: Text(l10n.commonSave),
+              label: l10n.commonSave,
             ),
         ],
       ),
@@ -436,9 +437,9 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     final labelController = TextEditingController();
     final keyController = TextEditingController();
 
-    showDialog(
+    showReaderDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => ReaderDialog(
         title: Text(l10n.settingsAiProviderAddKey),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -461,11 +462,12 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
           ],
         ),
         actions: [
-          TextButton(
+          ReaderDialogAction(
             onPressed: () => Navigator.pop(context),
-            child: Text(l10n.commonCancel),
+            label: l10n.commonCancel,
           ),
-          TextButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: () {
               if (keyController.text.isNotEmpty) {
                 setState(() {
@@ -483,7 +485,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
                 Navigator.pop(context);
               }
             },
-            child: Text(l10n.commonConfirm),
+            label: l10n.commonConfirm,
           ),
         ],
       ),
@@ -492,32 +494,26 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
 
   Future<void> _deleteApiKey(int index) async {
     final l10n = L10n.of(context);
-    bool confirmed = false;
-
-    await SmartDialog.show(
-      builder: (dialogContext) => AlertDialog(
+    final confirmed = await showReaderDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ReaderDialog(
         title: Text(l10n.commonConfirm),
         content: Text(l10n.commonDelete),
         actions: [
-          TextButton(
-            onPressed: () {
-              confirmed = false;
-              SmartDialog.dismiss();
-            },
-            child: Text(l10n.commonCancel),
+          ReaderDialogAction(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            label: l10n.commonCancel,
           ),
-          TextButton(
-            onPressed: () {
-              confirmed = true;
-              SmartDialog.dismiss();
-            },
-            child: Text(l10n.commonConfirm),
+          ReaderDialogAction(
+            primary: true,
+            onPressed: () => Navigator.pop(dialogContext, true),
+            label: l10n.commonConfirm,
           ),
         ],
       ),
     );
 
-    if (confirmed) {
+    if (confirmed == true && mounted) {
       setState(() {
         _apiKeys.removeAt(index);
         _isModified = true;
@@ -646,7 +642,8 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
   void _testConnection() {
     final l10n = L10n.of(context);
 
-    final enabledKeys = _apiKeys.where((k) => k.enabled && k.key.trim().isNotEmpty);
+    final enabledKeys =
+        _apiKeys.where((k) => k.enabled && k.key.trim().isNotEmpty);
     if (_urlController.text.trim().isEmpty ||
         _modelController.text.trim().isEmpty ||
         enabledKeys.isEmpty) {
@@ -696,11 +693,12 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
       setState(() => _isModified = false);
     }
 
-    SmartDialog.show(
+    showReaderDialog(
+      context: context,
       onDismiss: () {
         cancelActiveAiRequest();
       },
-      builder: (context) => AlertDialog(
+      builder: (context) => ReaderDialog(
         title: Text(l10n.commonTest),
         content: SizedBox(
           width: double.maxFinite,

@@ -2,6 +2,7 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/reading_page.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 class CustomCSSEditor extends StatefulWidget {
@@ -116,7 +117,9 @@ class _CustomCSSEditorState extends State<CustomCSSEditor> {
         Row(
           children: [
             Expanded(child: Text(L10n.of(context).customCssEnabled)),
-            Switch(
+            ui.AnxSwitch(
+              compact: true,
+              label: L10n.of(context).customCssEnabled,
               value: Prefs().customCSSEnabled,
               onChanged: (value) {
                 setState(() {

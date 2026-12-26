@@ -1,5 +1,6 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/utils/get_path/macos_migration.dart';
+import 'package:anx_reader/widgets/common/reader_progress.dart';
 import 'package:flutter/material.dart';
 
 class MigrationPage extends StatefulWidget {
@@ -123,7 +124,8 @@ class _MigrationPageState extends State<MigrationPage> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
-                LinearProgressIndicator(
+                ReaderProgress(
+                  label: L10n.of(context).migrationInProgress,
                   value: _total > 0 ? _progress / _total : null,
                 ),
                 const SizedBox(height: 16),

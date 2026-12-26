@@ -1,4 +1,3 @@
-import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -12,7 +11,9 @@ import 'package:anx_reader/providers/sync_status.dart';
 import 'package:anx_reader/utils/get_path/databases_path.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/bookshelf/book_sync_status_icon.dart';
+import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'package:anx_reader/widgets/linear_proportion_bar.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -121,21 +122,18 @@ class SyncStatusBottomSheet extends ConsumerWidget {
     final syncDirection = syncState.direction == SyncDirection.upload
         ? l10n.bookSyncStatusUploadingTitle
         : l10n.bookSyncStatusDownloadingTitle;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(syncDirection, style: theme.textTheme.titleMedium),
-        Text(syncState.fileName, style: theme.textTheme.bodyMedium),
-        const SizedBox(height: 10),
-        LinearProgressIndicator(
-          value: syncState.total > 0 ? syncState.count / syncState.total : 0,
-        ),
-        const SizedBox(height: 5),
-        Text(
-            '${byteToHuman(syncState.count)} / ${byteToHuman(syncState.total)}'),
-        const SizedBox(height: 20),
-        const Divider(),
-      ],
+    final uploading = syncState.direction == SyncDirection.upload;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: ui.AnxBanner(
+        title: syncDirection,
+        glyph: uploading ? ui.AnxGlyph.upload : ui.AnxGlyph.download,
+        detail:
+            '${syncState.fileName}\n${byteToHuman(syncState.count)} / ${byteToHuman(syncState.total)}',
+        progress: syncState.total > 0
+            ? (syncState.count / syncState.total).clamp(0.0, 1.0)
+            : null,
+      ),
     );
   }
 

@@ -28,6 +28,7 @@ import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/utils/webView/gererate_url.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
@@ -66,28 +67,14 @@ void _checkDuplicatesAndShowDialog(
     List<File> fileList,
     BuildContext context,
     WidgetRef ref) async {
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => AlertDialog(
-      title: Text(L10n.of(context).md5Calculating),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text(L10n.of(context).md5Calculating),
-        ],
-      ),
-    ),
-  );
-
   try {
     final filePaths = supportedFiles.map((f) => f.path).toList();
-    final checkResults = await MD5Service.checkImportFiles(filePaths);
-
-    Navigator.of(context).pop();
-
+    final checkResults = await withReaderLoading(
+      context: context,
+      label: L10n.of(context).md5Calculating,
+      run: () => MD5Service.checkImportFiles(filePaths),
+    );
+    if (!context.mounted) return;
     List<File> duplicateFiles = [];
     List<File> uniqueFiles = [];
     Map<String, Book> duplicateInfo = {};
@@ -113,7 +100,7 @@ void _checkDuplicatesAndShowDialog(
       ref,
     );
   } catch (e) {
-    Navigator.of(navigatorKey.currentContext!).pop();
+    if (!context.mounted) return;
     AnxLog.severe('MD5 check failed: $e');
     _showImportDialog(
       supportedFiles,
@@ -173,15 +160,16 @@ void _showImportDialog(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () {
-                  showDialog(
+                  showReaderDialog(
                     context: context,
-                    builder: (context) => AlertDialog(
+                    builder: (context) => ReaderDialog(
                       title: Text(L10n.of(context).commonError),
                       content: SelectableText(errorMessage),
                       actions: [
-                        TextButton(
+                        ReaderDialogAction(
+                          primary: true,
                           onPressed: () => Navigator.pop(context),
-                          child: Text(L10n.of(context).commonOk),
+                          label: L10n.of(context).commonOk,
                         ),
                       ],
                     ),
@@ -219,7 +207,7 @@ void _showImportDialog(
   final supportedFiles = [...uniqueFiles, ...duplicateFiles];
   bool skipDuplicates = true;
 
-  showDialog(
+  showReaderDialog(
       context: context,
       builder: (BuildContext context) {
         String currentHandlingFile = '';
@@ -228,9 +216,8 @@ void _showImportDialog(
         Map<String, String> errorMessages = {};
 
         return StatefulBuilder(builder: (context, setState) {
-          return AlertDialog(
+          return ReaderDialog(
             title: Text(L10n.of(context).importNBooksSelected(fileList.length)),
-            contentPadding: const EdgeInsets.all(16),
             content: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,14 +320,14 @@ void _showImportDialog(
               ),
             ),
             actions: [
-              TextButton(
+              ReaderDialogAction(
                 onPressed: () {
                   Navigator.pop(context);
                   for (var file in supportedFiles) {
                     file.deleteSync();
                   }
                 },
-                child: Text(L10n.of(context).commonCancel),
+                label: L10n.of(context).commonCancel,
               ),
               if (uniqueFiles.isNotEmpty ||
                   (duplicateFiles.isNotEmpty && !skipDuplicates))

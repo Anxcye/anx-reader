@@ -1,14 +1,15 @@
-import 'package:anx_reader/utils/platform_utils.dart';
-
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/page_turn_mode.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/reading_page.dart';
+import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/ui/status_bar.dart';
 import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
+import 'package:anx_reader/widgets/common/reader_slider.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/diagram.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/page_turn_dropdown.dart';
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/types_and_icons.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 
 class OtherSettings extends StatefulWidget {
@@ -36,10 +37,11 @@ class _OtherSettingsState extends State<OtherSettings> {
           children: [
             Text(L10n.of(context).commonMinutes(Prefs().awakeTime)),
             Expanded(
-              child: Slider(
+              child: ReaderSlider(
                   min: 0,
                   max: 60,
-                  label: Prefs().awakeTime.toString(),
+                  label: L10n.of(context).readingPageScreenTimeout,
+                  divisions: 60,
                   value: Prefs().awakeTime.toDouble(),
                   onChangeEnd: (value) => setState(() {
                         readingPageKey.currentState
@@ -57,7 +59,9 @@ class _OtherSettingsState extends State<OtherSettings> {
     ListTile fullScreen() {
       return ListTile(
         contentPadding: EdgeInsets.zero,
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+            compact: true,
+            label: L10n.of(context).readingPageFullScreen,
             value: Prefs().hideStatusBar,
             onChanged: (bool? value) => setState(() {
                   Prefs().saveHideStatusBar(value!);
@@ -209,7 +213,9 @@ class _OtherSettingsState extends State<OtherSettings> {
     Widget autoTranslateSelection() {
       return ListTile(
         contentPadding: EdgeInsets.zero,
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+          compact: true,
+          label: L10n.of(context).readingPageAutoTranslateSelection,
           value: Prefs().autoTranslateSelection,
           onChanged: (bool value) => setState(() {
             Prefs().autoTranslateSelection = value;
@@ -233,7 +239,9 @@ class _OtherSettingsState extends State<OtherSettings> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(L10n.of(context).readingPageAutoSummaryPreviousContent),
-            trailing: Switch(
+            trailing: ui.AnxSwitch(
+              compact: true,
+              label: L10n.of(context).readingPageAutoSummaryPreviousContent,
               value: Prefs().autoSummaryPreviousContent,
               onChanged: (bool value) => setState(() {
                 Prefs().autoSummaryPreviousContent = value;
@@ -255,10 +263,13 @@ class _OtherSettingsState extends State<OtherSettings> {
                         ),
                       ),
                       Expanded(
-                        child: Slider(
+                        child: ReaderSlider(
                           min: 0,
                           max: 5,
                           divisions: 5,
+                          label: L10n.of(context)
+                              .readingPageAutoSummaryPreviousContent,
+                          format: (v) => delayLabels[v.round()],
                           value: Prefs().autoSummaryDelayLevel.toDouble(),
                           onChanged: (value) => setState(() {
                             Prefs().autoSummaryDelayLevel = value.toInt();
@@ -285,7 +296,9 @@ class _OtherSettingsState extends State<OtherSettings> {
     Widget autoMarkSelection() {
       return ListTile(
         contentPadding: EdgeInsets.zero,
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+          compact: true,
+          label: L10n.of(context).readingPageAutoMarkSelection,
           value: Prefs().autoMarkSelection,
           onChanged: (bool value) => setState(() {
             Prefs().autoMarkSelection = value;
@@ -301,7 +314,9 @@ class _OtherSettingsState extends State<OtherSettings> {
         contentPadding: EdgeInsets.zero,
         title: Text(L10n.of(context).readingPageAutoAdjustReadingTheme),
         subtitle: Text(L10n.of(context).readingPageAutoAdjustReadingThemeTips),
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+          compact: true,
+          label: L10n.of(context).readingPageAutoAdjustReadingTheme,
           value: Prefs().autoAdjustReadingTheme,
           onChanged: (bool value) => setState(() {
             Prefs().autoAdjustReadingTheme = value;
@@ -314,7 +329,9 @@ class _OtherSettingsState extends State<OtherSettings> {
       return ListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(L10n.of(context).readingPageVolumeKeyTurnPage),
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+          compact: true,
+          label: L10n.of(context).readingPageVolumeKeyTurnPage,
           value: Prefs().volumeKeyTurnPage,
           onChanged: (bool value) => setState(() {
             Prefs().volumeKeyTurnPage = value;
@@ -328,7 +345,9 @@ class _OtherSettingsState extends State<OtherSettings> {
         contentPadding: EdgeInsets.zero,
         title: Text(L10n.of(context).readingPageSwapPageTurnArea),
         subtitle: Text(L10n.of(context).readingPageSwapPageTurnAreaTips),
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+          compact: true,
+          label: L10n.of(context).readingPageSwapPageTurnArea,
           value: Prefs().swapPageTurnArea,
           onChanged: (bool value) => setState(() {
             Prefs().swapPageTurnArea = value;
@@ -342,7 +361,9 @@ class _OtherSettingsState extends State<OtherSettings> {
         contentPadding: EdgeInsets.zero,
         title: Text(L10n.of(context).readingPageShowMenuOnHover),
         subtitle: Text(L10n.of(context).readingPageShowMenuOnHoverTips),
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+          compact: true,
+          label: L10n.of(context).readingPageShowMenuOnHover,
           value: Prefs().showMenuOnHover,
           onChanged: (bool value) => setState(() {
             Prefs().showMenuOnHover = value;
@@ -357,7 +378,9 @@ class _OtherSettingsState extends State<OtherSettings> {
         title: Text(L10n.of(context).readingPageKeyboardShortcutTurnPage),
         subtitle:
             Text(L10n.of(context).readingPageKeyboardShortcutTurnPageTips),
-        trailing: Switch(
+        trailing: ui.AnxSwitch(
+          compact: true,
+          label: L10n.of(context).readingPageKeyboardShortcutTurnPage,
           value: Prefs().keyboardShortcutTurnPage,
           onChanged: (bool value) => setState(() {
             Prefs().keyboardShortcutTurnPage = value;

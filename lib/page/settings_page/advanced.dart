@@ -1,24 +1,26 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/dao/book.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/md5_statistics.dart';
+import 'package:anx_reader/page/changelog_screen.dart';
+import 'package:anx_reader/page/onboarding_screen.dart';
 import 'package:anx_reader/page/settings_page/search_engines.dart';
 import 'package:anx_reader/page/settings_page/subpage/chapter_split_rules_page.dart';
 import 'package:anx_reader/page/settings_page/subpage/log_page.dart';
-import 'package:anx_reader/page/changelog_screen.dart';
-import 'package:anx_reader/page/onboarding_screen.dart';
 import 'package:anx_reader/service/md5_service.dart';
 import 'package:anx_reader/service/network/http_proxy_overrides.dart';
 import 'package:anx_reader/service/sync/sync_client_factory.dart';
 import 'package:anx_reader/utils/app_version.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/common/reader_dialog.dart';
+import 'package:anx_reader/widgets/common/reader_progress.dart';
 import 'package:anx_reader/widgets/settings/settings_section.dart';
 import 'package:anx_reader/widgets/settings/settings_tile.dart';
 import 'package:anx_reader/widgets/settings/settings_title.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:anx_reader/main.dart';
 
 class AdvancedSetting extends StatefulWidget {
   const AdvancedSetting({super.key});
@@ -135,7 +137,9 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
                   children: [
                     Text(L10n.of(context).md5Calculating),
                     const SizedBox(height: 8),
-                    LinearProgressIndicator(value: _progress),
+                    ReaderProgress(
+                        label: L10n.of(context).md5Calculating,
+                        value: _progress),
                     const SizedBox(height: 4),
                     Text(
                       '${(_progress * 100).toStringAsFixed(1)}% - $_currentFile',
@@ -182,7 +186,8 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
               },
             ),
             SettingsTile.switchTile(
-              title: Text(L10n.of(context).settingsAdvancedTrustUserCertificates),
+              title:
+                  Text(L10n.of(context).settingsAdvancedTrustUserCertificates),
               description: Text(
                   L10n.of(context).settingsAdvancedTrustUserCertificatesDesc),
               leading: const Icon(Icons.security),
@@ -256,9 +261,9 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showReaderDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => ReaderDialog(
         title: Text(L10n.of(context).md5CalculateConfirmTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -290,13 +295,14 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
           ],
         ),
         actions: [
-          TextButton(
+          ReaderDialogAction(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(L10n.of(context).commonCancel),
+            label: L10n.of(context).commonCancel,
           ),
-          ElevatedButton(
+          ReaderDialogAction(
+            primary: true,
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(L10n.of(context).commonConfirm),
+            label: L10n.of(context).commonConfirm,
           ),
         ],
       ),
@@ -332,9 +338,9 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
       });
 
       if (context.mounted) {
-        showDialog(
+        showReaderDialog(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => ReaderDialog(
             title: Text(L10n.of(context).md5CalculationComplete),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -360,9 +366,10 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
               ],
             ),
             actions: [
-              TextButton(
+              ReaderDialogAction(
+                primary: true,
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(L10n.of(context).commonOk),
+                label: L10n.of(context).commonOk,
               ),
             ],
           ),
@@ -382,7 +389,7 @@ class _AdvancedSettingState extends State<AdvancedSetting> {
   }
 
   Future<void> _showHttpProxyDialog(BuildContext context) async {
-    await showDialog<void>(
+    await showReaderDialog<void>(
       context: context,
       builder: (dialogContext) {
         return _HttpProxyDialog(
@@ -469,7 +476,7 @@ class _HttpProxyDialogState extends State<_HttpProxyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return ReaderDialog(
       title: Text(L10n.of(context).settingsAdvancedHttpProxyConfig),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -504,15 +511,17 @@ class _HttpProxyDialogState extends State<_HttpProxyDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        ReaderDialogAction(
+          primary: true,
           onPressed: _testConnection,
-          child: Text(L10n.of(context).settingsAdvancedHttpProxyTest),
+          label: L10n.of(context).settingsAdvancedHttpProxyTest,
         ),
-        TextButton(
+        ReaderDialogAction(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(L10n.of(context).commonCancel),
+          label: L10n.of(context).commonCancel,
         ),
-        TextButton(
+        ReaderDialogAction(
+          primary: true,
           onPressed: () {
             var host = hostController.text.trim();
             final port = int.tryParse(portController.text.trim());
@@ -544,7 +553,7 @@ class _HttpProxyDialogState extends State<_HttpProxyDialog> {
             widget.onSaved();
             Navigator.of(context).pop();
           },
-          child: Text(L10n.of(context).commonSave),
+          label: L10n.of(context).commonSave,
         ),
       ],
     );

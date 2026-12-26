@@ -28,12 +28,7 @@ class ReadingStreakTile extends StatisticsDashboardTileBase {
     final asyncValue = ref.watch(readingStreakProvider);
     return AsyncSkeletonWrapper<ReadingStreakData>(
       asyncValue: asyncValue,
-      mock: const ReadingStreakData(
-        currentStreak: 4,
-        longestStreak: 12,
-        lastReadingDay: null,
-      ),
-      builder: (data, _) => _ReadingStreakContent(data: data),
+      builder: (data) => _ReadingStreakContent(data: data),
     );
   }
 }
