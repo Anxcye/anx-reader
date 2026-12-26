@@ -1,13 +1,7 @@
 ## 1.15.0
-- Fix(ui): Restore page-turn controls, statistics detail text and folder scrolling, and keep bottom sheet actions clear of the home indicator
-- Improve(ui): Refine AI chat, shelf sorting and book actions, note shortcuts and excerpt sharing
 - Feat(ui): Enable Liquid Glass by default with independent material, e-ink and motion controls; preserve corner radius when adjusting the slider
 - Feat(ui): Use Anx dialogs, sheets, swipe actions and loading states across the reader, with live style values, half-star ratings and an adaptive excerpt preview
-- Feat(developer): Try notifications, nested menus, date ranges, adjustable columns and drag-and-drop in the Advanced controls preview
-- Feat(developer): Compare Folio, Bare and Lumen across the same shelf, statistics, settings and controls in Anx UI
-- Feat(developer): Preview continuous sliders, editable forms, searchable sheets, reading charts, file selection and sortable lists in Anx UI → More
 - Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
-- Fix(reader): Turn one leaf at the center binding in two-column EPUB curl mode, including backward turns and chapter boundaries
 - Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs, including across chapters. Turning back lays the previous page back over the current one. Try it in Style → Page Turning Method (#1020) Thanks @stdinin
 - Feat(reader): Add Cover for left-to-right horizontal EPUBs: slide the current page away or bring the previous page back over it
 - Feat(reader): Add single-page and two-page layouts, continuous scrolling, and zoom for PDF and other fixed-layout books; fix rendering errors and restore the last reading position (#991) Thanks @Serprogramming
@@ -15,6 +9,10 @@
 - Feat(notes): Export and import annotations for individual books as JSON. Book matching uses MD5, title, and author so notes can move between devices (#898, #911)
 - Feat(search): Add in-app search results with configurable search engine and display modes (#894)
 - Feat(linux): Download Linux AppImage and tar.gz packages with the CEF reader (#952)
+- Fix(ui): Keep sync actions visible and use consistent Liquid Glass, Soft Glass, and e-ink materials in AI history and reading drawers
+- Fix(ui): Restore page-turn controls, statistics detail text and folder scrolling, and keep bottom sheet actions clear of the home indicator
+- Improve(ui): Refine AI chat, shelf sorting and book actions, note shortcuts and excerpt sharing
+- Fix(reader): Turn one leaf at the center binding in two-column EPUB curl mode, including backward turns and chapter boundaries
 - Perf(reader): Animate Slide and Cover on page-sized layers without moving the live reading viewport during the animation. Update reading progress only when a turn completes
 - Fix(reader): Keep text and inline images in the same positions during and after EPUB page turns
 - Improve(reader): Give Slide and Cover a soft moving page-edge shadow that disappears when the turn ends
@@ -73,15 +71,15 @@
 - Fix(ai): Make the Add Prompt button in AI settings full-width to match the surrounding rows
 - Fix(ai): Fix AI settings showing a grey error screen on fresh installs and provider edits failing to save, by restoring generated AiProvider JSON serialization with lenient converters
 - Chore(android): Target Android 16 (API 36) and upgrade to Google Play Billing Library 8 to meet Google Play requirements
+- Feat(developer): Try notifications, nested menus, date ranges, adjustable columns and drag-and-drop in the Advanced controls preview
+- Feat(developer): Compare Folio, Bare and Lumen across the same shelf, statistics, settings and controls in Anx UI
+- Feat(developer): Preview continuous sliders, editable forms, searchable sheets, reading charts, file selection and sortable lists in Anx UI → More
 - Feat(developer): Swipe through sample covers, sort books from a popover, drag to reorder a play queue and scrub reading charts in the new interaction preview
 - Feat(developer): Preview new controls in the existing bookshelf, statistics and settings layouts with sample data, custom colors, corner radii and spacing
 - Feat(developer): Try stacked notifications with undo, rolling numbers, draggable switches and a sheet backdrop that fades as you pull down. Motion can be disabled and is off on e-ink
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
-- Fix(ui): 恢复翻页方式选择、统计详情文字样式和书架文件夹滚动，修复底部面板安全区和手柄背景
-- Improve(ui): 优化 AI 对话、书架排序和书籍操作栏，简化笔记侧滑操作与摘录分享选项
-- Fix(reader): 双栏 EPUB 仿真翻页沿中缝翻动单页，支持向前、向后和跨章翻页
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）
 - Feat(reader): PDF 等固定版式书籍新增单页、双页、连续滚动和缩放，并修复渲染错误与阅读位置恢复 (#991) 感谢 @Serprogramming
@@ -89,6 +87,13 @@
 - Feat(notes): 支持按书以 JSON 导入和导出批注。通过文件 MD5、书名和作者匹配，便于在不同设备间迁移 (#898, #911)
 - Feat(search): 支持应用内搜索结果显示，可配置搜索引擎和显示方式 (#894)
 - Feat(linux): 新增 Linux AppImage 和 tar.gz 安装包，内置 CEF 阅读器 (#952)
+- Feat(ui): 默认启用 Liquid Glass，高级材质、墨水屏和动效独立设置，修复圆角滑块松手回弹
+- Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
+- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
+- Fix(ui): 修复同步按钮裁切，并统一 AI 历史、阅读目录抽屉的 Liquid Glass、Soft Glass 与墨水屏材质
+- Fix(ui): 恢复翻页方式选择、统计详情文字样式和书架文件夹滚动，修复底部面板安全区和手柄背景
+- Improve(ui): 优化 AI 对话、书架排序和书籍操作栏，简化笔记侧滑操作与摘录分享选项
+- Fix(reader): 双栏 EPUB 仿真翻页沿中缝翻动单页，支持向前、向后和跨章翻页
 - Perf(reader): 滑动和覆盖翻页使用页宽图层，动画不拖动正文视口；翻页完成后才更新进度
 - Fix(reader): 修复 EPUB 翻页动画中与落定后文字和行内图片位置不一致的问题
 - Improve(reader): 滑动和覆盖翻页加入随纸边移动的柔和阴影，翻页结束后消失
@@ -148,12 +153,9 @@
 - Fix(ai): AI 设置中“添加提示词”按钮改为占满整行，与上下设置项对齐
 - Fix(ai): 修复全新安装时 AI 设置页灰屏、供应商增删改无法保存的问题（恢复 AiProvider 生成式 JSON 序列化并保留宽松解析）
 - Chore(android): 目标 SDK 升级到 Android 16（API 36），并升级到 Google Play Billing Library 8，满足 Google Play 上架要求
-- Feat(ui): 默认启用 Liquid Glass，高级材质、墨水屏和动效独立设置，修复圆角滑块松手回弹
-- Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
 - Feat(developer): 在进阶组件中试用通知、级联菜单、日期范围、可调分栏和拖放交互
 - Feat(developer): 在 Anx UI 风格对比中切换纸墨、留白、浮光，共用书架、统计、设置和组件示例
 - Feat(developer): 在 Anx UI 组件预览的「扩展」中试用连续滑块、可编辑表单、搜索面板、阅读图表、文件选择和长列表排序
-- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
 - Feat(developer): 新增交互预览，可横滑样书封面、展开排序菜单、拖动听书队列调整顺序、划过统计图查看读数
 - Feat(developer): 在现有书架、统计和设置布局中用模拟数据预览新组件，支持统一调整主题色、圆角和间距，不影响真实书库和偏好
 - Feat(developer): 预览支持消息堆叠与撤销、数字滚动、跟手开关和随下拉渐隐的底部面板遮罩。可一键关闭动效，墨水屏自动关闭

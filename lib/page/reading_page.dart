@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_drawer.dart';
 import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -887,19 +888,17 @@ class ReadingPageState extends ConsumerState<ReadingPage>
               key: _scaffoldKey,
               resizeToAvoidBottomInset: false,
               drawer: PointerInterceptor(
-                child: Drawer(
+                child: ReaderDrawer(
                   width: math.min(
                     MediaQuery.of(context).size.width * 0.8,
                     420,
                   ),
-                  child: SafeArea(
-                    child: TocWidget(
-                      epubPlayerKey: epubPlayerKey,
-                      hideAppBarAndBottomBar: showOrHideAppBarAndBottomBar,
-                      closeDrawer: () {
-                        _scaffoldKey.currentState?.closeDrawer();
-                      },
-                    ),
+                  child: TocWidget(
+                    epubPlayerKey: epubPlayerKey,
+                    hideAppBarAndBottomBar: showOrHideAppBarAndBottomBar,
+                    closeDrawer: () {
+                      _scaffoldKey.currentState?.closeDrawer();
+                    },
                   ),
                 ),
               ),

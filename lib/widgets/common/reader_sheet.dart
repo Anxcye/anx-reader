@@ -9,6 +9,7 @@ Future<T?> showReaderSheet<T>({
   WidgetBuilder? builder,
   WidgetBuilder? sliverBuilder,
   WidgetBuilder? headerBuilder,
+  WidgetBuilder? footerBuilder,
   bool fill = false,
   double minFillHeight = 220,
   double initialHeight = .46,
@@ -56,6 +57,8 @@ Future<T?> showReaderSheet<T>({
           header:
               headerBuilder == null ? null : Builder(builder: headerBuilder),
           bodySliver: body,
+          footer:
+              footerBuilder == null ? null : Builder(builder: footerBuilder),
         ),
       );
     },

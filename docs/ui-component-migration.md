@@ -47,7 +47,7 @@
 ## 业务接入约定
 
 - 正式页面通过 `lib/widgets/common/reader_dialog.dart` 弹出对话框。使用 `showReaderDialog<T>` 返回选择结果，使用 `withReaderLoading` 包裹异步任务。任务结束时仅移除自己的路由，异常会继续交给调用者。
-- `showReaderSheet` 与开发者预览共用 `showAnxSheetRoute`。短内容传 `builder`，长列表传 `sliverBuilder`，固定搜索栏传 `headerBuilder`。带独立滚动区域的对话或预览使用 `fill: true`。宿主处理键盘遮挡，子页面无需重复添加底部键盘间距。
+- `showReaderSheet` 与开发者预览共用 `showAnxSheetRoute`。短内容传 `builder`，长列表传 `sliverBuilder`，固定搜索栏传 `headerBuilder`，底部主要操作传 `footerBuilder`。AI 历史及阅读目录使用 `ReaderDrawer`，与底部面板共用限定范围的材质；保留原有 Scaffold 手势与关闭行为。带独立滚动区域的对话或预览使用 `fill: true`。宿主处理键盘遮挡，子页面无需重复添加底部键盘间距。
 - `ReaderComponentTheme` 在应用导航之上提供主题色、圆角和动效配置。组件库保留在 `examples/reader_ui`，业务数据、权限和持久化由宿主处理。
 - `test/widgets/reader_controls_migration_test.dart` 覆盖叠加弹窗、异常恢复、输入与键盘、语言选择、面板拖动、侧滑与右键操作、墨水屏页签和小屏阅读样式。
 

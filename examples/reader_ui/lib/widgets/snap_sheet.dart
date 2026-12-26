@@ -24,6 +24,34 @@ class AnxSheetSurface extends StatelessWidget {
     final radius = _dockSheet(context)
         ? BorderRadius.vertical(top: corners.topLeft)
         : corners;
+    return AnxOverlaySurface(
+      radius: radius,
+      child: SafeArea(
+        minimum: EdgeInsets.only(bottom: minimumBottomInset),
+        top: false,
+        left: false,
+        right: false,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// One bounded overlay material for sheets and side drawers. Both retain a
+/// high-contrast tint over arbitrary content, without blurring soft/ink modes.
+class AnxOverlaySurface extends StatelessWidget {
+  const AnxOverlaySurface({
+    required this.radius,
+    required this.child,
+    super.key,
+  });
+
+  final BorderRadius radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -50,8 +78,8 @@ class AnxSheetSurface extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        s.panel.withValues(alpha: .83),
-                        s.panel.withValues(alpha: .72),
+                        s.panel.withValues(alpha: .86),
+                        s.panel.withValues(alpha: .76),
                       ],
                     )
                   : null,
@@ -67,13 +95,7 @@ class AnxSheetSurface extends StatelessWidget {
                 width: s.ink ? 1.5 : 1,
               ),
             ),
-            child: SafeArea(
-              minimum: EdgeInsets.only(bottom: minimumBottomInset),
-              top: false,
-              left: false,
-              right: false,
-              child: child,
-            ),
+            child: child,
           ),
         ),
       ),
@@ -92,6 +114,7 @@ class AnxSnapSheet extends StatefulWidget {
     this.bodySliver,
     super.key,
     this.header,
+    this.footer,
     this.initialHeight = .46,
     this.expandedHeight = .96,
   }) : assert(bodySliver == null || children.length == 0),
@@ -105,6 +128,9 @@ class AnxSnapSheet extends StatefulWidget {
   final String expandLabel, collapseLabel;
   final VoidCallback onDismiss;
   final Widget? header;
+
+  /// Optional fixed actions; only the content scrolls behind the grip.
+  final Widget? footer;
 
   /// A lazy list or sliver group sharing the sheet's drag position.
   final Widget? bodySliver;
@@ -210,58 +236,86 @@ class _AnxSnapSheetState extends State<AnxSnapSheet> {
         // Flutter requires a positive duration. A single frame has no intermediate poses.
         snapAnimationDuration: Duration(milliseconds: s.motion ? 205 : 1),
         builder: (context, scroll) {
+          final content = ScrollConfiguration(
+            behavior: behavior.copyWith(
+              overscroll: false,
+              dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+            ),
+            child: CustomScrollView(
+              controller: scroll,
+              physics: const ClampingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              slivers: [
+                PinnedHeaderSliver(
+                  child: ListenableBuilder(
+                    listenable: scroll,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _grip(s, scroll),
+                        if (widget.header != null) widget.header!,
+                      ],
+                    ),
+                    builder: (context, child) {
+                      // Add contrast only when list items pass beneath the pinned controls.
+                      final overlap = scroll.hasClients && scroll.offset > 0;
+                      return ClipRect(
+                        child: BackdropFilter(
+                          enabled: s.liquid && overlap,
+                          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                          child: ColoredBox(
+                            color: !s.liquid
+                                ? s.panel
+                                : s.panel.withValues(alpha: overlap ? .16 : 0),
+                            child: child!,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  sliver:
+                      widget.bodySliver ??
+                      SliverList.list(children: widget.children),
+                ),
+              ],
+            ),
+          );
           return AnxSheetSurface(
             key: const ValueKey('sheetBody'),
-            child: ScrollConfiguration(
-              behavior: behavior.copyWith(
-                overscroll: false,
-                dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
-              ),
-              child: CustomScrollView(
-                controller: scroll,
-                physics: const ClampingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                slivers: [
-                  PinnedHeaderSliver(
-                    child: ListenableBuilder(
-                      listenable: scroll,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+            child: widget.footer == null
+                ? content
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Permit the sheet to close below the footer's natural
+                      // height without producing a transient flex overflow.
+                      final footer = constraints.maxHeight < 180
+                          ? const SizedBox.shrink()
+                          : ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: constraints.maxHeight * .65,
+                              ),
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  6,
+                                  20,
+                                  8,
+                                ),
+                                child: widget.footer!,
+                              ),
+                            );
+                      return Column(
                         children: [
-                          _grip(s, scroll),
-                          if (widget.header != null) widget.header!,
+                          Expanded(child: content),
+                          footer,
                         ],
-                      ),
-                      builder: (context, child) {
-                        // Add contrast only when list items pass beneath the pinned controls.
-                        final overlap = scroll.hasClients && scroll.offset > 0;
-                        return ClipRect(
-                          child: BackdropFilter(
-                            enabled: s.liquid && overlap,
-                            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                            child: ColoredBox(
-                              color: !s.liquid
-                                  ? s.panel
-                                  : s.panel.withValues(
-                                      alpha: overlap ? .16 : 0,
-                                    ),
-                              child: child!,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                      );
+                    },
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                    sliver:
-                        widget.bodySliver ??
-                        SliverList.list(children: widget.children),
-                  ),
-                ],
-              ),
-            ),
           );
         },
       ),

@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/reader_drawer.dart';
 import 'dart:async';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -177,42 +178,40 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
 
   Widget _buildHistoryDrawer(BuildContext context) {
     final historyState = ref.watch(aiHistoryProvider);
-    return SafeArea(
-      child: Column(
-        children: [
-          ListTile(
-            title: Text(L10n.of(context).conversationHistory),
-            trailing: DeleteConfirm(
-              delete: () => _confirmClearHistory(context),
-              deleteIcon: Icon(Icons.delete_sweep),
-            ),
+    return Column(
+      children: [
+        ListTile(
+          title: Text(L10n.of(context).conversationHistory),
+          trailing: DeleteConfirm(
+            delete: () => _confirmClearHistory(context),
+            deleteIcon: Icon(Icons.delete_sweep),
           ),
-          Expanded(
-            child: historyState.when(
-              data: (items) {
-                if (items.isEmpty) {
-                  return Center(
-                    child: Text(L10n.of(context).noConversationTip),
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 6),
-                  itemBuilder: (context, index) {
-                    final entry = items[index];
-                    return _buildHistoryTile(context, entry);
-                  },
+        ),
+        Expanded(
+          child: historyState.when(
+            data: (items) {
+              if (items.isEmpty) {
+                return Center(
+                  child: Text(L10n.of(context).noConversationTip),
                 );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stack) => Center(
-                child: Text(L10n.of(context).failedToLoadHistoryTip),
-              ),
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 6),
+                itemBuilder: (context, index) {
+                  final entry = items[index];
+                  return _buildHistoryTile(context, entry);
+                },
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stack) => Center(
+              child: Text(L10n.of(context).failedToLoadHistoryTip),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -638,7 +637,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
               ...?widget.trailing,
             ])),
       ),
-      drawer: Drawer(
+      drawer: ReaderDrawer(
         child: _buildHistoryDrawer(context),
       ),
       body: EnvVar.isAppStore &&

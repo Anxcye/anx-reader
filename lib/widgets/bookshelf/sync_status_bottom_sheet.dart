@@ -25,11 +25,12 @@ Future<void> showSyncStatusBottomSheet(BuildContext context) async {
   final media = MediaQuery.of(context);
   final availableHeight = media.size.height - media.padding.top;
   // Make both actions visible on a phone and avoid a half-empty tall sheet.
-  final targetHeight = 440 + media.padding.bottom;
+  final targetHeight = 452 + media.padding.bottom;
   await showReaderSheet<void>(
     context: context,
     initialHeight: (targetHeight / availableHeight).clamp(.42, .88),
     builder: (context) => SyncStatusBottomSheet(dbPath: dbPath),
+    footerBuilder: (context) => const SyncStatusActions(),
   );
 }
 
@@ -78,8 +79,6 @@ class SyncStatusBottomSheet extends ConsumerWidget {
             nonExistentBooks, theme, l10n),
         const SizedBox(height: 10),
         _buildNonExistentTip(theme, l10n),
-        const SizedBox(height: 30),
-        _buildActionButtons(context, ref, l10n),
       ],
     );
   }
@@ -159,7 +158,12 @@ class SyncStatusBottomSheet extends ConsumerWidget {
             flex: 2,
             child: Text(label, style: theme.textTheme.bodyMedium),
           ),
-          Text(time, style: theme.textTheme.bodyMedium),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 3,
+            child: Text(time,
+                textAlign: TextAlign.end, style: theme.textTheme.bodyMedium),
+          ),
         ],
       );
     }
@@ -294,55 +298,73 @@ class SyncStatusBottomSheet extends ConsumerWidget {
       ],
     );
   }
+}
 
-  Widget _buildActionButtons(
-    BuildContext context,
-    WidgetRef ref,
-    L10n l10n,
-  ) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.download_for_offline),
-              label: Text(l10n.downloadAllBooks),
-              onPressed: () {
-                final remoteOnlyIds = ref
-                        .read(syncStatusProvider)
-                        .whenData((data) => data.remoteOnly)
-                        .valueOrNull ??
-                    [];
-                if (remoteOnlyIds.isNotEmpty) {
-                  ref
-                      .read(syncProvider.notifier)
-                      .downloadMultipleBooks(remoteOnlyIds);
-                  AnxToast.show('');
-                } else {
-                  AnxToast.show(l10n.allBooksAreDownloaded);
-                }
-              },
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.sync),
-                label: Text(L10n.of(context).syncNow),
-                onPressed: () {
-                  final isSyncing = ref.watch(syncProvider).isSyncing;
-                  if (isSyncing) {
-                    AnxToast.show(l10n.webdavSyncing);
-                  } else {
-                    ref.read(syncProvider.notifier).syncData(
-                        SyncDirection.both, ref,
-                        trigger: SyncTrigger.manual);
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-      ],
+class SyncStatusActions extends ConsumerWidget {
+  const SyncStatusActions({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = L10n.of(context);
+    final download = OutlinedButton.icon(
+      icon: const Icon(Icons.download_for_offline),
+      label: Text(l10n.downloadAllBooks, textAlign: TextAlign.center),
+      onPressed: () {
+        final remoteOnlyIds = ref
+                .read(syncStatusProvider)
+                .whenData((data) => data.remoteOnly)
+                .valueOrNull ??
+            [];
+        if (remoteOnlyIds.isNotEmpty) {
+          ref.read(syncProvider.notifier).downloadMultipleBooks(remoteOnlyIds);
+          AnxToast.show('');
+        } else {
+          AnxToast.show(l10n.allBooksAreDownloaded);
+        }
+      },
+    );
+    final sync = FilledButton.icon(
+      icon: const Icon(Icons.sync),
+      label: Text(l10n.syncNow, textAlign: TextAlign.center),
+      onPressed: () {
+        if (ref.read(syncProvider).isSyncing) {
+          AnxToast.show(l10n.webdavSyncing);
+        } else {
+          ref
+              .read(syncProvider.notifier)
+              .syncData(SyncDirection.both, ref, trigger: SyncTrigger.manual);
+        }
+      },
+    );
+    double widthFor(String label) {
+      final painter = TextPainter(
+        text: TextSpan(
+            text: label, style: Theme.of(context).textTheme.labelLarge),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width + 80; // Button padding, icon and gap.
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final downloadWidth = widthFor(l10n.downloadAllBooks);
+        final syncWidth = widthFor(l10n.syncNow);
+        if (constraints.maxWidth < downloadWidth + syncWidth + 12) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [download, const SizedBox(height: 6), sync],
+          );
+        }
+        return Row(children: [
+          SizedBox(width: downloadWidth, child: download),
+          const SizedBox(width: 12),
+          Expanded(child: sync),
+        ]);
+      },
     );
   }
 }
