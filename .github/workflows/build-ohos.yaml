@@ -36,6 +36,7 @@ jobs:
           git clone --depth 1 --branch "$version" https://gitcode.com/CPF-Flutter/flutter_flutter.git "$RUNNER_TEMP/flutter-ohos"
           test "$(git -C "$RUNNER_TEMP/flutter-ohos" rev-parse HEAD)" = "$revision"
           echo "$RUNNER_TEMP/flutter-ohos/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter-ohos" >> "$GITHUB_ENV"
       - name: Verify Dart dependencies without DevEco credentials
         # Pinned WebView repositories only use LFS for their standalone examples.
         # The public GitCode LFS endpoint needs auth, but app assets do not.
@@ -47,15 +48,18 @@ jobs:
           mkdir -p build/ohos-logs
           flutter --version | tee build/ohos-logs/flutter-version.txt
           ruby scripts/prepare_ohos.rb
+          # flutter pub get regenerates native Hvigor files, requiring DevEco.
+          # Dart pub resolves the same Flutter graph without that native step;
+          # the AOT build target generates its Dart plugin registrant itself.
           if [[ -f ohos/pubspec.lock ]]; then
             cp ohos/pubspec.lock pubspec.lock
-            flutter pub get --enforce-lockfile 2>&1 | tee build/ohos-logs/pub-get.txt
+            dart pub get --enforce-lockfile 2>&1 | tee build/ohos-logs/pub-get.txt
           else
-            flutter pub get 2>&1 | tee build/ohos-logs/pub-get.txt
+            dart pub get 2>&1 | tee build/ohos-logs/pub-get.txt
           fi
           flutter gen-l10n
           dart run build_runner build --delete-conflicting-outputs 2>&1 | tee build/ohos-logs/generate.txt
-          flutter analyze lib --no-fatal-infos --no-fatal-warnings 2>&1 | tee build/ohos-logs/analyze.txt
+          flutter analyze lib --no-pub --no-fatal-infos --no-fatal-warnings 2>&1 | tee build/ohos-logs/analyze.txt
       - name: Compile OHOS release Dart AOT
         env:
           GIT_LFS_SKIP_SMUDGE: '1'
