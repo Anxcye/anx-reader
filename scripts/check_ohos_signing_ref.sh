@@ -13,13 +13,13 @@ git merge-base --is-ancestor HEAD refs/remotes/origin/develop || {
 }
 if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/develop ]]; then
   echo "Trusted owner manual signing verification"
-elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/tags/$GITHUB_REF_NAME" && "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-alpha\.[0-9]+$ ]]; then
+elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/tags/$GITHUB_REF_NAME" && "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-(alpha|beta)\.[0-9]+$ ]]; then
   version="${BASH_REMATCH[1]}"
   grep -Eq "^version:[[:space:]]+${version//./\\.}\\+[0-9]+[[:space:]]*$" pubspec.yaml || {
-    echo "::error::Alpha tag and package version do not match"
+    echo "::error::Prerelease tag and package version do not match"
     exit 1
   }
-  echo "Trusted owner Alpha tag and app version verified"
+  echo "Trusted owner prerelease tag and app version verified"
 else
   echo "::error::Unsupported signing event or ref"
   exit 1

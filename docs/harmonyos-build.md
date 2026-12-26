@@ -108,14 +108,14 @@ consent and AI restriction are preserved; the expired historical trial-page
 marketing text is not republished. Review all store policy and product plans
 before distribution.
 
-## Dedicated HarmonyOS Alpha signing and manual verification
+## Dedicated HarmonyOS prerelease signing and manual verification
 
-The maintainer can manually run **HarmonyOS signed Alpha & signing verification** on develop. It uses the dedicated `harmonyos-signing` Actions
-Environment restricted to develop and Alpha release tags. The owner must be both the dispatch and
-rerun actor; exact Alpha tag, version and develop ancestry are validated before
+The maintainer can manually run **HarmonyOS signed prerelease & signing verification** on develop. It uses the dedicated `harmonyos-signing` Actions
+Environment restricted to develop and Alpha/Beta release tags. The owner must be both the dispatch and
+rerun actor; exact Alpha/Beta tag, version and develop ancestry are validated before
 accessing that Environment. Signing starts automatically without a second
 manual approval. The public unsigned companion workflow never receives release
-signing material. A manual develop test does not publish artifacts. On a trusted Alpha tag
+signing material. A manual develop test does not publish artifacts. On a trusted Alpha/Beta tag
 only, the independently verified signed HAP is uploaded as an Actions artifact
 for testing. No GitHub Release or AppGallery rollout is created by this workflow.
 
@@ -132,7 +132,7 @@ build commands. It validates both signed HAP and signed APP using the official
 certificate fingerprint, provisioning profile checksum, app bundle/build
 identity, and ARM64 library. Only non-sensitive verification results and
 package hashes are printed. A manual test discards both signed packages; an
-Alpha tag retains only the verified HAP for the separate signed Alpha artifact.
+Alpha/Beta tag retains only the verified HAP for a separate signed prerelease artifact. Stable tags are not authorized for signing. For a Beta, the maintainer can download that HAP, independently verify it against the release certificate/profile and attach it to the existing GitHub prerelease without modifying other release assets. No APP is published.
 The signed APP, signing material and raw signing logs are always discarded.
 Physical HarmonyOS installation has not yet been verified. A failed verification does not change the unsigned build or
 standard release workflows.

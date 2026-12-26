@@ -1,11 +1,12 @@
-name: HarmonyOS signed Alpha & signing verification
+name: HarmonyOS signed prerelease & signing verification
 
-# Independent from unsigned builds and standard releases. A trusted Alpha tag
+# Independent from unsigned builds and standard releases. A trusted Alpha or Beta tag
 # produces only a verified signed HAP artifact; manual develop tests publish none.
 on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+-alpha.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+'
   workflow_dispatch:
 
 permissions:
@@ -126,7 +127,7 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/run_ohos_offline.sh flutter --no-version-check build hap --release --no-pub --no-codesign --target-platform=ohos-arm64 --dart-define=isOhosStore=true
-      - name: Sign and verify HAP and APP offline; stage only verified Alpha HAP
+      - name: Sign and verify HAP and APP offline; stage only verified prerelease HAP
         shell: bash
         env:
           OHOS_RELEASE_SIGNING_BUNDLE_B64: ${{ secrets.OHOS_RELEASE_SIGNING_BUNDLE_B64 }}
@@ -139,11 +140,11 @@ jobs:
           printf '%s' "$bundle" | bash scripts/run_ohos_offline.sh python3 scripts/verify_ohos_release_signing.py
           unset bundle
 
-      - name: Upload verified signed HarmonyOS Alpha HAP
+      - name: Upload verified signed HarmonyOS prerelease HAP
         if: success() && github.event_name == 'push' && github.ref_type == 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: ohos-signed-${{ github.ref_name }}
-          path: ${{ runner.temp }}/ohos-verified-alpha/AnxReader-${{ github.ref_name }}-harmonyos-arm64-signed.hap
+          path: ${{ runner.temp }}/ohos-verified-prerelease/AnxReader-${{ github.ref_name }}-harmonyos-arm64-signed.hap
           if-no-files-found: error
           retention-days: 7
