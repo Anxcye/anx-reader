@@ -18,15 +18,16 @@ Widget widgetTitle(String title, ReadingSettings? settings) {
     children: [
       Row(
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 28,
-              fontFamily: 'SourceHanSerif',
-              fontWeight: FontWeight.bold,
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 28,
+                fontFamily: 'SourceHanSerif',
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-          const Spacer(),
           settingsButton,
         ],
       ),

@@ -12,17 +12,17 @@ class ReadingNotes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      height: MediaQuery.of(context).size.height - 300,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return SizedBox(
+      // Keep the reading preview on taller screens; the enclosing viewport
+      // may shrink this on landscape, small windows or with the keyboard.
+      height: (MediaQuery.sizeOf(context).height - 300)
+          .clamp(220.0, double.infinity),
+      child: ListView(
+        primary: false,
+        padding: const EdgeInsets.symmetric(horizontal: 16.0),
         children: [
           widgetTitle(L10n.of(context).navBarNotes, null),
-          Expanded(
-            child:
-                ListView(children: [BookNotesList(book: book, reading: true)]),
-          ),
+          BookNotesList(book: book, reading: true),
         ],
       ),
     );

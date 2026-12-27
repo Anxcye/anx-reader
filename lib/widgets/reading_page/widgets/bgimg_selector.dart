@@ -418,42 +418,38 @@ class _BgimgSelectorState extends ConsumerState<BgimgSelector> {
   Widget build(BuildContext context) {
     final bgimgList = ref.watch(bgimgProvider);
     final currentBgimg = Prefs().bgimg;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10.0),
-      child: Column(
-        children: [
-          _buildBgimgFitSelector(context),
-          SizedBox(
-            height: MediaQuery.of(context).size.height * 0.5,
-            child: ListView.builder(
-              itemCount: bgimgList.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return buildImportBgimgItem();
-                }
-                final model = bgimgList[index - 1];
-                final isSelected = model.type != BgimgType.none &&
-                    currentBgimg.type != BgimgType.none &&
-                    currentBgimg.path == model.path;
-                final item = switch (model.type) {
-                  BgimgType.none => buildNoneBgimgItem(model),
-                  BgimgType.assets => buildAssetBgimgItem(model),
-                  BgimgType.localFile => buildLocalFileBgimgItem(model),
-                };
-                if (isSelected) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      item,
-                      _buildBlurOpacityControls(context),
-                    ],
-                  );
-                }
-                return item;
-              },
-            ),
-          ),
-        ],
+    return SizedBox(
+      // Retain a preview of the book on taller screens, while the parent
+      // supplies the true maximum height rather than letting this list
+      // paint over the reader toolbar.
+      height: MediaQuery.sizeOf(context).height * .5 + 72,
+      child: ListView.builder(
+        primary: false,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        itemCount: bgimgList.length + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) return _buildBgimgFitSelector(context);
+          if (index == 1) return buildImportBgimgItem();
+          final model = bgimgList[index - 2];
+          final isSelected = model.type != BgimgType.none &&
+              currentBgimg.type != BgimgType.none &&
+              currentBgimg.path == model.path;
+          final item = switch (model.type) {
+            BgimgType.none => buildNoneBgimgItem(model),
+            BgimgType.assets => buildAssetBgimgItem(model),
+            BgimgType.localFile => buildLocalFileBgimgItem(model),
+          };
+          if (isSelected) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                item,
+                _buildBlurOpacityControls(context),
+              ],
+            );
+          }
+          return item;
+        },
       ),
     );
   }

@@ -1,0 +1,476 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as dart_ui;
+
+import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/main.dart' show navigatorKey;
+import 'package:anx_reader/models/book.dart';
+import 'package:anx_reader/models/book_notes_state.dart';
+import 'package:anx_reader/models/book_style.dart';
+import 'package:anx_reader/models/font_model.dart';
+import 'package:anx_reader/models/read_theme.dart';
+import 'package:anx_reader/page/book_player/epub_player.dart';
+import 'package:anx_reader/providers/book_notes.dart';
+import 'package:anx_reader/service/book_player/book_player_server.dart';
+import 'package:anx_reader/service/tts/base_tts.dart';
+import 'package:anx_reader/service/tts/tts_handler.dart';
+import 'package:anx_reader/utils/get_path/get_base_path.dart';
+import 'package:anx_reader/widgets/common/reader_component_theme.dart';
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
+import 'package:anx_reader/widgets/reading_page/notes_widget.dart';
+import 'package:anx_reader/widgets/reading_page/progress_widget.dart';
+import 'package:anx_reader/widgets/reading_page/reader_controls_overlay.dart';
+import 'package:anx_reader/widgets/reading_page/style_widget.dart';
+import 'package:anx_reader/widgets/reading_page/tts_widget.dart';
+import 'package:anx_reader/widgets/reading_page/widgets/bgimg_selector.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _longFontName = '霞鹜文楷屏幕阅读专用字体';
+const _captureDirectory =
+    String.fromEnvironment('ANX_READER_CONTROLS_CAPTURE_DIR');
+bool _fontsLoaded = false;
+final _toolbar = find.byKey(const ValueKey('reader-chrome-toolbar'));
+final _panel = find.byKey(const ValueKey('reader-chrome-panel'));
+
+/// Only the name table is required by the real imported-font name parser.
+void _makeSyntheticFont(File file) {
+  final bytes = ByteData(46 + _longFontName.length * 2);
+  bytes.setUint16(4, 1);
+  for (final (i, c) in 'name'.codeUnits.indexed) {
+    bytes.setUint8(12 + i, c);
+  }
+  bytes.setUint32(20, 28);
+  bytes.setUint16(30, 1);
+  bytes.setUint16(32, 18);
+  bytes.setUint16(34, 3);
+  bytes.setUint16(36, 1);
+  bytes.setUint16(38, 2052);
+  bytes.setUint16(40, 1);
+  bytes.setUint16(42, _longFontName.length * 2);
+  for (final (i, c) in _longFontName.codeUnits.indexed) {
+    bytes.setUint16(46 + 2 * i, c);
+  }
+  file.writeAsBytesSync(bytes.buffer.asUint8List());
+}
+
+List<ReadTheme> get _themes => [
+      ReadTheme(
+          id: 1,
+          backgroundColor: 'fffdf9ef',
+          textColor: 'ff333333',
+          backgroundImagePath: ''),
+      ReadTheme(
+          id: 2,
+          backgroundColor: 'ffe3d6b9',
+          textColor: 'ff333333',
+          backgroundImagePath: ''),
+      ReadTheme(
+          id: 3,
+          backgroundColor: 'ffcae7d5',
+          textColor: 'ff333333',
+          backgroundImagePath: ''),
+      ReadTheme(
+          id: 4,
+          backgroundColor: 'ff313131',
+          textColor: 'fffafafa',
+          backgroundImagePath: ''),
+    ];
+
+class _FakeReader extends EpubPlayer {
+  _FakeReader({required super.key})
+      : super(
+          book: Book.mock(),
+          initialThemes: _themes,
+          showOrHideAppBarAndBottomBar: (_) {},
+          onLoadEnd: () {},
+          updateParent: () {},
+        );
+
+  @override
+  ConsumerState<EpubPlayer> createState() => _FakeReaderState();
+}
+
+class _FakeReaderState extends EpubPlayerState {
+  int themeChanges = 0;
+
+  // Use the real panel widgets and preference updates, but no actual book,
+  // native WebView, database or audio playback in this geometry test.
+  @override
+  void initState() {
+    super.initState();
+    chapterTitle = '第一章：测试用长章节名称';
+    chapterCurrentPage = 3;
+    chapterTotalPages = 14;
+    percentage = .35;
+  }
+
+  @override
+  void changeTheme(ReadTheme readTheme) => themeChanges++;
+  @override
+  void changeStyle(BookStyle? style) {}
+  @override
+  void changeBgimgEffect() {}
+  @override
+  void changeFont(FontModel font) {}
+  @override
+  void changePageTurnStyle(PageTurn pageTurnStyle) {}
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: const Color(0xffe4d6bc),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 112, 18, 30),
+          child: Text(
+            List.filled(25, '清晨的风吹过山间，薄雾缓缓散去。远处的树木在阳光下渐渐清晰。').join(),
+            style: const TextStyle(
+                fontSize: 22,
+                height: 1.6,
+                color: Colors.black,
+                fontFamily: 'SourceHanSerif'),
+            overflow: TextOverflow.clip,
+          ),
+        ),
+      );
+}
+
+class _SyntheticNotes extends BookNotesController {
+  @override
+  Future<BookNotesState> build(Book book) async => BookNotesState(
+        book: book,
+        allNotes: const [],
+        visibleNotes: const [],
+        viewSortMode: const NotesSortMode(
+            field: NotesSortField.createdTime, direction: SortDirection.asc),
+        exportSortMode: const NotesSortMode(
+            field: NotesSortField.createdTime, direction: SortDirection.asc),
+        showBookmarks: true,
+        enabledTypeColors: const {},
+        selectedNoteIds: const {},
+      );
+}
+
+class _Harness extends StatefulWidget {
+  const _Harness({required this.reader, required this.book});
+  final GlobalKey<EpubPlayerState> reader;
+  final Book book;
+
+  @override
+  State<_Harness> createState() => _HarnessState();
+}
+
+class _HarnessState extends State<_Harness> {
+  Widget? current;
+  bool closed = false;
+  void open(Widget? panel) => setState(() => current = panel);
+  void close() => setState(() {
+        closed = true;
+        current = null;
+      });
+  void style() => open(StyleWidget(
+        themes: _themes,
+        epubPlayerKey: widget.reader,
+        setCurrentPage: (Widget value) => open(value),
+        hideAppBarAndBottomBar: (_) => close(),
+      ));
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Stack(children: [
+          Positioned.fill(child: _FakeReader(key: widget.reader)),
+          if (!closed)
+            ReaderControlsOverlay(
+              appBar: AppBar(title: const Text('阅读排版测试')),
+              panel: current,
+              panelOwnsScroll:
+                  current is ReadingNotes || current is BgimgSelector,
+              onDismiss: close,
+              onContents: close,
+              onNotes: () => open(ReadingNotes(book: widget.book)),
+              onProgress: () => open(ProgressWidget(
+                  epubPlayerKey: widget.reader,
+                  showOrHideAppBarAndBottomBar: (_) => close())),
+              onStyle: style,
+              onNarrate: () => open(TtsWidget(epubPlayerKey: widget.reader)),
+            ),
+        ]),
+      );
+}
+
+Future<void> _capture(WidgetTester tester, GlobalKey key, String name) async {
+  if (_captureDirectory.isEmpty) return;
+  await tester.runAsync(() async {
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    try {
+      final bytes = await image.toByteData(format: dart_ui.ImageByteFormat.png);
+      Directory(_captureDirectory).createSync(recursive: true);
+      File('$_captureDirectory/$name.png')
+          .writeAsBytesSync(bytes!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
+Future<void> _prepare(WidgetTester tester) async {
+  final temp = Directory.systemTemp.createTempSync('anx-reader-style-test');
+  final originalPath = documentPath;
+  documentPath = temp.path;
+  getFontDir().createSync();
+  _makeSyntheticFont(File('${getFontDir().path}/long-font.otf'));
+  SharedPreferences.setMockInitialValues(
+      {'locale': 'zh-CN', 'openBookAnimation': false});
+  await Prefs().initPrefs();
+  await tester.runAsync(() async {
+    await Server().start();
+    await L10n.delegate.load(const Locale('zh', 'CN'));
+    await L10n.delegate.load(const Locale('en'));
+    if (_captureDirectory.isNotEmpty && !_fontsLoaded) {
+      final cjk = File('/System/Library/Fonts/Hiragino Sans GB.ttc');
+      if (cjk.existsSync()) {
+        final fontData = ByteData.sublistView(cjk.readAsBytesSync());
+        for (final family in [
+          'TestChinese',
+          'AnxSans',
+          'packages/anx_reader_ui/AnxSans'
+        ]) {
+          final loader = FontLoader(family)..addFont(Future.value(fontData));
+          await loader.load();
+        }
+      }
+      final serif = FontLoader('SourceHanSerif')
+        ..addFont(rootBundle.load('assets/fonts/SourceHanSerifSC-Regular.otf'));
+      await serif.load();
+      final icons = FontLoader('MaterialIcons')
+        ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+      await icons.load();
+      _fontsLoaded = true;
+    }
+  });
+  Prefs().font = FontModel(
+      label: _longFontName, name: 'customFont0', path: 'long-font.otf');
+  addTearDown(() async {
+    await tester.runAsync(() => Server().stop());
+    documentPath = originalPath;
+    temp.deleteSync(recursive: true);
+    tester.view.reset();
+  });
+}
+
+Future<GlobalKey<EpubPlayerState>> _mount(
+  WidgetTester tester, {
+  required Size size,
+  required double scale,
+  required ui.Display display,
+  required bool dark,
+  required GlobalKey capture,
+  double keyboard = 0,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  tester.view.viewPadding = const FakeViewPadding(top: 44, bottom: 34);
+  tester.view.padding = FakeViewPadding(top: 44, bottom: keyboard > 0 ? 0 : 34);
+  tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+  final reader = GlobalKey<EpubPlayerState>();
+  final book = Book.mock();
+  await tester.pumpWidget(RepaintBoundary(
+    key: capture,
+    child: ProviderScope(
+        overrides: [
+          bookNotesControllerProvider(book).overrideWith(_SyntheticNotes.new),
+        ],
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: L10n.supportedLocales,
+          localizationsDelegates: L10n.localizationsDelegates,
+          theme: ThemeData(
+            brightness: dark ? Brightness.dark : Brightness.light,
+            fontFamily: _captureDirectory.isEmpty ? null : 'TestChinese',
+            fontFamilyFallback:
+                _captureDirectory.isEmpty ? null : const ['SourceHanSerif'],
+            bottomSheetTheme: BottomSheetThemeData(
+                backgroundColor: dark ? const Color(0xff25262c) : Colors.white,
+                shape: const RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(32)))),
+          ),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: ReaderComponentTheme(
+                ink: display == ui.Display.ink,
+                highMaterial: display == ui.Display.liquid,
+                motion: false,
+                child: child!),
+          ),
+          home: _Harness(reader: reader, book: book),
+        )),
+  ));
+  await tester.pumpAndSettle();
+  final l10n = L10n.of(tester.element(_toolbar));
+  await tester.tap(find.byTooltip(l10n.readingPageStyle));
+  await tester.pumpAndSettle();
+  expect(tester.takeException(), isNull);
+  return reader;
+}
+
+void _assertToolbar(WidgetTester tester, Size size, {double keyboard = 0}) {
+  final toolbar = tester.getRect(_toolbar);
+  final panel = tester.getRect(_panel);
+  expect(panel.bottom, lessThanOrEqualTo(toolbar.top));
+  expect(toolbar.bottom,
+      lessThanOrEqualTo(size.height - (keyboard > 0 ? keyboard : 34)));
+  final buttons =
+      find.descendant(of: _toolbar, matching: find.byType(IconButton));
+  expect(buttons.hitTestable(), findsNWidgets(5));
+  expect(tester.takeException(), isNull);
+}
+
+void main() {
+  for (final (name, size, scale, display, dark, keyboard) in [
+    (
+      '02-after-portrait',
+      const Size(390, 844),
+      1.0,
+      ui.Display.liquid,
+      false,
+      0.0
+    ),
+    (
+      '03-after-large-text',
+      const Size(320, 568),
+      1.8,
+      ui.Display.soft,
+      true,
+      0.0
+    ),
+    (
+      '04-after-landscape',
+      const Size(640, 350),
+      1.6,
+      ui.Display.ink,
+      false,
+      0.0
+    ),
+    (
+      '05-after-keyboard',
+      const Size(390, 650),
+      1.0,
+      ui.Display.liquid,
+      true,
+      250.0
+    ),
+  ]) {
+    testWidgets('style content and toolbar remain disjoint: $name',
+        (tester) async {
+      await _prepare(tester);
+      final capture = GlobalKey();
+      final reader = await _mount(tester,
+          size: size,
+          scale: scale,
+          display: display,
+          dark: dark,
+          capture: capture,
+          keyboard: keyboard);
+      final l10n = L10n.of(tester.element(_toolbar));
+      final font = find.byType(ReaderDropdown<String>);
+      expect(tester.widget<ReaderDropdown<String>>(font).options.values,
+          contains(_longFontName));
+      expect(find.text(_longFontName), findsOneWidget);
+      final background =
+          find.widgetWithText(OutlinedButton, l10n.readingPageStyleBackground);
+      final toolbar = tester.getRect(_toolbar);
+      _assertToolbar(tester, size, keyboard: keyboard);
+      // Only the content scrolls; the palettes and background button can
+      // always be reached without displacing or covering the toolbar.
+      await tester.ensureVisible(background);
+      await tester.pumpAndSettle();
+      _assertToolbar(tester, size, keyboard: keyboard);
+      expect(tester.getRect(_toolbar), toolbar);
+      final backdrop = tester.getRect(background);
+      expect(backdrop.bottom, lessThanOrEqualTo(toolbar.top));
+      expect(backdrop.top, greaterThanOrEqualTo(tester.getRect(_panel).top));
+      expect(background.hitTestable(), findsOneWidget);
+      final themeChip = find.text('A').first;
+      await tester.ensureVisible(themeChip);
+      await tester.pumpAndSettle();
+      expect(themeChip.hitTestable(), findsOneWidget);
+      await tester.tap(themeChip);
+      await tester.pumpAndSettle();
+      expect((reader.currentState! as _FakeReaderState).themeChanges, 1);
+      await tester.ensureVisible(background);
+      await tester.pumpAndSettle();
+      await _capture(tester, capture, name);
+      await tester.tap(background);
+      await tester.pumpAndSettle();
+      expect(find.byType(BgimgSelector), findsOneWidget);
+      _assertToolbar(tester, size, keyboard: keyboard);
+      final list = find.descendant(
+          of: find.byType(BgimgSelector), matching: find.byType(ListView));
+      expect(list, findsOneWidget);
+      await tester.drag(list, const Offset(0, -1000));
+      await tester.pumpAndSettle();
+      _assertToolbar(tester, size, keyboard: keyboard);
+      expect(tester.getRect(_toolbar), toolbar);
+      await tester
+          .tapAt(Offset(size.width / 2, tester.getRect(_panel).top - 8));
+      await tester.pumpAndSettle();
+      expect(_toolbar, findsNothing);
+    });
+  }
+
+  testWidgets(
+      'progress, notes, theme edit and active narration use the same bounded controls',
+      (tester) async {
+    await _prepare(tester);
+    const size = Size(320, 420);
+    final channel = const MethodChannel('com.ryanheise.audio_session');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => null);
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+      TtsHandler().ttsStateNotifier.value = TtsStateEnum.stopped;
+    });
+    TtsHandler().ttsStateNotifier.value = TtsStateEnum.playing;
+    await _mount(tester,
+        size: size,
+        scale: 1.8,
+        display: ui.Display.soft,
+        dark: false,
+        capture: GlobalKey());
+    final l10n = L10n.of(tester.element(_toolbar));
+    final fixed = tester.getRect(_toolbar);
+    for (final (label, type) in [
+      (l10n.readingPageReadingInfoBookProgress, ProgressWidget),
+      (l10n.navBarNotes, ReadingNotes),
+      (l10n.ttsNarrator, TtsWidget),
+      (l10n.readingPageStyle, StyleWidget),
+    ]) {
+      await tester.tap(find.byTooltip(label));
+      await tester.pumpAndSettle();
+      expect(find.byType(type), findsOneWidget);
+      _assertToolbar(tester, size);
+      expect(tester.getRect(_toolbar), fixed);
+    }
+    final theme = find.text('A').first;
+    await tester.ensureVisible(theme);
+    await tester.pumpAndSettle();
+    await tester.longPress(theme);
+    await tester.pumpAndSettle();
+    expect(find.byType(ThemeChangeWidget), findsOneWidget);
+    _assertToolbar(tester, size);
+    expect(tester.getRect(_toolbar), fixed);
+  });
+}

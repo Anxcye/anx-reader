@@ -145,35 +145,40 @@ class _TtsWidgetState extends State<TtsWidget> {
                 rate(),
                 Row(
                   children: [
-                    Text(L10n.of(context).ttsType),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () {
-                        showReaderSheet<void>(
-                          context: context,
-                          initialHeight: .7,
-                          fill: true,
-                          builder: (context) => const NarrateSettings(),
-                        ).then((_) {
-                          if (mounted) setState(() {});
-                        });
-                      },
-                      child: Row(
-                        children: [
-                          Text(
-                            _getTtsServiceLabel(context),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
+                    Expanded(child: Text(L10n.of(context).ttsType)),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: () {
+                          showReaderSheet<void>(
+                            context: context,
+                            initialHeight: .7,
+                            fill: true,
+                            builder: (context) => const NarrateSettings(),
+                          ).then((_) {
+                            if (mounted) setState(() {});
+                          });
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _getTtsServiceLabel(context),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_forward_ios,
-                            size: 14,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.arrow_forward_ios,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -184,54 +189,57 @@ class _TtsWidgetState extends State<TtsWidget> {
         }
 
         Widget buttons() {
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              IconButton(
-                onPressed: () async {
-                  audioHandler.stop();
-                  await widget.epubPlayerKey.currentState!.ttsPrevSection();
-                  TtsHandler().playPrevious();
-                },
-                icon: const Icon(EvaIcons.arrowhead_left),
-              ),
-              IconButton(
-                onPressed: () {
-                  TtsHandler().playPrevious();
-                },
-                icon: const Icon(EvaIcons.chevron_left),
-              ),
-              IconButton(
-                onPressed: () async {
-                  ttsState == TtsStateEnum.playing
-                      ? audioHandler.pause()
-                      : audioHandler.play();
-                },
-                icon: ttsState == TtsStateEnum.playing
-                    ? const Icon(EvaIcons.pause_circle_outline)
-                    : const Icon(EvaIcons.play_circle_outline),
-              ),
-              IconButton(
-                onPressed: () {
-                  audioHandler.stop();
-                },
-                icon: const Icon(EvaIcons.stop_circle_outline),
-              ),
-              IconButton(
-                onPressed: () {
-                  TtsHandler().playNext();
-                },
-                icon: const Icon(EvaIcons.chevron_right),
-              ),
-              IconButton(
-                onPressed: () async {
-                  audioHandler.stop();
-                  await widget.epubPlayerKey.currentState!.ttsNextSection();
-                  TtsHandler().playNext();
-                },
-                icon: const Icon(EvaIcons.arrowhead_right),
-              ),
-            ],
+          return SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceAround,
+              children: [
+                IconButton(
+                  onPressed: () async {
+                    audioHandler.stop();
+                    await widget.epubPlayerKey.currentState!.ttsPrevSection();
+                    TtsHandler().playPrevious();
+                  },
+                  icon: const Icon(EvaIcons.arrowhead_left),
+                ),
+                IconButton(
+                  onPressed: () {
+                    TtsHandler().playPrevious();
+                  },
+                  icon: const Icon(EvaIcons.chevron_left),
+                ),
+                IconButton(
+                  onPressed: () async {
+                    ttsState == TtsStateEnum.playing
+                        ? audioHandler.pause()
+                        : audioHandler.play();
+                  },
+                  icon: ttsState == TtsStateEnum.playing
+                      ? const Icon(EvaIcons.pause_circle_outline)
+                      : const Icon(EvaIcons.play_circle_outline),
+                ),
+                IconButton(
+                  onPressed: () {
+                    audioHandler.stop();
+                  },
+                  icon: const Icon(EvaIcons.stop_circle_outline),
+                ),
+                IconButton(
+                  onPressed: () {
+                    TtsHandler().playNext();
+                  },
+                  icon: const Icon(EvaIcons.chevron_right),
+                ),
+                IconButton(
+                  onPressed: () async {
+                    audioHandler.stop();
+                    await widget.epubPlayerKey.currentState!.ttsNextSection();
+                    TtsHandler().playNext();
+                  },
+                  icon: const Icon(EvaIcons.arrowhead_right),
+                ),
+              ],
+            ),
           );
         }
 
@@ -281,8 +289,10 @@ class _TtsWidgetState extends State<TtsWidget> {
                         L10n.of(context).commonMinutesFull(v.round()),
                   ),
                 ),
-                Text(
-                  L10n.of(context).ttsStopAfter((stopSeconds / 60).ceil()),
+                Flexible(
+                  child: Text(
+                    L10n.of(context).ttsStopAfter((stopSeconds / 60).ceil()),
+                  ),
                 ),
               ],
             ),
