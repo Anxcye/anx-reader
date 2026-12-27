@@ -47,6 +47,12 @@ void main() {
     test('matches headings with trailing ideographic whitespace', () {
       expect(pattern.hasMatch('第三章　'), isTrue);
     });
+
+    test('matches abbreviated chap headings', () {
+      expect(pattern.hasMatch('chap 3. another life'), isTrue);
+      expect(pattern.hasMatch('Chap. 4'), isTrue);
+      expect(pattern.hasMatch('Chapter 12: The Journey'), isTrue);
+    });
   });
 
   group('readFileWithEncoding', () {
