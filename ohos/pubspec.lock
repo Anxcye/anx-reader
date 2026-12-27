@@ -1255,6 +1255,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.1.1"
+  liquid_glass_shader:
+    dependency: transitive
+    description:
+      name: liquid_glass_shader
+      sha256: "5dd80481c782333651c3d55ce3255bf0331cba8062012e34f8e147d815d4fbe3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.1"
   list_counter:
     dependency: transitive
     description:
@@ -1522,14 +1530,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.1.0"
-  photo_view:
-    dependency: "direct main"
-    description:
-      name: photo_view
-      sha256: "1fc3d970a91295fbd1364296575f854c9863f225505c28c46e0a03e48960c75e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.15.0"
   platform:
     dependency: transitive
     description:
@@ -2297,5 +2297,5 @@ packages:
     source: hosted
     version: "3.1.3"
 sdks:
-  dart: ">=3.11.0-0 <4.0.0"
-  flutter: ">=3.35.0"
+  dart: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
