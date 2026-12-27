@@ -1,5 +1,6 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/constants/note_annotations.dart';
+import 'package:anx_reader/service/dictionary/external_dictionary_service.dart';
 import 'package:anx_reader/dao/book_note.dart';
 import 'package:anx_reader/enums/search_display_mode.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
@@ -14,6 +15,7 @@ import 'package:anx_reader/widgets/common/axis_flex.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
@@ -447,6 +449,17 @@ class ExcerptMenuState extends State<ExcerptMenu> {
             icon: const Icon(Icons.translate),
             text: L10n.of(context).contextMenuTranslate,
           ),
+          // look up in an external dictionary app
+          if (Prefs().externalDictionary.isEnabled)
+            IconAndText(
+              compact: true,
+              onTap: () async {
+                widget.onClose();
+                await ExternalDictionaryService.lookup(widget.annoContent);
+              },
+              icon: const ui.AnxLineIcon(ui.AnxGlyph.book),
+              text: L10n.of(context).contextMenuDictionary,
+            ),
           // narrate
           IconAndText(
             compact: true,

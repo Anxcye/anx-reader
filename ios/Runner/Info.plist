@@ -85,5 +85,12 @@
 				</array>
 			</dict>
 		</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>eudic</string>
+		<string>eudic-fr</string>
+		<string>eudic-de</string>
+		<string>eudic-es</string>
+	</array>
 </dict>
 </plist>

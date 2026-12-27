@@ -1,9 +1,11 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
+import 'package:anx_reader/enums/external_dictionary.dart';
 import 'package:anx_reader/enums/lang_list.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
+import 'package:anx_reader/widgets/common/reader_dropdown.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/common/reader_sheet.dart';
 import 'package:anx_reader/widgets/settings/service_config_form.dart';
@@ -127,6 +129,37 @@ class _TranslateSettingState extends State<TranslateSetting> {
               CustomSettingsTile(
                 child: TranslateSettingItem(service: service),
               ),
+          ],
+        ),
+        SettingsSection(
+          title: Text(L10n.of(context).externalDictionary),
+          tiles: [
+            CustomSettingsTile(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ReaderDropdown<ExternalDictionary>(
+                      label: L10n.of(context).externalDictionary,
+                      showLabel: false,
+                      description: L10n.of(context).externalDictionaryTip,
+                      value: Prefs().externalDictionary,
+                      options: {
+                        for (final dictionary in ExternalDictionary.values)
+                          dictionary: dictionary.getLabel(context),
+                      },
+                      onChanged: (dictionary) {
+                        setState(() {
+                          Prefs().externalDictionary = dictionary;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ],

@@ -965,5 +965,14 @@
   "annotationColorResetSuccess": "已恢复默认预设颜色",
   "annotationColorKeepAtLeastOne": "至少保留一个预设颜色",
   "annotationColorRemovePresetTitle": "移除预设颜色",
-  "annotationColorRemovePresetConfirm": "从快捷栏移除该预设颜色？已有的标注不会受影响。"
+  "annotationColorRemovePresetConfirm": "从快捷栏移除该预设颜色？已有的标注不会受影响。",
+  "externalDictionary": "外部词典",
+  "externalDictionaryNone": "关闭",
+  "externalDictionaryEudic": "欧路词典",
+  "externalDictionaryEudicFr": "法语助手",
+  "externalDictionaryEudicDe": "德语助手",
+  "externalDictionaryEudicEs": "西班牙语助手",
+  "externalDictionaryTip": "点击查词时，将选中的文本交给已安装的欧路家族词典 App。Android 上尝试浮窗查词；若无法打开词典，则将文本复制到剪贴板。",
+  "contextMenuDictionary": "查词典",
+  "externalDictionaryCopyFallback": "无法打开词典 App，文本已复制到剪贴板。"
 }

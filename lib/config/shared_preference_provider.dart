@@ -19,6 +19,7 @@ import 'package:anx_reader/enums/writing_mode.dart';
 import 'package:anx_reader/enums/text_alignment.dart';
 import 'package:anx_reader/enums/ai_panel_position.dart';
 import 'package:anx_reader/enums/ai_chat_display_mode.dart';
+import 'package:anx_reader/enums/external_dictionary.dart';
 import 'package:anx_reader/enums/search_display_mode.dart';
 import 'package:anx_reader/service/search/search_engine.dart';
 import 'package:anx_reader/enums/bgimg_fit.dart';
@@ -670,6 +671,15 @@ class Prefs extends ChangeNotifier {
 
   bool get eInkMode {
     return prefs.getBool('eInkMode') ?? false;
+  }
+
+  set externalDictionary(ExternalDictionary dictionary) {
+    prefs.setString('externalDictionary', dictionary.name);
+    notifyListeners();
+  }
+
+  ExternalDictionary get externalDictionary {
+    return ExternalDictionary.fromName(prefs.getString('externalDictionary'));
   }
 
   set translateService(TranslateService service) {

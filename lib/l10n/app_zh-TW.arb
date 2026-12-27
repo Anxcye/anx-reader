@@ -911,5 +911,14 @@
   "annotationColorResetSuccess": "已恢復預設顏色",
   "annotationColorKeepAtLeastOne": "至少保留一個預設顏色",
   "annotationColorRemovePresetTitle": "移除預設顏色",
-  "annotationColorRemovePresetConfirm": "從快捷列移除此預設顏色？已有的標註不會受影響。"
+  "annotationColorRemovePresetConfirm": "從快捷列移除此預設顏色？已有的標註不會受影響。",
+  "externalDictionary": "外部詞典",
+  "externalDictionaryNone": "關閉",
+  "externalDictionaryEudic": "歐路詞典",
+  "externalDictionaryEudicFr": "法語助手",
+  "externalDictionaryEudicDe": "德語助手",
+  "externalDictionaryEudicEs": "西班牙語助手",
+  "externalDictionaryTip": "點擊查詞時，將選中的文字交給已安裝的歐路家族詞典 App。Android 上嘗試浮窗查詞；若無法開啟詞典，則將文字複製到剪貼簿。",
+  "contextMenuDictionary": "查詞典",
+  "externalDictionaryCopyFallback": "無法開啟詞典 App，文字已複製到剪貼簿。"
 }

@@ -992,5 +992,14 @@
   "componentIconStrokeWidth": "Icon stroke width",
   "componentDecrease": "Decrease",
   "componentIncrease": "Increase",
-  "componentSort": "Sort"
+  "componentSort": "Sort",
+  "externalDictionary": "External Dictionary",
+  "externalDictionaryNone": "None",
+  "externalDictionaryEudic": "Eudic",
+  "externalDictionaryEudicFr": "French Assistant",
+  "externalDictionaryEudicDe": "German Assistant",
+  "externalDictionaryEudicEs": "Spanish Assistant",
+  "externalDictionaryTip": "Send selected text to an installed Eudic family app when you tap Look up. Android requests a floating lookup; if opening the app fails, the text is copied to your clipboard.",
+  "contextMenuDictionary": "Dictionary",
+  "externalDictionaryCopyFallback": "Could not open the dictionary app. Text copied to clipboard."
 }
