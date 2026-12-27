@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as dart_ui;
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -394,6 +393,15 @@ void main() {
       _assertToolbar(tester, size, keyboard: keyboard);
       // Only the content scrolls; the palettes and background button can
       // always be reached without displacing or covering the toolbar.
+      // Swipe inside the real controls viewport, near its right inset
+      // (rather than grabbing a slider thumb or the horizontal color list).
+      if (background.hitTestable().evaluate().isEmpty) {
+        final viewport = tester.getRect(_panel);
+        await tester.dragFrom(Offset(viewport.right - 5, viewport.center.dy),
+            const Offset(0, -800));
+        await tester.pumpAndSettle();
+        expect(background.hitTestable(), findsOneWidget);
+      }
       await tester.ensureVisible(background);
       await tester.pumpAndSettle();
       _assertToolbar(tester, size, keyboard: keyboard);
@@ -421,6 +429,18 @@ void main() {
       expect(list, findsOneWidget);
       await tester.drag(list, const Offset(0, -1000));
       await tester.pumpAndSettle();
+      final lastBackground = find.byWidgetPredicate((widget) =>
+          widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName.endsWith('/bg3.jpg'));
+      expect(lastBackground, findsOneWidget);
+      await tester.ensureVisible(lastBackground);
+      await tester.pumpAndSettle();
+      final imageBounds = tester.getRect(lastBackground);
+      await tester.tapAt(Offset(
+          imageBounds.left + imageBounds.width * .2, imageBounds.center.dy));
+      await tester.pumpAndSettle();
+      expect(Prefs().bgimg.path, endsWith('/bg3.jpg'));
       _assertToolbar(tester, size, keyboard: keyboard);
       expect(tester.getRect(_toolbar), toolbar);
       await tester
