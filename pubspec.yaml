@@ -56,7 +56,6 @@ dependencies:
       url: https://github.com/Anxcye/flutter_tts.git
       ref: 88d20d282354d6d211f15f721b9c43796edd1b68
   sticky_headers: ^0.3.0+2
-  photo_view: ^0.15.0
   saver_gallery: ^4.0.1
   device_info_plus: ^11.3.2
   flutter_riverpod: ^2.5.1
