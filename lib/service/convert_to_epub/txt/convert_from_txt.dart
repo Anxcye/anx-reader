@@ -25,12 +25,68 @@ String readFileWithEncoding(File file) {
 
   final bytes = file.readAsBytesSync();
 
-  // Text in another encoding practically never passes the strict UTF-8 decoder,
-  // so there is nothing to guess here. checkGarbled must not see this text: it
-  // counts letters like á, ä or ê, which are common in many languages.
+  // A BOM is a definitive encoding signal. Check UTF-32 first because
+  // its little-endian BOM starts with the same bytes as UTF-16LE.
+  String checkedText(String content) {
+    if (content.contains('\u0000')) {
+      throw const FormatException('TXT contains invalid NUL characters');
+    }
+    return content;
+  }
+
+  if (hasUtf32Bom(bytes)) {
+    if ((bytes.length - 4) % 4 != 0) {
+      throw const FormatException('Truncated UTF-32 TXT');
+    }
+    return checkedText(utf32.decode(bytes));
+  }
+  if (hasUtf16Bom(bytes)) {
+    if ((bytes.length - 2) % 2 != 0) {
+      throw const FormatException('Truncated UTF-16 TXT');
+    }
+    return checkedText(utf16.decode(bytes));
+  }
+
+  // BOM-less UTF-16/32 ASCII-heavy text can also be valid UTF-8 bytes,
+  // but its zero bytes would become invalid XML in the generated EPUB.
+  // Infer byte order only from a strong, consistent NUL-byte pattern.
+  if (bytes.contains(0)) {
+    bool hasZeroPattern(int stride, List<int> zeroLanes) {
+      if (bytes.length < stride * 2 || bytes.length % stride != 0) {
+        return false;
+      }
+      final groups = (bytes.length ~/ stride).clamp(0, 128);
+      final zeros = List<int>.filled(stride, 0);
+      for (var i = 0; i < groups * stride; i++) {
+        if (bytes[i] == 0) zeros[i % stride]++;
+      }
+      return List.generate(stride, (lane) => lane).every((lane) =>
+          zeroLanes.contains(lane)
+              ? zeros[lane] >= groups * .8
+              : zeros[lane] <= groups * .2);
+    }
+
+    if (hasZeroPattern(4, [1, 2, 3])) {
+      return checkedText(const Utf32Decoder().decodeUtf32Le(bytes));
+    }
+    if (hasZeroPattern(4, [0, 1, 2])) {
+      return checkedText(const Utf32Decoder().decodeUtf32Be(bytes));
+    }
+    if (hasZeroPattern(2, [1])) {
+      return checkedText(const Utf16Decoder().decodeUtf16Le(bytes));
+    }
+    if (hasZeroPattern(2, [0])) {
+      return checkedText(const Utf16Decoder().decodeUtf16Be(bytes));
+    }
+    throw const FormatException('TXT contains unexpected NUL bytes');
+  }
+
+  // Strictly valid UTF-8 is authoritative. The heuristic counts letters
+  // like á, ä and ê, which are ordinary text in many languages.
   try {
+    final content = utf8.decode(bytes);
     AnxLog.info('Convert: Reading file with encoding: utf8');
-    return utf8.decode(bytes);
+    return content;
   } on FormatException {
     AnxLog.warning('Convert: Failed to read file with encoding: utf8');
   }
@@ -46,7 +102,7 @@ String readFileWithEncoding(File file) {
     try {
       AnxLog.info('Convert: Reading file with encoding: ${entry.key}');
       final content = entry.value(bytes);
-      if (!checkGarbled(content)) {
+      if (!content.contains('\u0000') && !checkGarbled(content)) {
         return content;
       }
       AnxLog.info('Convert: Detected garbled text ${entry.key}');
