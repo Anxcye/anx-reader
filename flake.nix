@@ -7,13 +7,14 @@
   };
 
   outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
+    flake-utils.lib.eachSystem [ "x86_64-linux" ] (system:
       let
         pkgs = import nixpkgs {
           inherit system;
           config.allowUnfree = true;
         };
 
+        flutterVersion = pkgs.lib.removeSuffix "\n" (builtins.readFile ./.github/flutter-version);
         gstPlugins = with pkgs.gst_all_1; [
           gstreamer
           gst-plugins-base
@@ -69,11 +70,14 @@
         ]) ++ gstPlugins;
       in
       {
-        devShells.default = pkgs.mkShell.override {
-          stdenv = pkgs.llvmPackages_19.stdenv;
-        } {
-          nativeBuildInputs = with pkgs; [
-            flutter
+        # The upstream Flutter SDK contains ordinary Linux ELF binaries. Use
+        # an FHS environment rather than silently installing a different
+        # Flutter release from nixpkgs.
+        devShells.default = (pkgs.buildFHSEnv {
+          name = "anx-reader-dev";
+          # Flutter/CMake need headers and pkg-config files as well as runtime libs.
+          extraOutputsToInstall = [ "dev" ];
+          targetPkgs = pkgs: (with pkgs; [
             cmake
             ninja
             pkg-config
@@ -81,31 +85,31 @@
             llvmPackages_19.bintools
             git
             curl
+            wget
+            fuse
+            gnumake
             unzip
             xz
             patchelf
             xclip
-          ];
+            jq
+          ]) ++ runtimeLibs;
+          runScript = "bash";
+          profile = ''
+            export GST_PLUGIN_SYSTEM_PATH_1_0="${pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" gstPlugins}"
+            export CC="${pkgs.llvmPackages_19.clang}/bin/clang"
+            export CXX="${pkgs.llvmPackages_19.clang}/bin/clang++"
 
-          buildInputs = runtimeLibs;
-
-          hardeningDisable = [ "fortify" "fortify3" ];
-
-          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
-
-          GST_PLUGIN_SYSTEM_PATH_1_0 =
-            pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" gstPlugins;
-
-          CC = "${pkgs.llvmPackages_19.clang}/bin/clang";
-          CXX = "${pkgs.llvmPackages_19.clang}/bin/clang++";
-
-          shellHook = ''
-            export CHROME_EXECUTABLE="$(which chromium 2>/dev/null || true)"
-            echo "Anx Reader Linux DevShell ready."
-            echo "Clang: $(clang --version | head -n 1)"
-            echo "Flutter: $(flutter --version | head -n 1)"
+            if [ -n "''${ANX_FLUTTER_SDK:-}" ]; then
+              if [ ! -x "$ANX_FLUTTER_SDK/bin/flutter" ]; then
+                echo "ANX_FLUTTER_SDK does not point to a Flutter SDK." >&2
+                exit 1
+              fi
+              export PATH="$ANX_FLUTTER_SDK/bin:$PATH"
+            fi
+            ${pkgs.bash}/bin/bash ${./scripts/nix/check-flutter.sh} ${flutterVersion} || exit 1
           '';
-        };
+        }).env;
       }
     );
 }
