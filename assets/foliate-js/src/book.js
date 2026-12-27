@@ -5,7 +5,7 @@ import './view.js'
 import { buildTOCWithProgress } from './progress.js'
 import { FootnoteHandler } from './footnotes.js'
 import { Overlayer } from './overlayer.js'
-import { collapse, compare, fromRange, toRange } from './epubcfi.js'
+import { collapse, compare, fromRange, toRange, parse as parseCFI } from './epubcfi.js'
 const { configure, ZipReader, BlobReader, TextWriter, BlobWriter } =
   await import('./vendor/zip.js')
 const { EPUB } = await import('./epub.js')
@@ -1507,6 +1507,13 @@ class Reader {
       this.addAnnotation(annotation)
     }
 
+    if (this.view.lastLocation?.cfi) {
+      this.#checkCurrentPageBookmark()
+      callFlutter('onBookmarksRestored', {
+        locationCfi: this.view.lastLocation.cfi,
+        ...this.#bookmarkInfo,
+      })
+    }
   }
 
   showContextMenu() {
@@ -1515,11 +1522,26 @@ class Reader {
 
   addAnnotation(annotation) {
     const { value } = annotation
-    const spineCode = (value.split('/')[2].split('!')[0] - 2) / 2
+    // Stored notes must be CFIs, not hrefs or other navigation targets.
+    if (typeof value !== 'string' || !/^epubcfi\(.*\)$/.test(value)) return
+    let index
+    try {
+      const parts = parseCFI(value)
+      if ((parts.parent ?? parts)[0]?.length < 2) return
+      index = this.view.resolveNavigation(value)?.index
+    } catch (error) {
+      console.warn('Ignoring invalid annotation CFI', error)
+      return
+    }
+    if (!Number.isInteger(index) || index < 0 ||
+      index >= this.view.book.sections.length) return
 
-    const list = this.annotations.get(spineCode)
-    if (list) list.push(annotation)
-    else this.annotations.set(spineCode, [annotation])
+    const list = this.annotations.get(index)
+    if (list) {
+      const existing = list.findIndex(a => a.value === value)
+      if (existing !== -1) list[existing] = annotation
+      else list.push(annotation)
+    } else this.annotations.set(index, [annotation])
 
     this.annotationsByValue.set(value, annotation)
 
@@ -1539,7 +1561,7 @@ class Reader {
   }
 
   #checkCurrentPageBookmark() {
-    const spineCode = this.#index
+    const spineCode = this.view.lastLocation?.section?.current
     const list = this.annotations.get(spineCode)
     let found = false
     let bookmark = null
@@ -1567,16 +1589,19 @@ class Reader {
   }
 
   #checkBookmark(bookmark) {
-    const currCfi = this.view.lastLocation?.cfi
-    const currStart = collapse(currCfi)
-    const currEnd = collapse(currCfi, true)
+    const location = this.view.lastLocation
+    if (!location?.cfi) return false
+    if (!location.range) return bookmark.value === location.cfi
 
-    const bookmarkCfi = bookmark.value
-    const bookmarkStart = collapse(bookmarkCfi)
-
-    if (compare(currStart, bookmarkStart) <= 0 &&
-      compare(currEnd, bookmarkStart) > 0) {
-      return true
+    try {
+      const currStart = collapse(location.cfi)
+      const currEnd = collapse(location.cfi, true)
+      const bookmarkStart = collapse(bookmark.value)
+      return compare(currStart, bookmarkStart) <= 0 &&
+        compare(currEnd, bookmarkStart) > 0
+    } catch (error) {
+      console.warn('Ignoring invalid bookmark CFI', error)
+      return false
     }
   }
 
@@ -1584,9 +1609,9 @@ class Reader {
     const annotation = this.annotationsByValue.get(cfi)
     if (!annotation) return
     const { value } = annotation
-    const spineCode = (value.split('/')[2].split('!')[0] - 2) / 2
+    const { index } = this.view.resolveNavigation(value) ?? {}
 
-    const list = this.annotations.get(spineCode)
+    const list = this.annotations.get(index)
     if (list) {
       const index = list.findIndex(a => a.id === annotation.id)
       if (index !== -1) list.splice(index, 1)
@@ -1594,16 +1619,14 @@ class Reader {
 
     this.annotationsByValue.delete(value)
 
-    this.view.addAnnotation(annotation, true)
+    if (annotation.type !== 'bookmark') this.view.addAnnotation(annotation, true)
 
     if (annotation.type === 'bookmark' && this.#checkBookmark(annotation)) {
-      this.#hideBookmarkIcon()
+      // Preserve the exact CFI being removed even when another bookmark is
+      // also visible in the same reflowable page.
+      this.#bookmarkInfo = { exists: true, cfi: value, id: annotation.id }
       this.handleBookmark(true)
-      this.#bookmarkInfo = {
-        exists: false,
-        cfi: null,
-        id: null,
-      }
+      this.#checkCurrentPageBookmark()
     }
 
   }
@@ -1889,22 +1912,26 @@ class Reader {
       bookmarkIcon.style.opacity = '0';
 
       setTimeout(() => {
-        if (bookmarkIcon && bookmarkIcon.parentNode) {
-          bookmarkIcon.parentNode.removeChild(bookmarkIcon);
-        }
+        if (bookmarkIcon.style.opacity === '0') bookmarkIcon.remove();
       }, 300);
     }
   }
 
   handleBookmark = (remove) => {
-    const cfi = remove ? this.#bookmarkInfo.cfi : this.view.lastLocation?.cfi
+    const location = this.view?.lastLocation
+    const cfi = remove ? this.#bookmarkInfo.cfi : location?.cfi
+    if (!location || !cfi) return
 
-    let content = this.view.lastLocation.range.startContainer.data ?? this.view.lastLocation.range.startContainer.innerText
-    content = content.trim()
+    // Fixed-layout pages provide a page CFI but no visible text range.
+    const start = location.range?.startContainer
+    let content = (start?.data ?? start?.innerText ?? '').trim()
+    if (!content && !location.range && Number.isInteger(location.section?.current)) {
+      content = `Page ${location.section.current + 1}`
+    }
     if (content.length > 200) {
       content = content.slice(0, 200) + '...'
     }
-    const percentage = this.view.lastLocation.fraction
+    const percentage = location.fraction
 
     callFlutter('handleBookmark', {
       remove,
