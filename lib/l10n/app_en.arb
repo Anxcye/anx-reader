@@ -992,5 +992,14 @@
   "componentIconStrokeWidth": "Icon stroke width",
   "componentDecrease": "Decrease",
   "componentIncrease": "Increase",
-  "componentSort": "Sort"
+  "componentSort": "Sort",
+  "externalDictionary": "External Dictionary",
+  "externalDictionaryNone": "None",
+  "externalDictionaryEudic": "Eudic",
+  "externalDictionaryEudicFr": "French Assistant",
+  "externalDictionaryEudicDe": "German Assistant",
+  "externalDictionaryEudicEs": "Spanish Assistant",
+  "externalDictionaryTip": "Send the selected text to an installed Eudic family app (Eudic, French/German/Spanish Assistant). On Android, Eudic opens a floating-window lookup instead of switching apps.",
+  "contextMenuDictionary": "Dictionary",
+  "externalDictionaryCopyFallback": "Dictionary app not found. Text copied to clipboard."
 }

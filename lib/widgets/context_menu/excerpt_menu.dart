@@ -1,5 +1,6 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/constants/note_annotations.dart';
+import 'package:anx_reader/service/dictionary/external_dictionary_service.dart';
 import 'package:anx_reader/dao/book_note.dart';
 import 'package:anx_reader/enums/search_display_mode.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
@@ -447,6 +448,17 @@ class ExcerptMenuState extends State<ExcerptMenu> {
             icon: const Icon(Icons.translate),
             text: L10n.of(context).contextMenuTranslate,
           ),
+          // look up in an external dictionary app
+          if (Prefs().externalDictionary.isEnabled)
+            IconAndText(
+              compact: true,
+              onTap: () async {
+                widget.onClose();
+                await ExternalDictionaryService.lookup(widget.annoContent);
+              },
+              icon: const Icon(Icons.menu_book_outlined),
+              text: L10n.of(context).contextMenuDictionary,
+            ),
           // narrate
           IconAndText(
             compact: true,
