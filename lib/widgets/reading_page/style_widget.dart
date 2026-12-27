@@ -49,14 +49,20 @@ enum PageTurn {
 }
 
 class PageTurnStyleMenu extends StatelessWidget {
-  const PageTurnStyleMenu({super.key, required this.onSelected});
+  const PageTurnStyleMenu({
+    super.key,
+    required this.onSelected,
+    this.singleLineAnchor = false,
+  });
 
   final ValueChanged<PageTurn> onSelected;
+  final bool singleLineAnchor;
 
   @override
   Widget build(BuildContext context) {
     return ReaderDropdown<PageTurn>(
       label: L10n.of(context).readingPagePageTurningMethod,
+      singleLineAnchor: singleLineAnchor,
       value: Prefs().pageTurnStyle,
       options: {
         for (final value in PageTurn.values) value: value.getLabel(context),
@@ -193,13 +199,15 @@ class StyleWidgetState extends State<StyleWidget> {
     );
 
     return _responsivePair(
-      PageTurnStyleMenu(
+      (stacked) => PageTurnStyleMenu(
+        singleLineAnchor: !stacked,
         onSelected: (value) {
-          epubPlayerKey.currentState!.changePageTurnStyle(value);
+          widget.epubPlayerKey.currentState!.changePageTurnStyle(value);
           setState(() {});
         },
       ),
-      ReaderDropdown<String>(
+      (stacked) => ReaderDropdown<String>(
+        singleLineAnchor: !stacked,
         label: L10n.of(context).font,
         value: selected.path,
         options: {
@@ -228,7 +236,7 @@ class StyleWidgetState extends State<StyleWidget> {
             if (mounted) setState(() {});
             return;
           }
-          epubPlayerKey.currentState!.changeFont(font);
+          widget.epubPlayerKey.currentState!.changeFont(font);
           Prefs().font = font;
           setState(() {});
         },
@@ -244,21 +252,22 @@ class StyleWidgetState extends State<StyleWidget> {
       constraints.maxWidth <
       minWidth * MediaQuery.textScalerOf(context).scale(1);
 
-  Widget _responsivePair(Widget first, Widget second,
+  Widget _responsivePair(
+      Widget Function(bool stacked) first, Widget Function(bool stacked) second,
       {required double minWidth, double gap = 0}) {
     return LayoutBuilder(builder: (context, constraints) {
       if (_stackControls(constraints, minWidth)) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [first, SizedBox(height: gap), second],
+          children: [first(true), SizedBox(height: gap), second(true)],
         );
       }
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: first),
+          Expanded(child: first(false)),
           SizedBox(width: gap),
-          Expanded(child: second),
+          Expanded(child: second(false)),
         ],
       );
     });
@@ -279,7 +288,7 @@ class StyleWidgetState extends State<StyleWidget> {
   Widget lineHeightAndParagraphSpacingSlider() {
     final enabled = !Prefs().useBookStyles;
     return _responsivePair(
-      Row(children: [
+      (_) => Row(children: [
         IconAndText(
           icon: const Icon(Icons.line_weight),
           text: L10n.of(context).readingPageLineSpacing,
@@ -304,7 +313,7 @@ class StyleWidgetState extends State<StyleWidget> {
               format: (v) => (v / 3 * 10).round().toString()),
         ),
       ]),
-      Row(children: [
+      (_) => Row(children: [
         IconAndText(
           icon: const Icon(Icons.height),
           text: L10n.of(context).readingPageParagraphSpacing,

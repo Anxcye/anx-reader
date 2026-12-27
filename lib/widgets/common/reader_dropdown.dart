@@ -13,6 +13,7 @@ class ReaderDropdown<T extends Object> extends StatelessWidget {
     required this.onChanged,
     this.description,
     this.showLabel = true,
+    this.singleLineAnchor = false,
     this.optionGlyphs = const {},
     this.minMenuWidth = 240,
   });
@@ -23,6 +24,7 @@ class ReaderDropdown<T extends Object> extends StatelessWidget {
   final T? value;
   final ValueChanged<T>? onChanged;
   final bool showLabel;
+  final bool singleLineAnchor;
   final Map<T, ui.AnxGlyph> optionGlyphs;
   final double minMenuWidth;
 
@@ -37,6 +39,7 @@ class ReaderDropdown<T extends Object> extends StatelessWidget {
           onChanged: onChanged,
           description: description,
           showLabel: showLabel,
+          singleLineAnchor: singleLineAnchor,
           optionGlyphs: optionGlyphs,
           minMenuWidth: minMenuWidth,
         ),

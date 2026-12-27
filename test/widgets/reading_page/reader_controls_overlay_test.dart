@@ -243,6 +243,11 @@ Future<void> _prepare(WidgetTester tester) async {
           'packages/anx_reader_ui/AnxSans'
         ]) {
           final loader = FontLoader(family)..addFont(Future.value(fontData));
+          final arabic = File('/System/Library/Fonts/GeezaPro.ttc');
+          if (arabic.existsSync()) {
+            loader.addFont(
+                Future.value(ByteData.sublistView(arabic.readAsBytesSync())));
+          }
           await loader.load();
         }
       }
@@ -273,7 +278,9 @@ Future<GlobalKey<EpubPlayerState>> _mount(
   required bool dark,
   required GlobalKey capture,
   double keyboard = 0,
+  Locale locale = const Locale('zh', 'CN'),
 }) async {
+  await tester.runAsync(() => L10n.delegate.load(locale));
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   tester.view.viewPadding = const FakeViewPadding(top: 44, bottom: 34);
@@ -290,7 +297,7 @@ Future<GlobalKey<EpubPlayerState>> _mount(
         child: MaterialApp(
           navigatorKey: navigatorKey,
           debugShowCheckedModeBanner: false,
-          locale: const Locale('zh', 'CN'),
+          locale: locale,
           supportedLocales: L10n.supportedLocales,
           localizationsDelegates: L10n.localizationsDelegates,
           theme: ThemeData(
@@ -447,6 +454,140 @@ void main() {
           .tapAt(Offset(size.width / 2, tester.getRect(_panel).top - 8));
       await tester.pumpAndSettle();
       expect(_toolbar, findsNothing);
+    });
+  }
+
+  for (final (name, locale, size, scale, compact) in [
+    (
+      '06-dropdown-portrait',
+      const Locale('zh', 'CN'),
+      const Size(390, 844),
+      1.0,
+      true
+    ),
+    ('07-dropdown-rtl', const Locale('ar'), const Size(390, 844), 1.0, true),
+    (
+      '08-dropdown-large-text',
+      const Locale('zh', 'CN'),
+      const Size(320, 640),
+      1.8,
+      false
+    ),
+  ]) {
+    testWidgets('reader page-turn and font alignment: $name', (tester) async {
+      await _prepare(tester);
+      final capture = GlobalKey();
+      await _mount(tester,
+          size: size,
+          scale: scale,
+          display: ui.Display.liquid,
+          dark: false,
+          capture: capture,
+          locale: locale);
+      final l10n = L10n.of(tester.element(_toolbar));
+      final turns = find.byType(ReaderDropdown<PageTurn>);
+      final fonts = find.byType(ReaderDropdown<String>);
+      expect(tester.widget<ReaderDropdown<PageTurn>>(turns).singleLineAnchor,
+          compact);
+      expect(tester.widget<ReaderDropdown<String>>(fonts).singleLineAnchor,
+          compact);
+      final turnText = find.descendant(
+          of: turns,
+          matching:
+              find.text(Prefs().pageTurnStyle.getLabel(tester.element(turns))));
+      final fontText =
+          find.descendant(of: fonts, matching: find.text(_longFontName));
+      final turnLabel = find.descendant(
+          of: turns, matching: find.text(l10n.readingPagePageTurningMethod));
+      final fontLabel =
+          find.descendant(of: fonts, matching: find.text(l10n.font));
+      Finder turnAnchor =
+          find.descendant(of: turns, matching: find.byType(ui.AnxPress));
+      Finder fontAnchor =
+          find.descendant(of: fonts, matching: find.byType(ui.AnxPress));
+      for (final value in [turnText, fontText]) {
+        expect(tester.widget<Text>(value).maxLines, compact ? 1 : 2);
+        expect(tester.widget<Text>(value).overflow, TextOverflow.ellipsis);
+      }
+      for (final label in [turnLabel, fontLabel]) {
+        expect(tester.widget<Text>(label).maxLines, compact ? 1 : null);
+      }
+      final turnRect = tester.getRect(turnAnchor);
+      final fontRect = tester.getRect(fontAnchor);
+      expect(tester.widget<ui.AnxPress>(fontAnchor).label,
+          contains(_longFontName));
+      expect(turnRect.height, greaterThanOrEqualTo(48));
+      expect(fontRect.height, greaterThanOrEqualTo(48));
+      if (compact) {
+        expect(turnRect.top, closeTo(fontRect.top, .01));
+        expect(turnRect.bottom, closeTo(fontRect.bottom, .01));
+        expect(tester.getSize(turns).height,
+            closeTo(tester.getSize(fonts).height, .01));
+        expect(find.byTooltip('${l10n.font} · $_longFontName'), findsOneWidget);
+        if (locale.languageCode == 'ar') {
+          expect(Directionality.of(tester.element(fonts)), TextDirection.rtl);
+          expect(turnRect.left, greaterThan(fontRect.right));
+        } else {
+          expect(turnRect.right, lessThan(fontRect.left));
+        }
+      } else {
+        expect(turnRect.bottom, lessThan(fontRect.top));
+        expect(turnRect.width, closeTo(fontRect.width, .01));
+      }
+      await tester.ensureVisible(fontAnchor);
+      await tester.pumpAndSettle();
+      expect(fontAnchor.hitTestable(), findsOneWidget);
+      _assertToolbar(tester, size);
+      await _capture(tester, capture, name);
+
+      await tester.tap(fontAnchor);
+      await tester.pumpAndSettle();
+      final selectedOption = find.descendant(
+          of: find.byType(ui.AnxChoiceRow), matching: find.text(_longFontName));
+      expect(selectedOption, findsOneWidget);
+      expect(tester.widget<Text>(selectedOption).maxLines, isNull);
+      expect(tester.widget<Text>(selectedOption).overflow,
+          isNot(TextOverflow.ellipsis));
+      await tester.ensureVisible(selectedOption);
+      await tester.pumpAndSettle();
+      await _capture(tester, capture, '$name-menu');
+      final followBookOption = find.descendant(
+          of: find.byType(ui.AnxChoiceRow),
+          matching: find.text(l10n.followBook));
+      await tester.ensureVisible(followBookOption);
+      await tester.pumpAndSettle();
+      await tester.tap(followBookOption);
+      await tester.pumpAndSettle();
+      expect(Prefs().font.litePath, 'book');
+      await tester.ensureVisible(fontAnchor);
+      await tester.pumpAndSettle();
+      await tester.tap(fontAnchor);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(selectedOption);
+      await tester.pumpAndSettle();
+      await tester.tap(selectedOption);
+      await tester.pumpAndSettle();
+      expect(Prefs().font.litePath, 'long-font.otf');
+      _assertToolbar(tester, size);
+
+      await tester.ensureVisible(turnAnchor);
+      await tester.pumpAndSettle();
+      await tester.tap(turnAnchor);
+      await tester.pumpAndSettle();
+      final coverOption = find.descendant(
+          of: find.byType(ui.AnxChoiceRow),
+          matching: find.text(l10n.pageCover));
+      await tester.ensureVisible(coverOption);
+      await tester.tap(coverOption);
+      await tester.pumpAndSettle();
+      expect(Prefs().pageTurnStyle, PageTurn.cover);
+      _assertToolbar(tester, size);
+      final background =
+          find.widgetWithText(OutlinedButton, l10n.readingPageStyleBackground);
+      await tester.ensureVisible(background);
+      await tester.pumpAndSettle();
+      expect(background.hitTestable(), findsOneWidget);
+      _assertToolbar(tester, size);
     });
   }
 

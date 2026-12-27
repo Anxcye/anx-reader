@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart' show Tooltip, TooltipTriggerMode;
 
 import 'controls.dart';
 import 'fields.dart';
@@ -94,6 +95,7 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.showLabel = false,
+    this.singleLineAnchor = false,
     this.description,
     this.optionGlyphs = const {},
     this.minMenuWidth = 240,
@@ -106,6 +108,9 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
   final T? value;
   final ValueChanged<T>? onChanged;
   final bool showLabel;
+
+  /// For aligned, side-by-side fields only; leaves menu options unconstrained.
+  final bool singleLineAnchor;
   final double minMenuWidth;
 
   @override
@@ -125,7 +130,12 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (showLabel) ...[
-                Text(label, style: type(13, color: s.secondary, weight: 600)),
+                Text(
+                  label,
+                  maxLines: singleLineAnchor ? 1 : null,
+                  overflow: singleLineAnchor ? TextOverflow.ellipsis : null,
+                  style: type(13, color: s.secondary, weight: 600),
+                ),
                 const SizedBox(height: 6),
               ],
               AnxPopover(
@@ -136,44 +146,57 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
                 preferredHeight: (options.length * 52 + 74)
                     .clamp(110, 360)
                     .toDouble(),
-                anchorBuilder: (context, open) => AnxPress(
-                  label: value == null ? label : '$label · $text',
-                  onTap: enabled ? open : null,
-                  radius: 16,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: s.canvas,
-                      borderRadius: s.corners(16),
-                      border: Border.all(color: s.line),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            text,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: type(
-                              15,
-                              color: enabled ? s.text : s.secondary,
+                anchorBuilder: (context, open) {
+                  final field = AnxPress(
+                    label: value == null ? label : '$label · $text',
+                    onTap: enabled ? open : null,
+                    radius: 16,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: s.canvas,
+                        borderRadius: s.corners(16),
+                        border: Border.all(color: s.line),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              text,
+                              maxLines: singleLineAnchor ? 1 : 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: type(
+                                15,
+                                color: enabled ? s.text : s.secondary,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        AnxLineIcon(
-                          AnxGlyph.down,
-                          size: 18,
-                          color: s.secondary,
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          AnxLineIcon(
+                            AnxGlyph.down,
+                            size: 18,
+                            color: s.secondary,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                  // The full label/value remains in the button semantics.
+                  // On pointer hover, offer a full-text tooltip without
+                  // taking over the normal tap/long-press gesture.
+                  return singleLineAnchor
+                      ? Tooltip(
+                          message: value == null ? label : '$label · $text',
+                          excludeFromSemantics: true,
+                          triggerMode: TooltipTriggerMode.manual,
+                          child: field,
+                        )
+                      : field;
+                },
                 contentBuilder: (context, close) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Column(
