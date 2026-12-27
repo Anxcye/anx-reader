@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:anx_reader/utils/platform_utils.dart';
+import 'package:anx_reader/utils/log/common.dart';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/page/reading_page.dart';
@@ -26,6 +27,9 @@ class SystemTts extends BaseTts {
   static String? _prevVoiceText;
 
   bool restarting = false;
+  int _sessionEpoch = 0;
+  bool _voiceOverridden = false;
+  bool _previewing = false;
 
   late Function getHereFunction;
   late Function getNextTextFunction;
@@ -82,6 +86,7 @@ class SystemTts extends BaseTts {
   @override
   Future<void> init(Function getCurrentText, Function getNextText,
       Function getPrevText) async {
+    _sessionEpoch++;
     getHereFunction = getCurrentText;
     getNextTextFunction = getNextText;
     getPrevTextFunction = getPrevText;
@@ -98,30 +103,54 @@ class SystemTts extends BaseTts {
     }
 
     flutterTts.setStartHandler(() async {
+      if (_previewing || _currentVoiceText == null) return;
+      final epoch = _sessionEpoch;
       updateTtsState(TtsStateEnum.playing);
-      if (!isAndroid) {
-        return;
-      }
-      _prevVoiceText = _currentVoiceText;
-      _currentVoiceText = await epubPlayerKey.currentState!.ttsPrepare();
-
-      if (_currentVoiceText?.isNotEmpty ?? false) {
-        flutterTts.speak(_currentVoiceText!);
+      if (!isAndroid) return;
+      try {
+        _prevVoiceText = _currentVoiceText;
+        final text = await epubPlayerKey.currentState?.ttsPrepare();
+        if (epoch != _sessionEpoch) return;
+        _currentVoiceText = text;
+        if (text?.isNotEmpty ?? false) await flutterTts.speak(text!);
+      } catch (error) {
+        await _recoverPlayback(error, epoch);
       }
     });
 
     flutterTts.setCompletionHandler(() async {
-      if (!isAndroid) {
+      if (_previewing ||
+          !isAndroid ||
+          ttsStateNotifier.value != TtsStateEnum.playing) {
         return;
       }
-      updateTtsState(TtsStateEnum.playing);
-      if (_currentVoiceText?.isEmpty ?? true) {
-        _currentVoiceText = await getNextText();
-        await speak();
-      } else {
-        await getNextText();
+      final epoch = _sessionEpoch;
+      try {
+        if (_currentVoiceText?.isEmpty ?? true) {
+          final text = await getNextText();
+          if (epoch != _sessionEpoch) return;
+          _currentVoiceText = text;
+          await speak();
+        } else {
+          await getNextText();
+        }
+      } catch (error) {
+        await _recoverPlayback(error, epoch);
       }
     });
+  }
+
+  Future<void> _recoverPlayback(Object error, int epoch) async {
+    if (epoch != _sessionEpoch) return;
+    AnxLog.warning(
+        'System TTS stopped after reader failure: ${error.runtimeType}');
+    try {
+      await stop();
+    } catch (_) {
+      // Keep state stopped even on a disappearing native speech plugin.
+      updateTtsState(TtsStateEnum.stopped);
+      _currentVoiceText = null;
+    }
   }
 
   Future<void> setAwaitOptions() async {
@@ -159,10 +188,11 @@ class SystemTts extends BaseTts {
           final map = Map<String, dynamic>.from(voice);
           if (map['name'] == voiceShortName) {
             // flutter_tts setVoice expects a Map with 'name' and 'locale'
-            await flutterTts.setVoice({
+            final applied = await flutterTts.setVoice({
               'name': map['name'],
               'locale': map['locale'],
             });
+            if (applied != 0 && applied != false) _voiceOverridden = true;
             return;
           }
         }
@@ -170,6 +200,35 @@ class SystemTts extends BaseTts {
     } catch (e) {
       // Fallback: try to set voice directly (some platforms support this)
       // Ignore errors if voice not found
+    }
+  }
+
+  Future<void> _applyPlaybackVoice() async {
+    final selectedVoice = SystemTtsProvider().getSelectedVoice();
+    if (selectedVoice.isNotEmpty) {
+      await _applyVoice(selectedVoice);
+      return;
+    }
+    // On a fresh install let the OS plugin choose its own default. If a voice
+    // was explicitly applied (including preview), restore neutral selection
+    // rather than leaking the preview voice into the reading session.
+    if (!_voiceOverridden) return;
+    try {
+      final cleared = await flutterTts.clearVoice();
+      if (cleared != 0 && cleared != false) {
+        _voiceOverridden = false;
+        return;
+      }
+    } catch (_) {
+      // Some desktop plugin versions do not implement clearVoice.
+    }
+    try {
+      final locale =
+          WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag();
+      final changed = await flutterTts.setLanguage(locale);
+      if (changed != 0 && changed != false) _voiceOverridden = false;
+    } catch (_) {
+      // Best-effort on platforms with no reset API; do not block narration.
     }
   }
 
@@ -183,60 +242,65 @@ class SystemTts extends BaseTts {
     await flutterTts.setSpeechRate(rate);
     await flutterTts.setPitch(pitch);
     await _applyVoice(voiceShortName);
-    await flutterTts.speak(content);
+    _previewing = true;
+    try {
+      await flutterTts.speak(content);
+    } finally {
+      _previewing = false;
+    }
   }
 
   @override
   Future<void> speak({String? content}) async {
-    if (isLinux) {
-      return;
-    }
-    await setAwaitOptions();
-    if (content != null) {
-      _currentVoiceText = content;
-    }
-    if (_currentVoiceText == null) {
-      // getHereFunction() is initTts() — it initialises the JS TTS position
-      // but returns void.  Fetch the actual first sentence via getNextTextFunction.
-      await getHereFunction();
-      _currentVoiceText = await getNextTextFunction();
-    }
-
-    // Guard: if still null or empty (e.g. WebView not ready), abort.
-    if (_currentVoiceText == null || _currentVoiceText!.isEmpty) {
-      return;
-    }
-
-    await flutterTts.setVolume(volume);
-    await flutterTts.setSpeechRate(rate);
-    await flutterTts.setPitch(pitch);
-
-    // Apply the saved voice model
-    final selectedVoice = SystemTtsProvider().resolveVoice(null);
-    await _applyVoice(selectedVoice);
-
-    await flutterTts.speak(_currentVoiceText!);
-
-    if (!isAndroid && ttsStateNotifier.value == TtsStateEnum.playing) {
-      _currentVoiceText = await getNextTextFunction();
-      speak();
+    if (isLinux) return;
+    final epoch = _sessionEpoch;
+    try {
+      await setAwaitOptions();
+      if (epoch != _sessionEpoch) return;
+      if (content != null) _currentVoiceText = content;
+      if (_currentVoiceText == null) {
+        await getHereFunction();
+        if (epoch != _sessionEpoch) return;
+        final text = await getNextTextFunction();
+        if (epoch != _sessionEpoch) return;
+        _currentVoiceText = text;
+      }
+      final text = _currentVoiceText;
+      if (text == null || text.isEmpty) {
+        await stop();
+        return;
+      }
+      await flutterTts.setVolume(volume);
+      await flutterTts.setSpeechRate(rate);
+      await flutterTts.setPitch(pitch);
+      await _applyPlaybackVoice();
+      if (epoch != _sessionEpoch) return;
+      await flutterTts.speak(text);
+      if (!isAndroid &&
+          epoch == _sessionEpoch &&
+          ttsStateNotifier.value == TtsStateEnum.playing) {
+        final nextText = await getNextTextFunction();
+        if (epoch != _sessionEpoch) return;
+        _currentVoiceText = nextText;
+        unawaited(speak());
+      }
+    } catch (error) {
+      await _recoverPlayback(error, epoch);
     }
   }
 
   @override
   Future<dynamic> stop() async {
-    updateTtsState(TtsStateEnum.stopped);
-    if (isLinux) {
-      _currentVoiceText = null;
-      return null;
-    }
-    final result = await _ignoreMissingPlugin(() => flutterTts.stop());
+    _sessionEpoch++;
     _currentVoiceText = null;
-    return result;
+    updateTtsState(TtsStateEnum.stopped);
+    if (isLinux) return null;
+    return await _ignoreMissingPlugin(() => flutterTts.stop());
   }
 
   @override
   Future<void> pause() async {
+    _sessionEpoch++;
     if (isLinux) {
       updateTtsState(TtsStateEnum.paused);
       return;
@@ -260,38 +324,32 @@ class SystemTts extends BaseTts {
   }
 
   @override
-  Future<void> prev() async {
-    if (restarting) {
-      return;
-    }
-    restarting = true;
-    await stop();
-    _currentVoiceText = await getPrevTextFunction();
-    speak();
-    restarting = false;
-  }
+  Future<void> prev() => _restartFrom(getPrevTextFunction);
 
   @override
-  Future<void> next() async {
-    if (restarting) {
-      return;
-    }
-    restarting = true;
-    await stop();
-    _currentVoiceText = await getNextTextFunction();
-    speak();
-    restarting = false;
-  }
+  Future<void> next() => _restartFrom(getNextTextFunction);
 
   @override
-  Future<void> restart() async {
-    if (restarting) {
-      return;
-    }
+  Future<void> restart() => _restartFrom(null);
+
+  Future<void> _restartFrom(Function? selectText) async {
+    if (restarting) return;
     restarting = true;
-    await stop();
-    speak();
-    restarting = false;
+    final epoch = _sessionEpoch + 1;
+    try {
+      await stop();
+      if (epoch != _sessionEpoch) return;
+      if (selectText != null) {
+        final text = await selectText();
+        if (epoch != _sessionEpoch) return;
+        _currentVoiceText = text;
+      }
+      unawaited(speak());
+    } catch (error) {
+      await _recoverPlayback(error, epoch);
+    } finally {
+      restarting = false;
+    }
   }
 
   @override

@@ -25,7 +25,7 @@ class InAppEpubWebViewController implements EpubWebViewController {
     final result = await _controller.callAsyncJavaScript(
       functionBody: functionBody,
     );
-    return EpubJavaScriptResult(value: result?.value);
+    return EpubJavaScriptResult(value: result?.value, error: result?.error);
   }
 
   @override

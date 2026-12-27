@@ -3,9 +3,10 @@ import 'dart:async';
 typedef EpubJavaScriptHandler = FutureOr<dynamic> Function(List<dynamic> args);
 
 class EpubJavaScriptResult {
-  const EpubJavaScriptResult({this.value});
+  const EpubJavaScriptResult({this.value, this.error});
 
   final dynamic value;
+  final String? error;
 }
 
 /// Platform-agnostic EPUB reader webview controller.
@@ -32,4 +33,16 @@ abstract class EpubWebViewController {
 
   /// Release or claim native browser keyboard focus (CEF). No-op on InApp.
   Future<void> setBrowserFocus(bool focus);
+}
+
+/// Optional capability for controllers with native pending RPC bookkeeping.
+/// Timeouts and bridge disposal must release their callback IDs as well as
+/// complete the Dart-facing Futures.
+abstract interface class BoundedEpubAsyncController {
+  Future<EpubJavaScriptResult> callAsyncJavaScriptBounded({
+    required String functionBody,
+    required Duration timeout,
+  });
+
+  void cancelPendingReaderCalls();
 }

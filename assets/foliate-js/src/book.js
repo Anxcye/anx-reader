@@ -2256,26 +2256,35 @@ window.ttsHighlightByCfi = cfi => {
   return reader.view.tts.highlightCfi(cfi)
 }
 
+// A renderer can decline a chapter turn at the ends of a book or while
+// another turn is locked. Do not recurse forever past the last section.
+const ttsSectionIndex = () => reader.view.renderer.getContents()[0]?.index
 window.ttsNextSection = async () => {
+  const before = ttsSectionIndex()
   await nextSection()
+  const after = ttsSectionIndex()
+  if (after == null || before === after) return ''
   initTts()
   return ttsNext()
 }
 
 window.ttsPrevSection = async (last) => {
+  const before = ttsSectionIndex()
   await prevSection()
+  const after = ttsSectionIndex()
+  if (after == null || before === after) return ''
   initTts()
-  return last ? reader.view.tts.end() : ttsNext()
+  return last ? reader.view.tts?.end() ?? '' : ttsNext()
 }
 
 window.ttsNext = async () => {
-  const result = reader.view.tts.next(true)
+  const result = reader.view.tts?.next(true)
   if (result) return result
   return await ttsNextSection()
 }
 
 window.ttsPrev = () => {
-  const result = reader.view.tts.prev(true)
+  const result = reader.view.tts?.prev(true)
   if (result) return result
   return ttsPrevSection(true)
 }
