@@ -7,6 +7,7 @@
 - Feat(reader): Add Cover for left-to-right horizontal EPUBs: slide the current page away or bring the previous page back over it
 - Feat(reader): Add single-page and two-page layouts, continuous scrolling, and zoom for PDF and other fixed-layout books; fix rendering errors and restore the last reading position (#991) Thanks @Serprogramming
 - Feat(reader): Create custom highlight colors and filter annotations by color (#1040) Thanks @ihateninjas258
+- Feat(reader): Optionally look up selected text in an installed Eudic-family dictionary app; leave disabled by default (#1022, #1063) Thanks @IvanGuoHFUT
 - Feat(notes): Export and import annotations for individual books as JSON. Book matching uses MD5, title, and author so notes can move between devices (#898, #911)
 - Feat(search): Add in-app search results with configurable search engine and display modes (#894)
 - Feat(linux): Download Linux AppImage and tar.gz packages with the CEF reader (#952)
@@ -26,14 +27,21 @@
 - Fix(reader): Keep wallpaper patterns continuous across the curl crease and give the reverse side a matte finish
 - Fix(reader): Fall back to Slide if the saved page-turn setting is unrecognized
 - Fix(reader): Reduce cross-page selection jitter and ignore callbacks from old selections (#1040) Thanks @ihateninjas258
-- Fix(windows): Keep reading without repeated battery errors when battery status is unavailable (#1041)
+- Fix(reader): Hide unavailable battery indicators and avoid repeated battery plugin errors across desktop platforms (#1041, #1048) Thanks @xiaomingyu-git
+- Fix(reader): Restore keyboard page-turn focus after closing the chapter list or AI panel without intercepting text entry (#1049, #1056) Thanks @xiaomingyu-git
+- Fix(pdf): Add and restore page bookmarks in scanned PDFs without selectable text (#1051, #1054) Thanks @NerdFaisal404
+- Fix(linux): Use the CEF web view for web translation and selection search, with safe loading and cleanup (#1060) Thanks @njkbjhfggfcgc
 - Ci(android): Resolve the Android App Bundle from the project root during Play testing releases
 - Perf(reader): Speed up table-of-contents generation in large books (#1042) Thanks @zolicat
 - Fix(backup): Verify ZIP backups before restoring on restart, and keep the original library (#1043) Thanks @zolicat
+- Fix(backup): Fix stuck Windows ZIP exports, keep the database in the archive once, and safely clean up cancelled or failed exports (#1032, #1050) Thanks @leopalmieri-spec
 - Fix(webdav): Verify database snapshots before publishing and preserve the remote copy when safe replacement is not supported (#1044) Thanks @zolicat
 - Fix(windows): Verify custom storage migrations on restart and keep the original library as a backup (#1035)
 - Feat(l10n): Add Persian translation and a language-picker entry (#1014)
 - Feat(l10n): Add Vietnamese translation and a language-picker entry (#1016)
+- Improve(l10n): Complete Arabic and Brazilian Portuguese interface strings (#1055, #1062) Thanks @jssrom @AstralunaProject
+- Fix(import): Correct valid UTF-8 TXT decoding, including accented text, and recognize UTF-16/UTF-32 BOMs (#1059) Thanks @Claniel
+- Docs: Correct the README signing note typo (#1047) Thanks @ToBeUnkn0wn
 - Fix(reader): Keep horizontal EPUB swipes on page boundaries when animations are off (#899)
 - Fix(webdav): Use separate visible folders for connection tests and clean up after failures (#1023)
 - Fix(windows): Use the system's normal shutdown path to avoid hanging after the window closes (#1009)
@@ -93,6 +101,7 @@
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）
 - Feat(reader): PDF 等固定版式书籍新增单页、双页、连续滚动和缩放，并修复渲染错误与阅读位置恢复 (#991) 感谢 @Serprogramming
 - Feat(reader): 新增自定义高亮颜色，并可按颜色筛选批注 (#1040) 感谢 @ihateninjas258
+- Feat(reader): 支持将划词交给已安装的欧路家族词典应用查词，默认关闭 (#1022, #1063) 感谢 @IvanGuoHFUT
 - Feat(notes): 支持按书以 JSON 导入和导出批注。通过文件 MD5、书名和作者匹配，便于在不同设备间迁移 (#898, #911)
 - Feat(search): 支持应用内搜索结果显示，可配置搜索引擎和显示方式 (#894)
 - Feat(linux): 新增 Linux AppImage 和 tar.gz 安装包，内置 CEF 阅读器 (#952)
@@ -112,14 +121,21 @@
 - Fix(reader): 仿真翻页的壁纸图案在折痕上保持连续，纸背采用哑光效果
 - Fix(reader): 无法识别已保存的翻页方式时回退到滑动翻页
 - Fix(reader): 缓解跨页选字抖动，并忽略旧选区的延迟回调 (#1040) 感谢 @ihateninjas258
-- Fix(windows): 无法读取电量时，阅读器不再反复触发电量查询错误 (#1041)
+- Fix(reader): 统一处理桌面平台无法读取电量的情况，隐藏不可用电量并避免反复报错 (#1041, #1048) 感谢 @xiaomingyu-git
+- Fix(reader): 修复关闭目录或 AI 面板后键盘首个翻页失效，不拦截文字输入 (#1049, #1056) 感谢 @xiaomingyu-git
+- Fix(pdf): 支持在没有可选文字的扫描 PDF 中添加并恢复页书签 (#1051, #1054) 感谢 @NerdFaisal404
+- Fix(linux): 网页翻译和划词搜索使用 CEF WebView，改进加载及资源释放 (#1060) 感谢 @njkbjhfggfcgc
 - Ci(android): Play 测试发布从项目根目录查找 Android App Bundle
 - Perf(reader): 加快大型书籍的目录生成 (#1042) 感谢 @zolicat
 - Fix(backup): 验证 ZIP 备份后在重启时恢复，并保留原书库 (#1043) 感谢 @zolicat
+- Fix(backup): 修复 Windows 导出 ZIP 卡住、数据库重复写入，以及取消或失败后的安全清理 (#1032, #1050) 感谢 @leopalmieri-spec
 - Fix(webdav): 校验数据库快照后再发布，服务端不支持安全替换时保留原备份 (#1044) 感谢 @zolicat
 - Fix(windows): 在重启时验证自定义存储迁移，并保留旧书库作为备份 (#1035)
 - Feat(l10n): 新增波斯语翻译和语言设置入口 (#1014)
 - Feat(l10n): 新增越南语翻译和语言设置入口 (#1016)
+- Improve(l10n): 完善阿拉伯语和巴西葡萄牙语界面翻译 (#1055, #1062) 感谢 @jssrom @AstralunaProject
+- Fix(import): 正确识别含重音字母的 UTF-8 TXT，并处理 UTF-16/UTF-32 BOM (#1059) 感谢 @Claniel
+- Docs: 修正 README 签名说明的拼写错误 (#1047) 感谢 @ToBeUnkn0wn
 - Fix(reader): 修复关闭翻页动画时横滑 EPUB 卡在两页之间的问题 (#899)
 - Fix(webdav): 为每次连接测试创建独立的可见目录，失败后也尝试清理 (#1023)
 - Fix(windows): 使用系统正常退出流程，避免关闭窗口后进程卡住 (#1009)
