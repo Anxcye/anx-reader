@@ -261,8 +261,9 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
                             selected: value == entry.key,
                             onTap: () {
                               close();
-                              if (value != entry.key)
+                              if (value != entry.key) {
                                 onChanged?.call(entry.key);
+                              }
                             },
                           ),
                     ],
