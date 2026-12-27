@@ -42,7 +42,7 @@ class ReaderComponentTheme extends StatelessWidget {
         motion: motion && !MediaQuery.disableAnimationsOf(context),
         dark: dark,
         accentColor: readableAccent(seed ?? scheme.primary, dark),
-        cornerRadius: radius,
+        cornerRadius: radius ?? ui.AnxTheme.defaultCornerRadius,
         child: child,
       ),
     );

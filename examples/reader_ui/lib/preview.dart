@@ -13,7 +13,6 @@ import 'extended_samples.dart';
 import 'lab_scope.dart';
 export 'widgets/theme.dart' show Display;
 
-const names = ['Liquid Glass', 'Soft Glass', 'E-Ink'];
 const symbols = [AnxGlyph.spark, AnxGlyph.layers, AnxGlyph.document];
 
 class PreviewPage extends StatefulWidget {
@@ -90,6 +89,7 @@ class _PreviewPageState extends State<PreviewPage> {
         display: single ? shown : messageMode,
         dark: dark,
         motion: motion && !reduced,
+        cornerRadius: widget.cornerRadius ?? AnxTheme.defaultCornerRadius,
         child: AnxToaster(
           key: toaster,
           bottom: 16 + MediaQuery.paddingOf(context).bottom,
@@ -99,6 +99,7 @@ class _PreviewPageState extends State<PreviewPage> {
                 : Display.soft,
             dark: dark,
             motion: motion && !reduced,
+            cornerRadius: widget.cornerRadius ?? AnxTheme.defaultCornerRadius,
             child: Builder(
               builder: (context) => gallery(context, single, reduced),
             ),
@@ -111,6 +112,7 @@ class _PreviewPageState extends State<PreviewPage> {
   Widget gallery(BuildContext context, bool single, bool reduced) {
     final s = AnxTheme.of(context);
     final l = Strings.of(context);
+    final names = [l.advancedMaterial, l.standardMaterial, l.inkMaterial];
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 510;
     final pad = narrow ? 14.0 : 32.0;
@@ -192,6 +194,7 @@ class _PreviewPageState extends State<PreviewPage> {
         display: mode,
         motion: s.motion,
         dark: s.dark,
+        cornerRadius: s.cornerRadius,
         child: ClipRRect(
           borderRadius: radius,
           child: Container(
@@ -431,7 +434,8 @@ class _PreviewPageState extends State<PreviewPage> {
                       display: shown,
                       dark: s.dark,
                       motion: s.motion,
-                      cornerRadius: widget.cornerRadius,
+                      cornerRadius:
+                          widget.cornerRadius ?? AnxTheme.defaultCornerRadius,
                       child: ExtendedSamples(
                         key: ValueKey(revision),
                         pickFiles: widget.pickFiles,

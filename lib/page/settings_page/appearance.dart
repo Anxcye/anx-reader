@@ -133,17 +133,38 @@ class _AppearanceSettingState extends State<AppearanceSetting> {
               CustomSettingsTile(
                 child: ListTile(
                   title: Text(L10n.of(context).componentRadius),
-                  subtitle: ReaderSlider(
-                    key: const ValueKey('component-radius-slider'),
-                    label: L10n.of(context).componentRadius,
-                    value: Prefs().componentRadius,
-                    min: 0,
-                    max: 32,
-                    divisions: 32,
-                    format: (value) => '${value.round()} px',
-                    // Preview the thumb locally; only rebuild the global
-                    // theme once the pointer is released or a step is chosen.
-                    onChangeEnd: (value) => Prefs().componentRadius = value,
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ReaderSlider(
+                        key: const ValueKey('component-radius-slider'),
+                        label: L10n.of(context).componentRadius,
+                        value: Prefs().componentRadius,
+                        min: 0,
+                        max: 32,
+                        divisions: 32,
+                        format: (value) => '${value.round()} px',
+                        // Preview locally; rebuild the theme only on release.
+                        onChangeEnd: (value) => Prefs().componentRadius = value,
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: ReaderComponentTheme.ensure(
+                          context,
+                          ui.AnxButton(
+                            key: const ValueKey('component-radius-reset'),
+                            label: L10n.of(context).commonReset,
+                            glyph: ui.AnxGlyph.restore,
+                            style: ui.AnxButtonStyle.secondary,
+                            onTap: Prefs().componentRadius ==
+                                    ui.AnxTheme.defaultCornerRadius
+                                ? null
+                                : () => Prefs().componentRadius =
+                                    ui.AnxTheme.defaultCornerRadius,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

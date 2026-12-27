@@ -98,6 +98,24 @@ abstract class Strings {
     Locale('zh'),
   ];
 
+  /// No description provided for @advancedMaterial.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced material'**
+  String get advancedMaterial;
+
+  /// No description provided for @standardMaterial.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard material'**
+  String get standardMaterial;
+
+  /// No description provided for @inkMaterial.
+  ///
+  /// In en, this message translates to:
+  /// **'E-Ink'**
+  String get inkMaterial;
+
   /// No description provided for @advancedTitle.
   ///
   /// In en, this message translates to:

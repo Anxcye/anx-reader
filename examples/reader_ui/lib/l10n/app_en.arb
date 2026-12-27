@@ -1,5 +1,8 @@
 {
   "@@locale": "en",
+  "advancedMaterial": "Advanced material",
+  "standardMaterial": "Standard material",
+  "inkMaterial": "E-Ink",
   "advancedTitle": "Advanced controls",
   "feedbackTab": "Status",
   "actionTab": "Actions",

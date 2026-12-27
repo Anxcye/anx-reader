@@ -43,7 +43,7 @@ void main() {
       expect(column(Display.ink), findsOneWidget);
       expect(find.byType(GlassSample), findsNothing);
       expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
-      await tap(t, 'Soft Glass');
+      await tap(t, '普通材质');
       expect(column(Display.soft), findsOneWidget);
       expect(find.byType(GlassSample), findsNothing);
       expect(find.byType(AnxSlider), findsOneWidget);
@@ -359,13 +359,13 @@ void main() {
       (t) async {
         await showPreview(t, width: width);
         await tap(t, '加入书架');
-        await tap(t, 'Soft Glass');
+        await tap(t, '普通材质');
         expect(column(Display.soft), findsOneWidget);
         expect(find.byType(AnxBackdrop), findsNothing);
-        await tap(t, 'E-Ink');
+        await tap(t, '墨水屏');
         expect(control('已加入书架'), findsOneWidget);
         expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
-        await tap(t, 'Liquid Glass');
+        await tap(t, '高级材质');
         expect(column(Display.liquid), findsOneWidget);
         expect(t.takeException(), isNull);
         expect(control('减小').hitTestable(), findsOneWidget);

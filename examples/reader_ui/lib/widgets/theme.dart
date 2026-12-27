@@ -27,13 +27,15 @@ Color readableAccent(Color seed, bool dark) {
 
 /// Render quality, brightness and motion are independent preferences.
 class AnxTheme extends InheritedWidget {
+  static const double defaultCornerRadius = 32;
+
   const AnxTheme({
     required this.display,
     required bool motion,
     bool dark = false,
     this.accentColor,
     this.study,
-    this.cornerRadius,
+    this.cornerRadius = defaultCornerRadius,
     required super.child,
     super.key,
   }) : motion = motion && display != Display.ink,

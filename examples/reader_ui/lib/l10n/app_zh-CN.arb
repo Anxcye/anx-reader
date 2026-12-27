@@ -1,5 +1,8 @@
 {
   "@@locale": "zh_CN",
+  "advancedMaterial": "高级材质",
+  "standardMaterial": "普通材质",
+  "inkMaterial": "墨水屏",
   "advancedTitle": "进阶组件",
   "feedbackTab": "反馈",
   "actionTab": "操作",

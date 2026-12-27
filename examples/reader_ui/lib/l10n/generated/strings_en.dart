@@ -9,6 +9,15 @@ class StringsEn extends Strings {
   StringsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get advancedMaterial => 'Advanced material';
+
+  @override
+  String get standardMaterial => 'Standard material';
+
+  @override
+  String get inkMaterial => 'E-Ink';
+
+  @override
   String get advancedTitle => 'Advanced controls';
 
   @override

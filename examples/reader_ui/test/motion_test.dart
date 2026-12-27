@@ -110,7 +110,7 @@ void main() {
     await t.tap(action('关闭消息'));
     await t.pump();
     expect(find.byType(Dismissible), findsNothing);
-    await t.tap(action('E-Ink'));
+    await t.tap(action('墨水屏'));
     await t.pumpAndSettle();
     await t.tap(action('叠放消息'));
     await t.pump();

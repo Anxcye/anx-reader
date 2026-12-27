@@ -44,7 +44,7 @@ import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/utils/get_current_language_code.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
-import 'package:anx_reader_ui/anx_ui.dart' show AnxIconStrokeTheme;
+import 'package:anx_reader_ui/anx_ui.dart' show AnxIconStrokeTheme, AnxTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String prefsBackupVersionKey = '__prefsBackupVersion';
@@ -619,7 +619,7 @@ class Prefs extends ChangeNotifier {
     return FontModel.fromJson(fontJson);
   }
 
-  /// Liquid Glass is the default. E-ink overrides the rendered material
+  /// Advanced material is the default. E-ink overrides the rendered material
   /// without overwriting the user's preference.
   bool get componentHighMaterial =>
       prefs.getBool('componentHighMaterial') ?? true;
@@ -637,7 +637,9 @@ class Prefs extends ChangeNotifier {
   }
 
   double get componentRadius =>
-      (prefs.getDouble('componentRadius') ?? 20).clamp(0, 32).toDouble();
+      (prefs.getDouble('componentRadius') ?? AnxTheme.defaultCornerRadius)
+          .clamp(0, 32)
+          .toDouble();
 
   set componentRadius(double value) {
     prefs.setDouble('componentRadius', value.clamp(0, 32).toDouble());

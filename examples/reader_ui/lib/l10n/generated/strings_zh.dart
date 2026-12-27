@@ -9,6 +9,15 @@ class StringsZh extends Strings {
   StringsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get advancedMaterial => '高级材质';
+
+  @override
+  String get standardMaterial => '普通材质';
+
+  @override
+  String get inkMaterial => '墨水屏';
+
+  @override
   String get advancedTitle => 'Advanced controls';
 
   @override
@@ -921,6 +930,15 @@ class StringsZh extends Strings {
 /// The translations for Chinese, as used in China (`zh_CN`).
 class StringsZhCn extends StringsZh {
   StringsZhCn() : super('zh_CN');
+
+  @override
+  String get advancedMaterial => '高级材质';
+
+  @override
+  String get standardMaterial => '普通材质';
+
+  @override
+  String get inkMaterial => '墨水屏';
 
   @override
   String get advancedTitle => '进阶组件';
