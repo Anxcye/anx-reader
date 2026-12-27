@@ -151,10 +151,12 @@ void main() {
         await tester.pumpAndSettle();
         final surface = find.byType(ui.AnxOverlaySurface);
         expect(surface, findsOneWidget);
-        final filter = tester.widget<BackdropFilter>(
-          find.descendant(of: surface, matching: find.byType(BackdropFilter)),
-        );
-        expect(filter.enabled, display == ui.Display.liquid);
+        final material = find.descendant(
+            of: surface, matching: find.byType(ui.AnxMaterialBackdrop));
+        expect(material, findsOneWidget);
+        expect(
+            ui.AnxMaterial.of(tester.element(material)) == ui.AnxOptics.solid,
+            display != ui.Display.liquid);
         final drawer = tester.widget<Drawer>(find.byType(Drawer));
         expect(drawer.backgroundColor, Colors.transparent);
         final decoration = tester

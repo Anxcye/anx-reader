@@ -756,7 +756,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
 
     if (shouldShowAsPopup) {
       showReaderSheet<void>(
-          context: navigatorKey.currentContext!,
+          context: context,
           initialHeight: .8,
           liquidScrimOpacity: .15,
           fill: true,
@@ -850,6 +850,8 @@ class ReadingPageState extends ConsumerState<ReadingPage>
           panelOwnsScroll:
               _currentPage is ReadingNotes || _currentPage is BgimgSelector,
           appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
             title: Text(_book.title, overflow: TextOverflow.ellipsis),
             leading: IconButton(
               icon: const ui.AnxLineIcon(ui.AnxGlyph.back),

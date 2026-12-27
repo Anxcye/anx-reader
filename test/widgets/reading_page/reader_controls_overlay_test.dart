@@ -379,6 +379,14 @@ Future<GlobalKey<EpubPlayerState>> _mount(
 
 void _assertToolbar(WidgetTester tester, Size size, {double keyboard = 0}) {
   final toolbar = tester.getRect(_toolbar);
+  final overlay = find.byType(ReaderControlsOverlay);
+  final material = find.descendant(
+      of: overlay, matching: find.byType(ui.AnxMaterialBackdrop));
+  expect(material, findsWidgets);
+  for (final match in material.evaluate()) {
+    expect(ui.AnxMaterial.of(match), ui.AnxOptics.solid,
+        reason: 'Reader chrome cannot sample the native book view');
+  }
   final panel = tester.getRect(_panel);
   expect(panel.bottom, lessThanOrEqualTo(toolbar.top));
   expect(toolbar.bottom,

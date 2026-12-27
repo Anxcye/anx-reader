@@ -173,8 +173,9 @@ class AnxTween extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
-    if (!s.motion || MediaQuery.disableAnimationsOf(context))
+    if (!s.motion || MediaQuery.disableAnimationsOf(context)) {
       return builder(value);
+    }
     return TweenAnimationBuilder<double>(
       duration: Duration(milliseconds: s.liquid ? ms : (ms * .75).round()),
       curve: s.liquid ? const Cubic(.2, .82, .25, 1) : Curves.easeOutCubic,

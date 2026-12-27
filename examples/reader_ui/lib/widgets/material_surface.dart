@@ -70,7 +70,7 @@ class AnxMaterial {
 /// floating surface; ordinary rows and resting controls never instantiate it.
 /// If the shader fails to load, GlassBackdrop itself uses [fallbackSigma].
 /// Docked surfaces have asymmetric corners and use the simpler frost pass.
-class AnxMaterialBackdrop extends StatelessWidget {
+class AnxMaterialBackdrop extends StatefulWidget {
   const AnxMaterialBackdrop({
     super.key,
     required this.radius,
@@ -103,9 +103,21 @@ class AnxMaterialBackdrop extends StatelessWidget {
   final bool allowRefraction;
 
   @override
+  State<AnxMaterialBackdrop> createState() => _AnxMaterialBackdropState();
+}
+
+class _AnxMaterialBackdropState extends State<AnxMaterialBackdrop> {
+  // Keep the same ScrollPosition, text focus and gestures when settings
+  // change while a modal is open. The keyed content moves between branches.
+  final _contentKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
     final mode = AnxMaterial.of(context);
+    final child = KeyedSubtree(key: _contentKey, child: widget.child);
     if (mode == AnxOptics.solid) return child;
+    final radius = widget.radius;
+    final fallbackSigma = widget.fallbackSigma;
     final symmetric =
         radius.topLeft == radius.topRight &&
         radius.topLeft == radius.bottomLeft &&
@@ -116,17 +128,18 @@ class AnxMaterialBackdrop extends StatelessWidget {
     return ClipRRect(
       borderRadius: radius,
       child: GlassBackdrop(
-        refract: mode == AnxOptics.refracted && allowRefraction && symmetric,
+        refract:
+            mode == AnxOptics.refracted && widget.allowRefraction && symmetric,
         radius: radius.topLeft.x,
-        band: band,
-        bend: bend,
-        magnify: magnify,
-        dispersion: dispersion,
-        specular: specular,
-        frost: frost,
-        diffusion: diffusion,
-        saturation: saturation,
-        dim: dim,
+        band: widget.band,
+        bend: widget.bend,
+        magnify: widget.magnify,
+        dispersion: widget.dispersion,
+        specular: widget.specular,
+        frost: widget.frost,
+        diffusion: widget.diffusion,
+        saturation: widget.saturation,
+        dim: widget.dim,
         fallback: fallback,
         child: child,
       ),

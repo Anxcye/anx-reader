@@ -43,3 +43,21 @@
 底栏底板、分段控件、开关与滑块仍由 `liquid_glass_shader` 采样背景。底栏常驻一层背景滤镜，额外的折射仅在透镜抬起时启用。独立的 [GlassSample](lib/backdrop.dart) 用 `AnxBackdrop` 给示例表面提供背景纹理。以上控件都不截取阅读器 WebView。`AnxSnapSheet` 的 `initialHeight` 和 `expandedHeight` 可按内容调整。
 
 预览用的 Noto Sans SC 字体仅包含示例字符，授权见 [OFL](assets/licenses/Sans-OFL.txt)。修改本包的 ARB 后，在此目录执行 `flutter gen-l10n`，将 `lib/l10n/generated/` 一起提交。宿主应用只会为自己的 ARB 生成代码。执行 `flutter analyze` 和 `flutter test` 检查样例。
+
+### 正式材质渲染策略
+
+`AnxMaterial` 统一判断高级材质、系统高对比度、平台 Shader 能力与
+Flutter 背景是否可采样；`AnxMaterialBackdrop` 是浮层共用的有界背景滤镜。
+引擎不支持 Shader 或加载失败时使用局部磨砂；普通材质、墨水屏、高对比度
+和原生平台视图上方采用实色。模式切换时保留原本的输入焦点、滚动位置和手势。
+标准模式仅保留轻量动效，墨水屏与关闭动效的模式不启动透镜弹簧；
+系统减少动态效果也生效。普通卡片和列表行不会逐项建立背景滤镜。
+
+弹窗、浮动搜索、排序及其他菜单、底部面板均使用同一入口。异形贴边面板
+使用磨砂而非对称圆角折射；面板内嵌搜索不重复采样。阅读器的原生 WebView
+由 `AnxBackdropScope(canSample: false)` 标记，工具栏、抽屉及从该页面
+打开的弹窗和面板遵守该范围，不截取正文或伪造实时折射。
+
+`liquid_glass_shader` 0.4.1 使用 [MIT 许可证](assets/licenses/liquid_glass_shader.txt)；
+导航透镜复用的 `liquid_glass_widgets` 源代码与授权说明见
+[third_party](lib/src/third_party/liquid_glass_widgets/README.md)。

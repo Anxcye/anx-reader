@@ -4,7 +4,6 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/third_party/liquid_glass_widgets/indicator_jelly.dart';
-import 'theme.dart';
 import 'material_surface.dart';
 
 /// Positions use the host's units (slots or fractions). Negative stretch

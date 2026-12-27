@@ -30,37 +30,42 @@ RawDialogRoute<T> _readerRoute<T>(
   bool dismissible,
 ) {
   final theme = ui.AnxTheme.maybeOf(source);
+  final canSample = ui.AnxBackdropScope.allows(source);
   final navigator = Navigator.of(source, rootNavigator: true);
   final themes = InheritedTheme.capture(from: source, to: navigator.context);
   return ui.anxDialogRoute<T>(
     ink: theme?.ink ?? false,
+    liveBackdrop:
+        theme != null && ui.AnxMaterial.of(source) != ui.AnxOptics.solid,
     motion: theme?.motion ?? !MediaQuery.disableAnimationsOf(source),
     barrierDismissible: dismissible,
     closeLabel: MaterialLocalizations.of(source).modalBarrierDismissLabel,
     pageBuilder: (context, animation, secondary) => themes.wrap(
       ReaderComponentTheme.ensure(
         context,
-        SafeArea(
-          minimum: const EdgeInsets.all(16),
-          child: Padding(
-            padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom),
-            // Keep a visible dismissal gutter even for long lists. Base the
-            // cap on the actual keyboard- and safe-area-adjusted space.
-            child: LayoutBuilder(
-              builder: (context, constraints) => Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: dismissible
-                        ? constraints.maxHeight * .86
-                        : constraints.maxHeight,
+        ui.AnxBackdropScope(
+            canSample: canSample,
+            child: SafeArea(
+              minimum: const EdgeInsets.all(16),
+              child: Padding(
+                padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom),
+                // Keep a visible dismissal gutter even for long lists. Base the
+                // cap on the actual keyboard- and safe-area-adjusted space.
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: dismissible
+                            ? constraints.maxHeight * .86
+                            : constraints.maxHeight,
+                      ),
+                      child: Builder(builder: builder),
+                    ),
                   ),
-                  child: Builder(builder: builder),
                 ),
               ),
-            ),
-          ),
-        ),
+            )),
       ),
     ),
   );

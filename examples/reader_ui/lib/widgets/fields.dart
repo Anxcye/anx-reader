@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/widgets.dart';
 
 import 'controls.dart';
+import 'material_surface.dart';
 import 'line_icon.dart';
 import 'theme.dart';
 
@@ -70,62 +71,78 @@ class _AnxSearchFieldState extends State<AnxSearchField> {
       },
       child: ListenableBuilder(
         listenable: focus,
-        builder: (context, _) => ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: CupertinoTextField(
-            controller: input,
+        builder: (context, _) {
+          final radius = s.corners(24, scale: .8);
+          final field = ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: CupertinoTextField(
+              controller: input,
 
-            focusNode: focus,
-            onChanged: widget.onChanged,
-            onSubmitted: (_) => widget.onSubmitted?.call(),
-            onTapOutside: (_) => focus.unfocus(),
-            cursorColor: s.accent,
-            cursorOpacityAnimates: s.motion,
-            textInputAction: TextInputAction.search,
-            placeholder: widget.hint,
-            placeholderStyle: type(15, color: s.secondary),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            style: type(15, color: s.text),
-            decoration: BoxDecoration(
-              color: s.liquid
-                  ? s.panel.withValues(alpha: widget.embedded ? .46 : .85)
-                  : s.panel,
-              border: Border.all(
-                color: focus.hasFocus
-                    ? s.accent
-                    : s.ink
-                    ? s.text
-                    : s.line,
-                width: focus.hasFocus ? 2 : 1,
+              focusNode: focus,
+              onChanged: widget.onChanged,
+              onSubmitted: (_) => widget.onSubmitted?.call(),
+              onTapOutside: (_) => focus.unfocus(),
+              cursorColor: s.accent,
+              cursorOpacityAnimates: AnxMaterial.motion(context),
+              textInputAction: TextInputAction.search,
+              placeholder: widget.hint,
+              placeholderStyle: type(15, color: s.secondary),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              style: type(15, color: s.text),
+              decoration: BoxDecoration(
+                color: widget.embedded
+                    ? s.panel
+                    : AnxMaterial.tint(context, opacity: s.dark ? .85 : .78),
+                border: Border.all(
+                  color: focus.hasFocus
+                      ? s.accent
+                      : s.ink
+                      ? s.text
+                      : s.line,
+                  width: focus.hasFocus ? 2 : 1,
+                ),
+                borderRadius: radius,
               ),
-              borderRadius: s.corners(24, scale: .8),
-            ),
-            prefix: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 14),
-              child: AnxLineIcon(
-                AnxGlyph.search,
-                strokeWidth: widget.strokeWidth,
-                color: s.secondary,
-                size: 21,
+              prefix: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 14),
+                child: AnxLineIcon(
+                  AnxGlyph.search,
+                  strokeWidth: widget.strokeWidth,
+                  color: s.secondary,
+                  size: 21,
+                ),
               ),
-            ),
-            suffix: widget.query.isEmpty
-                ? null
-                : AnxPress(
-                    label: widget.clearLabel,
-                    onTap: () => widget.onChanged(''),
-                    child: SizedBox.square(
-                      dimension: 44,
-                      child: AnxLineIcon(
-                        AnxGlyph.close,
-                        strokeWidth: widget.strokeWidth,
-                        size: 19,
-                        color: s.text,
+              suffix: widget.query.isEmpty
+                  ? null
+                  : AnxPress(
+                      label: widget.clearLabel,
+                      onTap: () => widget.onChanged(''),
+                      child: SizedBox.square(
+                        dimension: 44,
+                        child: AnxLineIcon(
+                          AnxGlyph.close,
+                          strokeWidth: widget.strokeWidth,
+                          size: 19,
+                          color: s.text,
+                        ),
                       ),
                     ),
-                  ),
-          ),
-        ),
+            ),
+          );
+          // Embedded fields are painted on the parent overlay, not a second
+          // backdrop pass. Only standalone search samples the page.
+          return widget.embedded
+              ? field
+              : AnxMaterialBackdrop(
+                  radius: radius,
+                  band: 8,
+                  bend: 4,
+                  frost: 1,
+                  diffusion: .3,
+                  fallbackSigma: 8,
+                  child: field,
+                );
+        },
       ),
     );
   }

@@ -52,8 +52,8 @@ class AnxPanel extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  s.panel.withValues(alpha: overlay ? .94 : .82),
-                  s.panel.withValues(alpha: overlay ? .78 : .48),
+                  s.panel.withValues(alpha: overlay ? .89 : .82),
+                  s.panel.withValues(alpha: overlay ? .74 : .48),
                 ],
               )
             : null,
@@ -84,7 +84,7 @@ class AnxPanel extends StatelessWidget {
         ),
       ),
     );
-    if (glass) {
+    if (raised && overlay) {
       content = AnxMaterialBackdrop(
         radius: radius,
         dim: s.dark ? .16 : 0,
@@ -143,6 +143,7 @@ Future<T?> showAnxDialog<T>(
       closeLabel: closeLabel,
       motion: AnxMaterial.motion(context),
       ink: s.ink,
+      liveBackdrop: AnxMaterial.of(context) != AnxOptics.solid,
       pageBuilder: (context, _, _) => Localizations.override(
         context: context,
         locale: locale,
@@ -188,6 +189,7 @@ RawDialogRoute<T> anxDialogRoute<T>({
   required bool motion,
   required bool ink,
   required RoutePageBuilder pageBuilder,
+  bool liveBackdrop = false,
   bool barrierDismissible = true,
 }) {
   return RawDialogRoute<T>(
@@ -202,13 +204,16 @@ RawDialogRoute<T> anxDialogRoute<T>({
     transitionBuilder: (_, animation, _, child) {
       if (!motion) return child;
       final progress = animation.drive(CurveTween(curve: AnxMotion.settle));
-      return FadeTransition(
-        opacity: progress,
-        child: ScaleTransition(
-          scale: Tween(begin: .94, end: 1.0).animate(progress),
-          child: child,
-        ),
+      final scale = ScaleTransition(
+        scale: Tween(
+          begin: liveBackdrop ? .55 : .94,
+          end: 1.0,
+        ).animate(progress),
+        child: child,
       );
+      return liveBackdrop
+          ? scale
+          : FadeTransition(opacity: progress, child: scale);
     },
   );
 }

@@ -1,8 +1,9 @@
-import 'dart:ui' show PointerDeviceKind, ImageFilter;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/widgets.dart';
 
 import 'controls.dart';
+import 'material_surface.dart';
 import 'theme.dart';
 
 bool _dockSheet(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
@@ -52,6 +53,7 @@ class AnxOverlaySurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
+    final glass = AnxMaterial.of(context) != AnxOptics.solid;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -67,19 +69,20 @@ class AnxOverlaySurface extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter(
-          enabled: s.liquid,
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: AnxMaterialBackdrop(
+          radius: radius,
+          dim: s.dark ? .16 : 0,
+          fallbackSigma: 14,
           child: Container(
             decoration: BoxDecoration(
-              color: s.liquid ? null : s.panel,
-              gradient: s.liquid
+              color: glass ? null : s.panel,
+              gradient: glass
                   ? LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
                         s.panel.withValues(alpha: .86),
-                        s.panel.withValues(alpha: .76),
+                        s.panel.withValues(alpha: .77),
                       ],
                     )
                   : null,
@@ -89,7 +92,7 @@ class AnxOverlaySurface extends StatelessWidget {
               border: Border.all(
                 color: s.ink
                     ? s.text
-                    : s.liquid
+                    : glass
                     ? const Color(0x60ffffff)
                     : s.line,
                 width: s.ink ? 1.5 : 1,
@@ -261,15 +264,13 @@ class _AnxSnapSheetState extends State<AnxSnapSheet> {
                       // Add contrast only when list items pass beneath the pinned controls.
                       final overlap = scroll.hasClients && scroll.offset > 0;
                       return ClipRect(
-                        child: BackdropFilter(
-                          enabled: s.liquid && overlap,
-                          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                          child: ColoredBox(
-                            color: !s.liquid
-                                ? s.panel
-                                : s.panel.withValues(alpha: overlap ? .16 : 0),
-                            child: child!,
-                          ),
+                        child: ColoredBox(
+                          color:
+                              overlap ||
+                                  AnxMaterial.of(context) == AnxOptics.solid
+                              ? s.panel
+                              : s.panel.withValues(alpha: 0),
+                          child: child!,
                         ),
                       );
                     },
@@ -434,6 +435,7 @@ Future<T?> showAnxSheetRoute<T>(
   final dark =
       s?.dark ?? MediaQuery.platformBrightnessOf(context) == Brightness.dark;
   final localizations = Localizations.localeOf(context);
+  final canSample = AnxBackdropScope.allows(context);
   return showGeneralDialog<T>(
     context: context,
     useRootNavigator: false,
@@ -453,25 +455,28 @@ Future<T?> showAnxSheetRoute<T>(
           accentColor: s?.accentColor,
           study: s?.study,
           cornerRadius: s?.cornerRadius,
-          child: AnxSheetLayer(
-            animation: motion ? animation : const AlwaysStoppedAnimation(1.0),
-            dismissLabel: closeLabel,
-            onDismiss: close,
-            liquidScrimOpacity: liquidScrimOpacity,
-            child: SafeArea(
-              bottom: !_dockSheet(context),
-              minimum: _dockSheet(context)
-                  ? const EdgeInsets.only(top: 8)
-                  : const EdgeInsets.all(8),
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(context).bottom,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: _dockSheet(context) ? double.infinity : 560,
+          child: AnxBackdropScope(
+            canSample: canSample,
+            child: AnxSheetLayer(
+              animation: motion ? animation : const AlwaysStoppedAnimation(1.0),
+              dismissLabel: closeLabel,
+              onDismiss: close,
+              liquidScrimOpacity: liquidScrimOpacity,
+              child: SafeArea(
+                bottom: !_dockSheet(context),
+                minimum: _dockSheet(context)
+                    ? const EdgeInsets.only(top: 8)
+                    : const EdgeInsets.all(8),
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                  child: Builder(builder: builder),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: _dockSheet(context) ? double.infinity : 560,
+                    ),
+                    child: Builder(builder: builder),
+                  ),
                 ),
               ),
             ),

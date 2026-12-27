@@ -28,6 +28,7 @@ import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/utils/webView/gererate_url.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -453,12 +454,15 @@ Future<void> pushToReadingPage(
   await Navigator.push(
     navigatorKey.currentContext!,
     CupertinoPageRoute(
-      builder: (c) => ReadingPage(
-        key: readingPageKey,
-        book: book,
-        cfi: cfi,
-        initialThemes: initialThemes,
-        heroTag: heroTag,
+      builder: (c) => ui.AnxBackdropScope(
+        canSample: false,
+        child: ReadingPage(
+          key: readingPageKey,
+          book: book,
+          cfi: cfi,
+          initialThemes: initialThemes,
+          heroTag: heroTag,
+        ),
       ),
     ),
   ).then((_) {

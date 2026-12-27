@@ -1,11 +1,12 @@
 ## 1.15.0
-- Improve(ui): Share adaptive rendering policy across glass controls and panels, with bounded refraction, automatic frost fallback and static high-contrast/e-ink surfaces
-- Improve(ui): Keep the same navigation buttons and gestures across advanced and standard materials. The lifted lens refracts icons and the background separately
-- Improve(ui): Add glass lenses that stretch and spring back on the floating bottom bar, switches, sliders and segmented controls. Drag across tabs and release to switch pages
+- Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
 - Feat(ui): Enable advanced glass material by default with independent material, e-ink and motion controls; default component corner radius to 32 with persistent adjustment and reset
+- Improve(ui): Add glass lenses that stretch and spring back on the floating bottom bar, switches, sliders and segmented controls. Drag across tabs and release to switch pages
+- Improve(ui): Apply the shared glass material to dialogs, menus, sheets and search; preserve a solid reader toolbar over native book views without capturing page images
 - Feat(appearance): Adjust and reset the stroke width of Anx vector icons across the app, including new settings and reading toolbar icons
 - Feat(ui): Use Anx dialogs, sheets, swipe actions and loading states across the reader, with live style values, half-star ratings and an adaptive excerpt preview
-- Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
+- Improve(ui): Share adaptive rendering policy across glass controls and panels, with bounded refraction, automatic frost fallback and static high-contrast/e-ink surfaces
+- Improve(ui): Keep the same navigation buttons and gestures across advanced and standard materials. The lifted lens refracts icons and the background separately
 - Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs, including across chapters. Turning back lays the previous page back over the current one. Try it in Style → Page Turning Method (#1020) Thanks @stdinin
 - Feat(reader): Add Cover for left-to-right horizontal EPUBs: slide the current page away or bring the previous page back over it
 - Feat(reader): Preview images over the current reading page without navigating away. Pinch, rotate and pan on touchscreens; use zoom, rotation and fit controls or the mouse wheel on desktop
@@ -102,13 +103,14 @@
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
-- Improve(ui): 统一高级材质渲染策略，限制折射范围、不支持时自动降级为磨砂；高对比度和墨水屏使用静态表面
-- Improve(ui): 高级材质和标准材质共用同一套底栏按钮与手势，玻璃透镜抬起时分别折射图标文字和背景
-- Improve(ui): 高级材质下的悬浮底栏、开关、滑块和分段控件新增玻璃透镜，随拖动拉伸、收拢并回弹。横拖底栏后松手切换页面
+- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
 - Feat(ui): 默认开启高级玻璃材质，独立控制材质、墨水屏及动效；组件圆角默认 32，调整后持续生效并支持重置，保留已有自定义值
+- Improve(ui): 高级材质下的悬浮底栏、开关、滑块和分段控件新增玻璃透镜，随拖动拉伸、收拢并回弹。横拖底栏后松手切换页面
+- Improve(ui): 弹窗、菜单、面板及搜索使用统一材质；阅读工具栏在原生阅读视图上自动采用可靠的实色表面，不截取正文图像
 - Feat(appearance): 支持统一调节及重置 Anx 矢量图标线宽，新增设置分类和阅读工具栏自绘图标
 - Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
-- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
+- Improve(ui): 统一高级材质渲染策略，限制折射范围、不支持时自动降级为磨砂；高对比度和墨水屏使用静态表面
+- Improve(ui): 高级材质和标准材质共用同一套底栏按钮与手势，玻璃透镜抬起时分别折射图标文字和背景
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）
 - Feat(reader): 阅读图片改为原页面半透明浮层预览，无需离开阅读页；触屏支持双指缩放旋转及平移，桌面支持缩放、90° 旋转、适应窗口及滚轮操作

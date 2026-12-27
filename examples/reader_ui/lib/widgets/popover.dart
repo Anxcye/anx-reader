@@ -1,10 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'controls.dart';
+import 'material_surface.dart';
 import 'line_icon.dart';
 import 'theme.dart';
 
@@ -59,7 +59,7 @@ class _AnxPopoverState extends State<AnxPopover>
     _restore = FocusManager.instance.primaryFocus;
     _closing = false;
     setState(_portal.show);
-    if (AnxTheme.of(context).motion) {
+    if (AnxMaterial.motion(context)) {
       _animation.forward(from: 0);
     } else {
       _animation.value = 1;
@@ -79,7 +79,7 @@ class _AnxPopoverState extends State<AnxPopover>
       _restore = null;
     }
 
-    if (AnxTheme.of(context).motion) {
+    if (AnxMaterial.motion(context)) {
       _animation.reverse().then((_) => finish());
     } else {
       finish();
@@ -255,12 +255,17 @@ class _AnxPopoverState extends State<AnxPopover>
             ),
             child: ClipRRect(
               borderRadius: radius,
-              child: BackdropFilter(
-                enabled: s.liquid,
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: AnxMaterialBackdrop(
+                radius: radius,
+                bend: 7,
+                dim: s.dark ? .18 : 0,
+                fallbackSigma: 12,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: s.liquid ? s.panel.withValues(alpha: .89) : s.panel,
+                    color: AnxMaterial.tint(
+                      context,
+                      opacity: s.dark ? .84 : .78,
+                    ),
                     border: Border.all(color: s.line, width: s.ink ? 1.4 : 1),
                     borderRadius: radius,
                   ),
@@ -292,21 +297,25 @@ class _AnxPopoverState extends State<AnxPopover>
             bottom: (!centered && flip) ? size.height - aboveEnd : null,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxHeight),
-              child: !s.motion
+              child: !AnxMaterial.motion(context)
                   ? menu
                   : AnimatedBuilder(
                       animation: _animation,
                       child: menu,
                       builder: (_, child) {
                         final t = AnxMotion.settle.transform(_animation.value);
-                        return Opacity(
-                          opacity: t,
-                          child: Transform.scale(
-                            alignment: pivot,
-                            scale: .88 + .12 * t,
-                            child: child,
-                          ),
+                        final solid =
+                            AnxMaterial.of(context) == AnxOptics.solid;
+                        final scaled = Transform.scale(
+                          alignment: pivot,
+                          scale: solid ? .88 + .12 * t : .30 + .70 * t,
+                          child: child,
                         );
+                        // An opacity saveLayer would isolate the live backdrop
+                        // while opening. Grow the glass from its anchor instead.
+                        return solid
+                            ? Opacity(opacity: t, child: scaled)
+                            : scaled;
                       },
                     ),
             ),

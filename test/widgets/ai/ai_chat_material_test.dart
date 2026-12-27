@@ -185,10 +185,12 @@ void main() {
       expect(s.dark, dark && display != ui.Display.ink);
       final surfaces = find.byType(ui.AnxOverlaySurface);
       expect(surfaces, findsOneWidget);
-      final overlay = tester.widget<BackdropFilter>(find
-          .descendant(of: surfaces, matching: find.byType(BackdropFilter))
-          .first);
-      expect(overlay.enabled, display == ui.Display.liquid);
+      final material = find
+          .descendant(
+              of: surfaces, matching: find.byType(ui.AnxMaterialBackdrop))
+          .first;
+      expect(ui.AnxMaterial.of(tester.element(material)) == ui.AnxOptics.solid,
+          display != ui.Display.liquid);
 
       final surfaceContainer =
           find.descendant(of: surfaces, matching: find.byType(Container)).first;
