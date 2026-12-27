@@ -113,8 +113,13 @@ class TypedReaderBridge {
       handlerName: handlerName,
       callback: (args) async {
         if (_disposed) return null;
-        final result = await callback(args);
-        return _disposed ? null : result;
+        try {
+          final result = await callback(args);
+          return _disposed ? null : result;
+        } catch (_) {
+          if (_disposed) return null;
+          rethrow;
+        }
       },
     );
   }

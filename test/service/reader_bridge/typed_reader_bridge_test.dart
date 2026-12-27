@@ -300,6 +300,16 @@ void main() {
       },
     );
 
+    test('disposed handler also drops delayed failures', () async {
+      final waiting = Completer<String>();
+      bridge.addJavaScriptHandler(
+          handlerName: 'translateText', callback: (_) => waiting.future);
+      final reply = fake.handlers['translateText']!([]);
+      bridge.dispose();
+      waiting.completeError(StateError('old translation failure'));
+      expect(await reply, isNull);
+    });
+
     test('ttsHighlightBestEffort swallows timeout and errors', () async {
       fake.onCallAsync = (_) => Completer<EpubJavaScriptResult>().future;
 
