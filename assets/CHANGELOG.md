@@ -1,4 +1,6 @@
 ## 1.15.0
+- Improve(ui): Keep the same navigation buttons and gestures across advanced and standard materials. The lifted lens refracts icons and the background separately
+- Improve(ui): Add glass lenses that stretch and spring back on the floating bottom bar, switches, sliders and segmented controls. Drag across tabs and release to switch pages
 - Feat(ui): Enable advanced glass material by default with independent material, e-ink and motion controls; default component corner radius to 32 with persistent adjustment and reset
 - Feat(appearance): Adjust and reset the stroke width of Anx vector icons across the app, including new settings and reading toolbar icons
 - Feat(ui): Use Anx dialogs, sheets, swipe actions and loading states across the reader, with live style values, half-star ratings and an adaptive excerpt preview
@@ -99,6 +101,8 @@
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
+- Improve(ui): 高级材质和标准材质共用同一套底栏按钮与手势，玻璃透镜抬起时分别折射图标文字和背景
+- Improve(ui): 高级材质下的悬浮底栏、开关、滑块和分段控件新增玻璃透镜，随拖动拉伸、收拢并回弹。横拖底栏后松手切换页面
 - Feat(ui): 默认开启高级玻璃材质，独立控制材质、墨水屏及动效；组件圆角默认 32，调整后持续生效并支持重置，保留已有自定义值
 - Feat(appearance): 支持统一调节及重置 Anx 矢量图标线宽，新增设置分类和阅读工具栏自绘图标
 - Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度

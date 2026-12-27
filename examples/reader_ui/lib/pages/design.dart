@@ -10,9 +10,15 @@ enum PreviewSheet { book, design, tags, more, about, importBook }
 
 /// This state belongs to a single preview route. No storage or services.
 class PreviewData extends ChangeNotifier {
-  PreviewData(this.original, {required this.ink, required this.dark})
-    : seed = original;
+  PreviewData(
+    this.original, {
+    required this.ink,
+    required this.dark,
+    required this.initialRadius,
+  }) : radius = initialRadius,
+       seed = original;
   final Color original;
+  final int initialRadius;
   StudyStyle? study;
   bool customSeed = false, customRadius = false;
   void selectStyle(StudyStyle next) {
@@ -25,7 +31,7 @@ class PreviewData extends ChangeNotifier {
   Color seed;
   bool ink, dark;
   bool motion = true, authors = true, progress = true, grid = true;
-  int radius = 20, density = 1, fontSize = 18, goal = 45;
+  int radius, density = 1, fontSize = 18, goal = 45;
   bool sync = false, narration = true, assistant = true;
   bool followSystem = true, ascending = false;
   int sort = 2;
@@ -48,7 +54,7 @@ class PreviewData extends ChangeNotifier {
   void resetStyle() => change(() {
     customSeed = customRadius = false;
     seed = study?.seed ?? original;
-    radius = study?.radius ?? 20;
+    radius = study?.radius ?? initialRadius;
     density = 1;
   });
 }

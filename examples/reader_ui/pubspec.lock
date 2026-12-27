@@ -152,6 +152,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.1.1"
+  liquid_glass_shader:
+    dependency: "direct main"
+    description:
+      name: liquid_glass_shader
+      sha256: "5dd80481c782333651c3d55ce3255bf0331cba8062012e34f8e147d815d4fbe3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.1"
   matcher:
     dependency: transitive
     description:
@@ -318,5 +326,5 @@ packages:
     source: hosted
     version: "6.6.1"
 sdks:
-  dart: ">=3.11.0-0 <4.0.0"
-  flutter: ">=3.35.0"
+  dart: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"

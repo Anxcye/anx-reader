@@ -12,6 +12,7 @@ dependencies:
     sdk: flutter
   intl: any
   iconsx_plus: ^1.0.1
+  liquid_glass_shader: ^0.4.1
 
 dev_dependencies:
   flutter_test:
@@ -23,6 +24,8 @@ flutter:
   generate: true
   shaders:
     - shaders/lens.frag
+    - shaders/lens_content_warp.frag
+    - shaders/lens_backdrop.frag
   assets:
     - assets/licenses/
   fonts:

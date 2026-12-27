@@ -122,6 +122,9 @@ class DeveloperOptionsPage extends StatelessWidget {
                     CupertinoPageRoute<void>(
                       builder: (_) => ReaderPagesPreview(
                         ink: Prefs().eInkMode,
+                        highMaterial: Prefs().componentHighMaterial,
+                        motion: Prefs().componentMotion,
+                        initialRadius: Prefs().componentRadius.round(),
                         seedColor: color,
                       ),
                     ),

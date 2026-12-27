@@ -14,9 +14,10 @@ class ShelfPage extends StatefulWidget {
     required this.openBook,
     required this.show,
     required this.active,
+    this.floatingBar = false,
     super.key,
   });
-  final bool active;
+  final bool active, floatingBar;
   final ValueChanged<int> openBook;
   final ValueChanged<PreviewSheet> show;
   @override
@@ -419,7 +420,7 @@ class _ShelfPageState extends State<ShelfPage> {
                         d.margin - 8,
                         0,
                         d.margin - 8,
-                        s.luminous ? 90 : 0,
+                        widget.floatingBar ? 90 : 0,
                       ),
                       itemExtent: 94,
                       children: tiles,

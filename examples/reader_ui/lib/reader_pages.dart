@@ -22,11 +22,15 @@ class ReaderPagesPreview extends StatefulWidget {
     this.seedColor = const Color(0xff147560),
     this.ink = false,
     this.compareStyles = false,
+    this.highMaterial = true,
+    this.initialRadius = 20,
     this.motion = true,
-  }) : assert(compareStyles || initialPage != ReaderPage.controls);
+  }) : assert(initialRadius >= 0 && initialRadius <= 32),
+       assert(compareStyles || initialPage != ReaderPage.controls);
   final Color seedColor;
   final ReaderPage initialPage;
-  final bool ink, compareStyles, motion;
+  final bool ink, compareStyles, motion, highMaterial;
+  final int initialRadius;
   @override
   State<ReaderPagesPreview> createState() => _ReaderPagesPreviewState();
 }
@@ -71,6 +75,7 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
       widget.seedColor,
       ink: widget.ink,
       dark: Theme.of(context).brightness == Brightness.dark,
+      initialRadius: widget.initialRadius,
     );
     data.followSystem = dark == data.dark;
     data.motion = widget.motion;
@@ -139,7 +144,8 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
         builder: (context, _) => AnxTheme(
           display: data.ink
               ? Display.ink
-              : data.study == StudyStyle.light
+              : data.study == StudyStyle.light ||
+                    (data.study == null && widget.highMaterial)
               ? Display.liquid
               : Display.soft,
           study: data.study,
@@ -159,6 +165,7 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
     final showBottom = MediaQuery.viewInsetsOf(context).bottom == 0;
     final wide =
         !widget.compareStyles && MediaQuery.sizeOf(context).width > 600;
+    final floating = !wide && s.liquid;
     final margin = data.margin;
     final title = [
       l.library,
@@ -239,6 +246,7 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
           ShelfPage(
             openBook: details,
             show: show,
+            floatingBar: floating && showBottom,
             active: page == ReaderPage.shelf && !modal,
           ),
           StatisticsPage(openBook: details),
@@ -277,13 +285,13 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
                                 child: Column(
                                   children: [
                                     header,
-                                    if (widget.compareStyles)
+                                    if (widget.compareStyles || floating)
                                       Expanded(
                                         child: Stack(
                                           fit: StackFit.expand,
                                           children: [
                                             Positioned.fill(
-                                              bottom: showBottom && !s.luminous
+                                              bottom: showBottom && !floating
                                                   ? 69
                                                   : 0,
                                               child: body,
@@ -293,7 +301,9 @@ class _ReaderPagesPreviewState extends State<ReaderPagesPreview>
                                                 start: 0,
                                                 end: 0,
                                                 bottom: 0,
-                                                child: nav,
+                                                child: widget.compareStyles
+                                                    ? nav
+                                                    : Center(child: nav),
                                               ),
                                           ],
                                         ),
@@ -446,10 +456,13 @@ class _Destinations extends StatelessWidget {
         ),
       );
     }
+    final liquid = AnxTheme.of(context).liquid;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+      padding: liquid
+          ? const EdgeInsets.fromLTRB(10, 8, 10, 12)
+          : const EdgeInsets.fromLTRB(18, 8, 18, 12),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: BoxConstraints(maxWidth: liquid ? 330 : 460),
         child: bar,
       ),
     );

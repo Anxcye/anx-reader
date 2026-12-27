@@ -4,6 +4,7 @@ import 'reader_pages.dart';
 import 'line_icon_gallery.dart';
 import 'l10n/generated/strings.dart';
 import 'preview.dart';
+import 'widgets/theme.dart' show AnxTheme;
 
 void main() {
   final mode = Uri.base.queryParameters['mode'];
@@ -14,6 +15,8 @@ void main() {
     'study' => ReaderPagesPreview(compareStyles: true, ink: ink),
     'layout' || 'shelf' || 'settings' || 'stats' => ReaderPagesPreview(
       ink: ink,
+      highMaterial: mode != 'soft',
+      initialRadius: AnxTheme.defaultCornerRadius.round(),
       initialPage: switch (page) {
         'stats' => ReaderPage.statistics,
         'settings' => ReaderPage.settings,

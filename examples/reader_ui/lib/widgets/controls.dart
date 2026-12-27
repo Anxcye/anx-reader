@@ -1,4 +1,5 @@
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart'
+    show DragStartBehavior, DeviceGestureSettings;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -7,6 +8,7 @@ import 'number.dart';
 
 import 'theme.dart';
 import 'lens.dart';
+import 'liquid.dart';
 
 /// One activation path for keyboard, touch, mouse and assistive technology.
 class AnxPress extends StatefulWidget {
@@ -17,6 +19,7 @@ class AnxPress extends StatefulWidget {
     this.toggled,
     this.selected,
     this.radius = 12,
+    this.animatePress = true,
     super.key,
   });
 
@@ -26,6 +29,7 @@ class AnxPress extends StatefulWidget {
   final bool? toggled;
   final bool? selected;
   final double radius;
+  final bool animatePress;
 
   @override
   State<AnxPress> createState() => _AnxPressState();
@@ -97,6 +101,7 @@ class _AnxPressState extends State<AnxPress>
   Widget build(BuildContext context) {
     final style = AnxTheme.of(context);
     final enabled = widget.onTap != null;
+    final animate = style.motion && widget.animatePress && enabled;
     return Semantics(
       label: widget.label,
       enabled: enabled,
@@ -119,7 +124,7 @@ class _AnxPressState extends State<AnxPress>
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              if (style.motion) {
+              if (animate) {
                 _press();
                 _release();
               }
@@ -129,13 +134,13 @@ class _AnxPressState extends State<AnxPress>
           ),
         },
         child: Listener(
-          onPointerDown: enabled && style.motion
+          onPointerDown: animate
               ? (e) {
                   if (style.liquid) light(e);
                   _press();
                 }
               : null,
-          onPointerMove: enabled && style.motion && style.liquid
+          onPointerMove: animate && style.liquid
               ? (e) {
                   if (down) light(e);
                 }
@@ -149,9 +154,7 @@ class _AnxPressState extends State<AnxPress>
             child: AnimatedBuilder(
               animation: _pressure ?? const AlwaysStoppedAnimation(0.0),
               builder: (context, _) {
-                final t = style.motion && enabled
-                    ? _pressure?.value ?? 0.0
-                    : 0.0;
+                final t = animate ? _pressure?.value ?? 0.0 : 0.0;
                 return Transform.scale(
                   scale: 1 - t * (style.liquid ? .051 : .036),
                   child: DecoratedBox(
@@ -318,6 +321,7 @@ class AnxSwitch extends StatelessWidget {
     return AnxPress(
       label: label,
       toggled: value,
+      animatePress: !s.liquid || s.study != null,
       onTap: onChanged == null ? null : () => onChanged!(!value),
       radius: 23,
       child: SizedBox(
@@ -353,10 +357,25 @@ class _SwitchTrack extends StatefulWidget {
 }
 
 class _SwitchTrackState extends State<_SwitchTrack> {
+  static const travel = 53 - 28 - 6.6;
   double? drag;
+  bool pressed = false;
 
   void cancel() {
-    if (drag != null) setState(() => drag = null);
+    if (drag == null && !pressed) return;
+    setState(() {
+      drag = null;
+      pressed = false;
+    });
+  }
+
+  @override
+  void didUpdateWidget(_SwitchTrack old) {
+    super.didUpdateWidget(old);
+    if (widget.onChanged == null) {
+      drag = null;
+      pressed = false;
+    }
   }
 
   @override
@@ -366,82 +385,154 @@ class _SwitchTrackState extends State<_SwitchTrack> {
     final enabled = widget.onChanged != null;
     final direction = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
     final resting = value ? 1.0 : 0.0;
-    final compact = s.study != null;
-    return GestureDetector(
-      dragStartBehavior: DragStartBehavior.down,
-      onHorizontalDragStart: !enabled ? null : (_) => drag = resting,
-      onHorizontalDragUpdate: !enabled
-          ? null
-          : (e) {
-              drag = ((drag ?? resting) + direction * e.delta.dx / 22).clamp(
-                0,
-                1,
-              );
-              if (s.motion) setState(() {});
-            },
-      onHorizontalDragCancel: cancel,
-      onHorizontalDragEnd: !enabled
-          ? null
-          : (e) {
-              final velocity = direction * (e.primaryVelocity ?? 0);
-              final next = velocity.abs() >= 380
-                  ? velocity > 0
-                  : (drag ?? resting) >= .5;
-              cancel();
-              if (next != value) widget.onChanged!(next);
-            },
-      child: AnxTween(
-        s.motion && enabled ? drag ?? resting : resting,
-        (t) => Container(
-          width: compact ? 44 : 53,
-          height: compact ? 25 : 31,
-          padding: const EdgeInsets.all(3.3),
-          alignment: AlignmentDirectional(2 * t - 1, 0),
-          decoration: BoxDecoration(
-            color: Color.lerp(
-              s.ink
-                  ? s.panel
-                  : s.liquid
-                  ? const Color(0x43212f59)
-                  : s.track,
-              s.accent,
-              t,
-            ),
-            borderRadius: compact
-                ? BorderRadius.circular(16)
-                : s.corners(22, scale: .8),
-            border: s.ink ? Border.all(color: s.text, width: 1.4) : null,
-          ),
-          child: SizedBox(
-            width: (compact ? 18.4 : 28) + (s.liquid ? 26 : 12) * t * (1 - t),
-            height: compact ? 18.4 : 24.4,
-            child: s.liquid
-                ? const AnxSurface(
-                    finish: Finish.handle,
-                    child: SizedBox.expand(),
-                  )
-                : DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: compact
-                          ? BorderRadius.circular(12)
-                          : s.corners(18, scale: .63),
-                      color: s.ink && !value ? s.text : const Color(0xffffffff),
-                      boxShadow: s.ink
-                          ? null
-                          : const [
-                              BoxShadow(
-                                color: Color(0x27344862),
-                                blurRadius: 3,
-                                offset: Offset(0, 1),
-                              ),
-                            ],
-                    ),
-                  ),
-          ),
-        ),
-
-        ms: drag == null ? 270 : 0,
+    final liquid = s.liquid && s.study == null;
+    final track = Listener(
+      onPointerCancel: (_) => cancel(),
+      child: GestureDetector(
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragDown: enabled && liquid
+            ? (_) => setState(() => pressed = true)
+            : null,
+        onHorizontalDragStart: !enabled ? null : (_) => drag = resting,
+        onHorizontalDragUpdate: !enabled
+            ? null
+            : (e) {
+                if (drag == null) return;
+                drag = (drag! + direction * e.delta.dx / (liquid ? travel : 22))
+                    .clamp(0, 1);
+                if (liquid || s.motion) setState(() {});
+              },
+        onHorizontalDragCancel: cancel,
+        onHorizontalDragEnd: !enabled
+            ? null
+            : (e) {
+                if (drag == null) return;
+                final velocity = direction * (e.primaryVelocity ?? 0);
+                final next = velocity.abs() >= 380
+                    ? velocity > 0
+                    : (drag ?? resting) >= .5;
+                cancel();
+                if (next != value) widget.onChanged!(next);
+              },
+        child: liquid
+            ? liquidTrack(s, resting, direction)
+            : regularTrack(s, resting),
       ),
+    );
+    if (!liquid) return track;
+    // The thumb travels only 18.4 logical pixels. The default touch slop
+    // would consume nearly the entire drag before showing any movement.
+    return MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 6)),
+      child: track,
+    );
+  }
+
+  Widget liquidTrack(AnxTheme s, double resting, int direction) => LiquidMotion(
+    position: drag ?? resting,
+    unitWidth: travel,
+    pressed: pressed,
+    tracking: drag != null,
+    builder: (motion) {
+      final value = motion.position;
+      final lift = motion.lift;
+      final stretch = motion.stretch;
+      final t = value.clamp(0.0, 1.0);
+      final width = 28 * (1 + .42 * lift + stretch);
+      final height = 24.4 * (1 + .40 * lift - .3 * stretch);
+      return SizedBox(
+        width: 53,
+        height: 31,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                    s.dark ? s.track : const Color(0x43212f59),
+                    s.accent,
+                    t,
+                  ),
+                  borderRadius: s.corners(22, scale: .8),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              start: 17.3 + value * travel - width / 2,
+              top: (31 - height) / 2,
+              width: width,
+              height: height,
+              child: LiquidLens(
+                radius: s.corners(20, scale: .68),
+                base: const Color(0xffffffff),
+                lift: lift,
+                light: direction * (2 * t - 1),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget regularTrack(AnxTheme s, double resting) {
+    final compact = s.study != null;
+    final enabled = widget.onChanged != null;
+    final value = widget.value;
+    return AnxTween(
+      s.motion && enabled ? drag ?? resting : resting,
+      (t) => Container(
+        width: compact ? 44 : 53,
+        height: compact ? 25 : 31,
+        padding: const EdgeInsets.all(3.3),
+        alignment: AlignmentDirectional(2 * t - 1, 0),
+        decoration: BoxDecoration(
+          color: Color.lerp(
+            s.ink
+                ? s.panel
+                : s.liquid
+                ? const Color(0x43212f59)
+                : s.track,
+            s.accent,
+            t,
+          ),
+          borderRadius: compact
+              ? BorderRadius.circular(16)
+              : s.corners(22, scale: .8),
+          border: s.ink ? Border.all(color: s.text, width: 1.4) : null,
+        ),
+        child: SizedBox(
+          width: (compact ? 18.4 : 28) + (s.liquid ? 26 : 12) * t * (1 - t),
+          height: compact ? 18.4 : 24.4,
+          child: s.liquid
+              ? const AnxSurface(
+                  finish: Finish.handle,
+                  child: SizedBox.expand(),
+                )
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: compact
+                        ? BorderRadius.circular(12)
+                        : s.corners(18, scale: .63),
+                    color: s.ink && !value ? s.text : const Color(0xffffffff),
+                    boxShadow: s.ink
+                        ? null
+                        : const [
+                            BoxShadow(
+                              color: Color(0x27344862),
+                              blurRadius: 3,
+                              offset: Offset(0, 1),
+                            ),
+                          ],
+                  ),
+                ),
+        ),
+      ),
+
+      ms: drag == null ? 270 : 0,
     );
   }
 }
@@ -462,9 +553,44 @@ class AnxSegments extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
-    Color color(int index) => index != selected
-        ? (s.liquid ? s.text : s.secondary)
-        : (s.ink && !s.paper ? s.panel : s.accent);
+    final liquid = s.liquid && s.study == null;
+    final flat = s.paper || s.airy;
+    Widget item(int i, double strength) {
+      final option = options[i];
+      final color = liquid
+          ? Color.lerp(s.text, s.accent, strength)!
+          : i != selected
+          ? (s.liquid ? s.text : s.secondary)
+          : (s.ink && !s.paper ? s.panel : s.accent);
+      return AnxPress(
+        label: option.label,
+        selected: selected == i,
+        animatePress: !liquid,
+        onTap: () => onChanged(i),
+        radius: 24,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: IconTheme(
+              data: IconThemeData(color: color, size: 19),
+              child: DefaultTextStyle(
+                style: type(14, color: color, weight: flat ? 610 : 500),
+                child: option.child,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (liquid) {
+      return LiquidSelector(
+        selected: selected,
+        count: options.length,
+        onChanged: onChanged,
+        itemBuilder: (i, strength, _) => item(i, strength),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -479,7 +605,6 @@ class AnxSegments extends StatelessWidget {
           if (next != selected) onChanged(next);
         }
 
-        final flat = s.paper || s.airy;
         final indicator = flat
             ? DecoratedBox(
                 decoration: BoxDecoration(
@@ -513,31 +638,8 @@ class AnxSegments extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (i, option) in options.indexed)
-                  Expanded(
-                    child: AnxPress(
-                      label: option.label,
-                      selected: selected == i,
-                      onTap: () => onChanged(i),
-                      radius: 24,
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: IconTheme(
-                            data: IconThemeData(color: color(i), size: 19),
-                            child: DefaultTextStyle(
-                              style: type(
-                                14,
-                                color: color(i),
-                                weight: flat ? 610 : 500,
-                              ),
-                              child: option.child,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                for (var i = 0; i < options.length; i++)
+                  Expanded(child: item(i, i == selected ? 1 : 0)),
               ],
             ),
           ],

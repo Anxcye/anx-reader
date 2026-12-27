@@ -4,6 +4,7 @@ import 'package:anx_reader_ui/l10n/generated/strings.dart';
 import 'package:anx_reader_ui/pages/design.dart';
 import 'package:anx_reader_ui/pages/shelf.dart';
 import 'package:anx_reader_ui/reader_pages.dart';
+import 'package:anx_reader_ui/widgets/liquid.dart';
 import 'package:anx_reader_ui/widgets/theme.dart' show readableAccent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +38,8 @@ Future<void> demo(
   bool rtl = false,
   bool reduced = false,
   bool compareStyles = false,
+  bool highMaterial = true,
+  int initialRadius = 20,
   ReaderPage initial = ReaderPage.shelf,
 }) async {
   t.view.devicePixelRatio = 1;
@@ -51,6 +54,8 @@ Future<void> demo(
       home: ReaderPagesPreview(
         ink: ink,
         initialPage: initial,
+        highMaterial: highMaterial,
+        initialRadius: initialRadius,
         compareStyles: compareStyles,
       ),
       builder: (context, child) => Directionality(
@@ -75,6 +80,66 @@ void main() {
       'AnxSans',
     )..addFont(rootBundle.load('assets/Sans.ttf'))).load(),
   );
+
+  testWidgets(
+    'advanced preview floats above the shelf and keeps both edges on screen',
+    (t) async {
+      await demo(t, width: 320, initialRadius: 32);
+      final nav = find.byType(AnxNavigation);
+      final lens = find.byWidgetPredicate(
+        (w) => w is LiquidLens && w.kind == LensKind.tab,
+      );
+      expect(theme(t).liquid, isTrue);
+      expect(theme(t).cornerRadius, 32);
+      expect(t.getSize(nav).width, 300);
+      expect(
+        t.getRect(find.byType(BookshelfGrid)).overlaps(t.getRect(nav)),
+        isTrue,
+      );
+      final finger = await t.startGesture(
+        t.getCenter(find.byKey(const ValueKey('tab-shelf'))),
+      );
+      await t.pumpAndSettle();
+      expect(t.getRect(lens).left, greaterThan(0));
+      for (final direction in [1, -1]) {
+        await finger.moveBy(Offset(direction * 400, 0));
+        await t.pumpAndSettle();
+        final rect = t.getRect(lens);
+        expect(rect.left, greaterThan(0));
+        expect(rect.right, lessThan(320));
+        expect(t.widget<AnxNavigation>(nav).current, 0);
+      }
+      await finger.cancel();
+      await t.pumpAndSettle();
+      await tab(t, 'settings');
+      expect(t.widget<AnxNavigation>(nav).current, 2);
+      await press(t, 'Page style');
+      await press(t, 'Reset appearance');
+      expect(data(t).radius, 32);
+    },
+  );
+
+  testWidgets('standard and ink previews keep the bar below the shelf', (
+    t,
+  ) async {
+    for (final ink in [false, true]) {
+      await demo(t, width: 320, ink: ink, highMaterial: ink);
+      expect(theme(t).display, ink ? Display.ink : Display.soft);
+      expect(
+        t
+            .getRect(find.byType(BookshelfGrid))
+            .overlaps(t.getRect(find.byType(AnxNavigation))),
+        isFalse,
+      );
+      expect(find.byType(LiquidSelector), findsOneWidget);
+      expect(
+        t.widget<LiquidSelector>(find.byType(LiquidSelector)).programs,
+        isNull,
+      );
+      expect(find.byType(LiquidLens), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
 
   testWidgets(
     'Style comparison keeps filters, book edits and preferences in one session',

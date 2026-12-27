@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'theme.dart';
 import 'lens.dart';
+import 'liquid.dart';
 import 'controls.dart';
 import '../l10n/generated/strings.dart';
 
@@ -73,7 +74,7 @@ class AnxContinuousSlider extends StatefulWidget {
 }
 
 class _AnxSliderState extends State<AnxContinuousSlider> {
-  bool dragging = false, focused = false;
+  bool dragging = false, focused = false, pressed = false;
   double? pending, startValue;
   double get range => widget.max - widget.min;
   double fraction(double v) => ((v - widget.min) / range).clamp(0, 1);
@@ -124,12 +125,140 @@ class _AnxSliderState extends State<AnxContinuousSlider> {
     widget.onChangeEnd?.call(next);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final s = AnxTheme.of(context);
+  Widget track(AnxTheme s, double width, double diameter) {
+    final liquid = s.liquid && s.study == null;
+    final index = widget.value;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final hasBackdrop =
         s.liquid &&
         context.dependOnInheritedWidgetOfExactType<AnxBackdrop>() != null;
+
+    Widget handle(double t, double position, [double stretch = 0]) {
+      final x = position.clamp(0.0, 1.0) * width;
+      final thumbWidth = diameter * (1 + .38 * t + stretch);
+      final thickness = s.ink || s.paper
+          ? 2.0
+          : s.study != null
+          ? 4.0
+          : 8.0;
+      final rail = s.corners(12);
+      return Stack(
+        alignment: AlignmentDirectional.centerStart,
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            height: thickness,
+            decoration: BoxDecoration(
+              borderRadius: rail,
+              color: hasBackdrop ? const Color(0x88ffffff) : s.track,
+            ),
+          ),
+          Container(
+            height: s.ink ? 6 : thickness,
+            width: x + diameter / 2,
+            decoration: BoxDecoration(color: s.accent, borderRadius: rail),
+          ),
+          if (liquid)
+            PositionedDirectional(
+              start: x + (diameter - thumbWidth) / 2,
+              width: thumbWidth,
+              height: 26 * (1 + .44 * t - stretch * .34),
+              child: LiquidLens(
+                radius: s.corners(22, scale: .68),
+                base: s.panel,
+                lift: t,
+                light: (rtl ? -1 : 1) * (2 * position - 1),
+                child: Center(
+                  child: Container(
+                    width: 3,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: s.accent.withValues(alpha: 1 - t.clamp(0.0, 1.0)),
+                      borderRadius: s.corners(2),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            PositionedDirectional(
+              start: x,
+              child: Transform.scale(
+                scale: 1 + t * (s.liquid ? .2 : .08),
+                child: LensTouch(
+                  t,
+                  Offset(2 * position - 1, 0),
+                  child: SizedBox(
+                    width: diameter,
+                    height: s.study == null ? 26 : diameter,
+                    child: s.study != null
+                        ? DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: s.airy ? s.accent : s.panel,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: s.accent,
+                                width: s.paper ? 2 : 1.4,
+                              ),
+                              boxShadow: s.ink || s.paper
+                                  ? null
+                                  : [
+                                      BoxShadow(
+                                        color: s.text.withValues(alpha: .16),
+                                        blurRadius: 7,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                            ),
+                          )
+                        : AnxSurface(
+                            finish: Finish.handle,
+                            child: Center(
+                              child: Container(
+                                width: 3,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: s.ink ? s.text : s.accent,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return liquid
+        ? LiquidMotion(
+            position: fraction(pending ?? index),
+            unitWidth: width,
+            pressed: pressed || dragging || focused,
+            tracking: dragging,
+            pulseOnChange: false,
+            builder: (motion) =>
+                handle(motion.lift, motion.position, motion.stretch),
+          )
+        : AnxTween(
+            dragging || focused ? 1 : 0,
+            (t) => dragging
+                ? handle(t, fraction(pending ?? index))
+                : AnxTween(
+                    fraction(index),
+                    (position) => handle(t, position),
+                    ms: 155,
+                  ),
+            ms: 125,
+          );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AnxTheme.of(context);
+    final liquid = s.liquid && s.study == null;
     final index = widget.value;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final step = 1 / (widget.divisions ?? 100);
@@ -232,96 +361,11 @@ class _AnxSliderState extends State<AnxContinuousSlider> {
                       if (!s.ink) change(next);
                     }
 
-                    Widget handle(double t, double position) {
-                      final x = position * width;
-                      final thickness = s.ink || s.paper
-                          ? 2.0
-                          : s.study != null
-                          ? 4.0
-                          : 8.0;
-                      final rail = s.corners(12);
-                      return Stack(
-                        alignment: AlignmentDirectional.centerStart,
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            height: thickness,
-                            decoration: BoxDecoration(
-                              borderRadius: rail,
-                              color: hasBackdrop
-                                  ? const Color(0x88ffffff)
-                                  : s.track,
-                            ),
-                          ),
-                          Container(
-                            height: s.ink ? 6 : thickness,
-                            width: x + diameter / 2,
-                            decoration: BoxDecoration(
-                              color: s.accent,
-                              borderRadius: rail,
-                            ),
-                          ),
-                          PositionedDirectional(
-                            start: x,
-                            child: Transform.scale(
-                              scale: 1 + t * (s.liquid ? .2 : .08),
-                              child: LensTouch(
-                                t,
-                                Offset(2 * position - 1, 0),
-                                child: SizedBox(
-                                  width: diameter,
-                                  height: s.study == null ? 26 : diameter,
-                                  child: s.study != null
-                                      ? DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color: s.airy ? s.accent : s.panel,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: s.accent,
-                                              width: s.paper ? 2 : 1.4,
-                                            ),
-                                            boxShadow: s.ink || s.paper
-                                                ? null
-                                                : [
-                                                    BoxShadow(
-                                                      color: s.text.withValues(
-                                                        alpha: .16,
-                                                      ),
-                                                      blurRadius: 7,
-                                                      offset: const Offset(
-                                                        0,
-                                                        2,
-                                                      ),
-                                                    ),
-                                                  ],
-                                          ),
-                                        )
-                                      : AnxSurface(
-                                          finish: Finish.handle,
-                                          child: Center(
-                                            child: Container(
-                                              width: 3,
-                                              height: 10,
-                                              decoration: BoxDecoration(
-                                                color: s.ink
-                                                    ? s.text
-                                                    : s.accent,
-                                                borderRadius:
-                                                    BorderRadius.circular(2),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-
                     void cancelDrag() {
-                      if (!dragging) return;
+                      if (!dragging) {
+                        if (pressed) setState(() => pressed = false);
+                        return;
+                      }
                       final start = startValue;
                       if (!s.ink && start != null && pending != start) {
                         widget.onChanged?.call(
@@ -331,7 +375,7 @@ class _AnxSliderState extends State<AnxContinuousSlider> {
                       setState(() {
                         pending = null;
                         startValue = null;
-                        dragging = false;
+                        dragging = pressed = false;
                       });
                       _dismissLater();
                     }
@@ -347,6 +391,9 @@ class _AnxSliderState extends State<AnxContinuousSlider> {
                           _show();
                           _dismissLater();
                         },
+                        onHorizontalDragDown: liquid
+                            ? (_) => setState(() => pressed = true)
+                            : null,
                         onHorizontalDragStart: (e) {
                           startValue = widget.value;
                           widget.onChangeStart?.call(widget.value);
@@ -366,22 +413,12 @@ class _AnxSliderState extends State<AnxContinuousSlider> {
                           setState(() {
                             pending = null;
                             startValue = null;
-                            dragging = false;
+                            dragging = pressed = false;
                           });
                           _dismissLater();
                         },
                         onHorizontalDragCancel: cancelDrag,
-                        child: AnxTween(
-                          dragging || focused ? 1 : 0,
-                          (t) => dragging
-                              ? handle(t, fraction(pending ?? index))
-                              : AnxTween(
-                                  fraction(index),
-                                  (position) => handle(t, position),
-                                  ms: 155,
-                                ),
-                          ms: 125,
-                        ),
+                        child: track(s, width, diameter),
                       ),
                     );
                   },
