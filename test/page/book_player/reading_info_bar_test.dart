@@ -102,8 +102,7 @@ void main() {
     await _unmount(tester);
   });
 
-  testWidgets('missing plugin hides battery and stops polling',
-      (tester) async {
+  testWidgets('missing plugin hides battery and stops polling', (tester) async {
     var calls = 0;
     _mock((call) async {
       calls++;
@@ -150,8 +149,8 @@ void main() {
       (tester) async {
     var calls = 0;
     _mock((call) async {
-      calls++;
-      throw StateError('UPower unavailable');
+      if (++calls == 1) throw StateError('UPower unavailable');
+      return 72;
     });
     await tester.pumpWidget(_reader());
     await tester.pump();
@@ -159,6 +158,35 @@ void main() {
     expect(_icon, findsNothing);
     expect(find.byType(MinuteClock), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 4, seconds: 59));
+    expect(calls, 1);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.text('72'), findsNWidgets(2));
+    await _unmount(tester);
+  });
+
+  testWidgets('explicit re-enable retries an unavailable battery plugin',
+      (tester) async {
+    var calls = 0;
+    _mock((_) async {
+      if (++calls == 1) throw MissingPluginException();
+      return 52;
+    });
+    await tester.pumpWidget(_reader());
+    await tester.pump();
+    expect(calls, 1);
+    await tester.pump(const Duration(minutes: 10));
+    expect(calls, 1);
+    await tester.pumpWidget(_reader(settings: _textOnly));
+    await tester.pumpWidget(_reader());
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.text('52'), findsNWidgets(2));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(calls, 3);
     await _unmount(tester);
   });
 
