@@ -72,24 +72,32 @@ class _ReadingInfoBarState extends State<ReadingInfoBar> {
     if (!widget._showBattery || _readingBattery) return;
     _readingBattery = true;
     int? nextLevel;
+    var shouldRetry = true;
     try {
       final level = await Battery().batteryLevel;
       if (level >= 0 && level <= 100) nextLevel = level;
+    } on MissingPluginException {
+      // This build does not supply a battery plugin; no need to keep polling.
+      shouldRetry = false;
     } on PlatformException {
       // Windows reports some devices without a battery the same way as a
       // failed native read. Hide this optional indicator and retry later.
-    } on MissingPluginException {
-      // This build does not supply a battery plugin.
+    } catch (_) {
+      // Other platforms can also fail with non-PlatformException errors when
+      // no battery is present (e.g. macOS returning a String causing TypeError,
+      // or Linux D-Bus/UPower errors). Hide this optional indicator safely.
     } finally {
       _readingBattery = false;
       if (mounted && widget._showBattery) {
         if (_batteryLevel != nextLevel) {
           setState(() => _batteryLevel = nextLevel);
         }
-        _batteryTimer = Timer(
-          nextLevel == null ? _unavailableRetryInterval : _refreshInterval,
-          _refreshBattery,
-        );
+        if (shouldRetry) {
+          _batteryTimer = Timer(
+            nextLevel == null ? _unavailableRetryInterval : _refreshInterval,
+            _refreshBattery,
+          );
+        }
       }
     }
   }

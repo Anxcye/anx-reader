@@ -102,7 +102,7 @@ void main() {
     await _unmount(tester);
   });
 
-  testWidgets('missing plugin hides battery without an uncaught error',
+  testWidgets('missing plugin hides battery and stops polling',
       (tester) async {
     var calls = 0;
     _mock((call) async {
@@ -112,7 +112,49 @@ void main() {
     await tester.pumpWidget(_reader());
     await tester.pump();
     await tester.pumpWidget(_reader(page: 3));
-    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(minutes: 6));
+    expect(calls, 1);
+    expect(_icon, findsNothing);
+    expect(find.byType(MinuteClock), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _unmount(tester);
+  });
+
+  testWidgets('macOS non-int battery response (TypeError) hides battery safely',
+      (tester) async {
+    var calls = 0;
+    _mock((call) async {
+      expect(call.method, 'getBatteryLevel');
+      calls++;
+      return 'Battery info unavailable';
+    });
+    await tester.pumpWidget(_reader());
+    await tester.pump();
+    expect(calls, 1);
+    expect(_icon, findsNothing);
+    expect(find.byType(MinuteClock), findsOneWidget);
+    expect(find.text('2/7'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pump(const Duration(minutes: 4, seconds: 59));
+    expect(calls, 1);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(calls, 2);
+    expect(_icon, findsNothing);
+    expect(tester.takeException(), isNull);
+    await _unmount(tester);
+  });
+
+  testWidgets('unexpected battery read error hides battery without crashing',
+      (tester) async {
+    var calls = 0;
+    _mock((call) async {
+      calls++;
+      throw StateError('UPower unavailable');
+    });
+    await tester.pumpWidget(_reader());
+    await tester.pump();
     expect(calls, 1);
     expect(_icon, findsNothing);
     expect(find.byType(MinuteClock), findsOneWidget);
