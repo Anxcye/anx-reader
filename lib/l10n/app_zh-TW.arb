@@ -920,5 +920,13 @@
   "externalDictionaryEudicEs": "西班牙語助手",
   "externalDictionaryTip": "點擊查詞時，將選中的文字交給已安裝的歐路家族詞典 App。Android 上嘗試浮窗查詞；若無法開啟詞典，則將文字複製到剪貼簿。",
   "contextMenuDictionary": "查詞典",
-  "externalDictionaryCopyFallback": "無法開啟詞典 App，文字已複製到剪貼簿。"
+  "externalDictionaryCopyFallback": "無法開啟詞典 App，文字已複製到剪貼簿。",
+  "imageViewerTitle": "圖片檢視器",
+  "imageViewerZoomIn": "放大",
+  "imageViewerZoomOut": "縮小",
+  "imageViewerRotateLeft": "向左旋轉",
+  "imageViewerRotateRight": "向右旋轉",
+  "imageViewerFit": "符合視窗",
+  "imageViewerGestures": "雙指縮放或旋轉，雙擊放大或重設",
+  "imageViewerError": "無法顯示此圖片"
 }

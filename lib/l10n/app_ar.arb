@@ -987,5 +987,13 @@
   "externalDictionaryEudicEs": "Spanish Assistant",
   "externalDictionaryTip": "يرسل النص المحدد إلى أحد تطبيقات عائلة Eudic المثبّتة عند النقر على القاموس. على Android، يُطلب البحث في نافذة عائمة؛ وإذا تعذّر فتح التطبيق، يُنسخ النص إلى الحافظة.",
   "contextMenuDictionary": "القاموس",
-  "externalDictionaryCopyFallback": "تعذّر فتح تطبيق القاموس. نُسخ النص إلى الحافظة."
+  "externalDictionaryCopyFallback": "تعذّر فتح تطبيق القاموس. نُسخ النص إلى الحافظة.",
+  "imageViewerTitle": "عارض الصور",
+  "imageViewerZoomIn": "تكبير",
+  "imageViewerZoomOut": "تصغير",
+  "imageViewerRotateLeft": "تدوير إلى اليسار",
+  "imageViewerRotateRight": "تدوير إلى اليمين",
+  "imageViewerFit": "ملاءمة النافذة",
+  "imageViewerGestures": "قرّب أو دوّر بإصبعين؛ انقر مرتين للتكبير أو إعادة الضبط",
+  "imageViewerError": "تعذّر عرض هذه الصورة"
 }

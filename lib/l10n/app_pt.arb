@@ -987,5 +987,13 @@
   "externalDictionaryEudicEs": "Spanish Assistant",
   "externalDictionaryTip": "Envia o texto selecionado a um aplicativo instalado da família Eudic ao tocar em Dicionário. No Android, é solicitada uma consulta em janela flutuante; se não for possível abrir o aplicativo, o texto será copiado para a área de transferência.",
   "contextMenuDictionary": "Dicionário",
-  "externalDictionaryCopyFallback": "Não foi possível abrir o aplicativo de dicionário. Texto copiado para a área de transferência."
+  "externalDictionaryCopyFallback": "Não foi possível abrir o aplicativo de dicionário. Texto copiado para a área de transferência.",
+  "imageViewerTitle": "Visualizador de imagens",
+  "imageViewerZoomIn": "Ampliar",
+  "imageViewerZoomOut": "Reduzir",
+  "imageViewerRotateLeft": "Girar à esquerda",
+  "imageViewerRotateRight": "Girar à direita",
+  "imageViewerFit": "Ajustar à janela",
+  "imageViewerGestures": "Use dois dedos para ampliar ou girar; toque duas vezes para ampliar ou redefinir",
+  "imageViewerError": "Não foi possível exibir esta imagem"
 }

@@ -891,5 +891,13 @@
   "aiModelSwitchTitle": "換模型",
   "aiModelEnterManually": "輸入模型名",
   "aiModelOrSelectBelow": "或選下列：",
-  "aiChatFontSize": "字大小"
+  "aiChatFontSize": "字大小",
+  "imageViewerTitle": "圖觀",
+  "imageViewerZoomIn": "放大",
+  "imageViewerZoomOut": "縮小",
+  "imageViewerRotateLeft": "左旋",
+  "imageViewerRotateRight": "右旋",
+  "imageViewerFit": "適窗",
+  "imageViewerGestures": "雙指縮放旋轉，雙擊放大或復原",
+  "imageViewerError": "此圖不能顯示"
 }
