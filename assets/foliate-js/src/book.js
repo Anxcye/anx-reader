@@ -1433,8 +1433,9 @@ class Reader {
     view.addEventListener('create-overlay', e => {
       const { index } = e.detail
       const list = this.annotations.get(index)
-      if (list) for (const annotation of list)
-        this.view.addAnnotation(annotation)
+      if (list) for (const annotation of list) {
+        if (annotation.type !== 'bookmark') this.#drawAnnotation(annotation)
+      }
       
       // Apply code highlighting to newly created overlay content
       if (style && style.codeHighlightTheme && style.codeHighlightTheme !== 'off') {
@@ -1493,7 +1494,7 @@ class Reader {
   }
 
   renderAnnotation(annotations) {
-    const annos = annotations ?? allAnnotations ?? []
+    const annos = annotations ?? (typeof allAnnotations === 'undefined' ? [] : allAnnotations)
     for (const anno of annos) {
       const { value, type, color, note } = anno
       const annotation = {
@@ -1555,9 +1556,15 @@ class Reader {
         }
       }
     } else {
-      this.view.addAnnotation(annotation)
+      this.#drawAnnotation(annotation)
     }
+  }
 
+  #drawAnnotation(annotation, remove = false) {
+    // An imported or outdated CFI can resolve to a real section but fail
+    // when converted to a text range. Do not reject the whole annotation batch.
+    Promise.resolve(this.view.addAnnotation(annotation, remove)).catch(error =>
+      console.warn('Unable to draw annotation', error))
   }
 
   #checkCurrentPageBookmark() {
@@ -1619,7 +1626,7 @@ class Reader {
 
     this.annotationsByValue.delete(value)
 
-    if (annotation.type !== 'bookmark') this.view.addAnnotation(annotation, true)
+    if (annotation.type !== 'bookmark') this.#drawAnnotation(annotation, true)
 
     if (annotation.type === 'bookmark' && this.#checkBookmark(annotation)) {
       // Preserve the exact CFI being removed even when another bookmark is
@@ -2249,26 +2256,35 @@ window.ttsHighlightByCfi = cfi => {
   return reader.view.tts.highlightCfi(cfi)
 }
 
+// A renderer can decline a chapter turn at the ends of a book or while
+// another turn is locked. Do not recurse forever past the last section.
+const ttsSectionIndex = () => reader.view.renderer.getContents()[0]?.index
 window.ttsNextSection = async () => {
+  const before = ttsSectionIndex()
   await nextSection()
+  const after = ttsSectionIndex()
+  if (after == null || before === after) return ''
   initTts()
   return ttsNext()
 }
 
 window.ttsPrevSection = async (last) => {
+  const before = ttsSectionIndex()
   await prevSection()
+  const after = ttsSectionIndex()
+  if (after == null || before === after) return ''
   initTts()
-  return last ? reader.view.tts.end() : ttsNext()
+  return last ? reader.view.tts?.end() ?? '' : ttsNext()
 }
 
 window.ttsNext = async () => {
-  const result = reader.view.tts.next(true)
+  const result = reader.view.tts?.next(true)
   if (result) return result
   return await ttsNextSection()
 }
 
 window.ttsPrev = () => {
-  const result = reader.view.tts.prev(true)
+  const result = reader.view.tts?.prev(true)
   if (result) return result
   return ttsPrevSection(true)
 }

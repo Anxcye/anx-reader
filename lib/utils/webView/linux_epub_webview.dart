@@ -43,7 +43,7 @@ class LinuxEpubWebViewController
   final cef.WebViewController _controller;
   final void Function(EpubWebViewController controller, Uri? url)? onLoadStop;
   final void Function(int level, String message, String source, int line)?
-  onConsoleMessage;
+      onConsoleMessage;
   final Map<String, EpubJavaScriptHandler> _handlers = {};
   final Map<String, _PendingReaderCall> _asyncCalls = {};
   int _nextAsyncCallId = 0;
@@ -93,10 +93,10 @@ class LinuxEpubWebViewController
   }
 
   Widget get widget => ValueListenableBuilder<bool>(
-    valueListenable: _controller,
-    builder: (context, ready, child) =>
-        ready ? _controller.webviewWidget : _controller.loadingWidget,
-  );
+        valueListenable: _controller,
+        builder: (context, ready, child) =>
+            ready ? _controller.webviewWidget : _controller.loadingWidget,
+      );
 
   Future<void> dispose() async {
     if (_disposed) return;
@@ -122,25 +122,28 @@ class LinuxEpubWebViewController
 
   @override
   Future<dynamic> evaluate(String source) {
-    if (_disposed)
+    if (_disposed) {
       return Future.error(StateError('Reader controller disposed'));
+    }
     return _controller.evaluateJavascript(source);
   }
 
   @override
   Future<void> execute(String source) {
-    if (_disposed)
+    if (_disposed) {
       return Future.error(StateError('Reader controller disposed'));
+    }
     return _controller.executeJavaScript(source);
   }
 
   @override
   Future<EpubJavaScriptResult> callAsyncJavaScript({
     required String functionBody,
-  }) => callAsyncJavaScriptBounded(
-    functionBody: functionBody,
-    timeout: const Duration(seconds: 15),
-  );
+  }) =>
+      callAsyncJavaScriptBounded(
+        functionBody: functionBody,
+        timeout: const Duration(seconds: 15),
+      );
 
   @override
   Future<EpubJavaScriptResult> callAsyncJavaScriptBounded({
@@ -160,8 +163,7 @@ class LinuxEpubWebViewController
     });
     _asyncCalls[id] = _PendingReaderCall(completer, timer);
 
-    final script =
-        '''
+    final script = '''
       (() => {
         Promise.resolve((async () => {
           $functionBody
@@ -213,20 +215,21 @@ class LinuxEpubWebViewController
       final handler = name == null ? null : _handlers[name];
       final result = handler == null ? null : await handler(args);
       if (_disposed) return;
-      await _controller.sendJavaScriptChannelCallBack(
-        false,
-        jsonEncode(result),
-        message.callbackId,
-        message.frameId,
-      );
+      await _replyToBridge(message, false, jsonEncode(result));
     } catch (error) {
       if (_disposed) return;
+      await _replyToBridge(message, true, jsonEncode('Reader bridge failed'));
+    }
+  }
+
+  Future<void> _replyToBridge(
+      cef.JavascriptMessage message, bool error, String result) async {
+    if (_disposed) return;
+    try {
       await _controller.sendJavaScriptChannelCallBack(
-        true,
-        jsonEncode(error.toString()),
-        message.callbackId,
-        message.frameId,
-      );
+          error, result, message.callbackId, message.frameId);
+    } catch (_) {
+      // The native frame can close before a pending response is sent.
     }
   }
 
@@ -239,7 +242,7 @@ class LinuxEpubWebViewController
       payload = decoded;
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('CEF AnxEval malformed payload: $error');
+        debugPrint('CEF AnxEval malformed payload: ${error.runtimeType}');
       }
       return;
     }
@@ -269,7 +272,7 @@ class LinuxEpubWebView extends StatefulWidget {
 
   final String url;
   final FutureOr<void> Function(EpubWebViewController controller)
-  onWebViewCreated;
+      onWebViewCreated;
   final void Function(EpubWebViewController controller, Uri? url)? onLoadStop;
 
   @override

@@ -29,6 +29,7 @@ class SystemTts extends BaseTts {
   bool restarting = false;
   int _sessionEpoch = 0;
   bool _voiceOverridden = false;
+  bool _previewing = false;
 
   late Function getHereFunction;
   late Function getNextTextFunction;
@@ -102,6 +103,7 @@ class SystemTts extends BaseTts {
     }
 
     flutterTts.setStartHandler(() async {
+      if (_previewing || _currentVoiceText == null) return;
       final epoch = _sessionEpoch;
       updateTtsState(TtsStateEnum.playing);
       if (!isAndroid) return;
@@ -117,7 +119,9 @@ class SystemTts extends BaseTts {
     });
 
     flutterTts.setCompletionHandler(() async {
-      if (!isAndroid || ttsStateNotifier.value != TtsStateEnum.playing) return;
+      if (_previewing ||
+          !isAndroid ||
+          ttsStateNotifier.value != TtsStateEnum.playing) return;
       final epoch = _sessionEpoch;
       try {
         if (_currentVoiceText?.isEmpty ?? true) {
@@ -236,7 +240,12 @@ class SystemTts extends BaseTts {
     await flutterTts.setSpeechRate(rate);
     await flutterTts.setPitch(pitch);
     await _applyVoice(voiceShortName);
-    await flutterTts.speak(content);
+    _previewing = true;
+    try {
+      await flutterTts.speak(content);
+    } finally {
+      _previewing = false;
+    }
   }
 
   @override
@@ -255,7 +264,10 @@ class SystemTts extends BaseTts {
         _currentVoiceText = text;
       }
       final text = _currentVoiceText;
-      if (text == null || text.isEmpty) return;
+      if (text == null || text.isEmpty) {
+        await stop();
+        return;
+      }
       await flutterTts.setVolume(volume);
       await flutterTts.setSpeechRate(rate);
       await flutterTts.setPitch(pitch);

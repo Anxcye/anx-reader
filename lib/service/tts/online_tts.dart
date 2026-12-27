@@ -139,7 +139,8 @@ class OnlineTts extends BaseTts {
     await _player!.setVolume(volume);
 
     _playerCompleteSubscription = _player!.onPlayerComplete.listen((_) {
-      _playbackCompleter?.complete();
+      final playing = _playbackCompleter;
+      if (playing != null && !playing.isCompleted) playing.complete();
     });
 
     return _player!;
@@ -254,11 +255,14 @@ class OnlineTts extends BaseTts {
 
   int _readerCollectionFailures = 0;
 
-  void _abortReaderPlayback() {
+  Future<void> _abortReaderPlayback() async {
     _shouldStop = true;
     updateTtsState(TtsStateEnum.stopped);
     final playing = _playbackCompleter;
     if (playing != null && !playing.isCompleted) playing.complete();
+    try {
+      await _player?.stop();
+    } catch (_) {}
   }
 
   Future<List<TtsSentence>> _collectSentences(int count) async {
@@ -290,7 +294,7 @@ class OnlineTts extends BaseTts {
       AnxLog.severe('Collect sentences error: ${e.runtimeType}');
       if (e is ReaderBridgeDisposedException ||
           ++_readerCollectionFailures >= 3) {
-        _abortReaderPlayback();
+        await _abortReaderPlayback();
       }
       return [];
     }
@@ -414,7 +418,7 @@ class OnlineTts extends BaseTts {
       }
     } catch (e) {
       AnxLog.severe('Player loop error: ${e.runtimeType}');
-      _abortReaderPlayback();
+      await _abortReaderPlayback();
     } finally {
       _isPlayerRunning = false;
       _playerCompleter?.complete();
@@ -434,6 +438,9 @@ class OnlineTts extends BaseTts {
   // ============ Public API ============
   @override
   Future<void> speak({String? content}) async {
+    if (_shouldStop && (_isPlayerRunning || _isPrefetcherRunning)) {
+      await stop();
+    }
     _shouldStop = false;
     _readerCollectionFailures = 0;
     updateTtsState(TtsStateEnum.playing);
@@ -442,10 +449,10 @@ class OnlineTts extends BaseTts {
     try {
       await getHereFunction();
     } on ReaderBridgeDisposedException {
-      _abortReaderPlayback();
+      await _abortReaderPlayback();
       return;
     } on ReaderBridgeTimeoutException {
-      _abortReaderPlayback();
+      await _abortReaderPlayback();
       return;
     } catch (_) {}
 

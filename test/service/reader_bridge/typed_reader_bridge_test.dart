@@ -71,7 +71,8 @@ void main() {
       );
     });
 
-    test('JSON-encodes tricky characters safely in navigation and search', () async {
+    test('JSON-encodes tricky characters safely in navigation and search',
+        () async {
       const trickyHref = "chapter'1\"/a\\b\n#frag";
       const trickyCfi = "epubcfi(/6/4[ch'1]!/4/2:0)";
       const trickyQuery = "hello 'world' \"quoted\" `tick` \\";
@@ -86,11 +87,17 @@ void main() {
       expect(fake.executed[2], 'removeAnnotation(${jsonEncode(trickyCfi)})');
       expect(
         fake.executed[3],
-        'search(${jsonEncode(trickyQuery)}, ${jsonEncode({'scope': 'book', 'matchCase': false, 'matchDiacritics': false, 'matchWholeWords': false})})',
+        'search(${jsonEncode(trickyQuery)}, ${jsonEncode({
+              'scope': 'book',
+              'matchCase': false,
+              'matchDiacritics': false,
+              'matchWholeWords': false
+            })})',
       );
     });
 
-    test('JSON-encodes customCSS, annotations, and renderAnnotations payload', () async {
+    test('JSON-encodes customCSS, annotations, and renderAnnotations payload',
+        () async {
       await bridge.changeStyle({
         'customCSS': "p { content: '`quoted`'; }\nbody { color: \"red\"; }",
         'fontSize': 1.2,
@@ -108,18 +115,58 @@ void main() {
 
       expect(
         fake.executed[0],
-        'changeStyle(${jsonEncode({'customCSS': "p { content: '`quoted`'; }\nbody { color: \"red\"; }", 'fontSize': 1.2})})',
+        'changeStyle(${jsonEncode({
+              'customCSS':
+                  "p { content: '`quoted`'; }\nbody { color: \"red\"; }",
+              'fontSize': 1.2
+            })})',
       );
       expect(
         fake.executed[1],
-        'addAnnotation(${jsonEncode({'id': 42, 'type': 'highlight', 'value': "epubcfi(/6/2[a'b]!/4/2)", 'color': '#ff0000', 'note': "line1 line'2"})})',
+        'addAnnotation(${jsonEncode({
+              'id': 42,
+              'type': 'highlight',
+              'value': "epubcfi(/6/2[a'b]!/4/2)",
+              'color': '#ff0000',
+              'note': "line1 line'2"
+            })})',
       );
       expect(
         fake.executed[2],
         'renderAnnotations(${jsonEncode([
-          {'id': 1, 'note': "it's ok"},
-        ])})',
+              {'id': 1, 'note': "it's ok"},
+            ])})',
       );
+    });
+
+    test('PDF and EPUB annotation payloads preserve arbitrary quoted text',
+        () async {
+      final payload = [
+        {
+          'id': 31,
+          'type': 'bookmark',
+          'value': 'epubcfi(/6/4)',
+          'note': 'PDF Page 2'
+        },
+        {
+          'id': 32,
+          'type': 'highlight',
+          'value': "epubcfi(/6/4[a'b]!/4/2)",
+          'note': "quote ' \" backslash \\ newline\n emoji 😀"
+        }
+      ];
+      await bridge.renderAnnotations(payload);
+      final command = fake.executed.single;
+      final parsed = jsonDecode(
+          command.substring('renderAnnotations('.length, command.length - 1));
+      expect(parsed, payload);
+    });
+
+    test('native async JS error is not accepted as an empty TTS result',
+        () async {
+      fake.onCallAsync =
+          (_) async => const EpubJavaScriptResult(error: 'native JS rejected');
+      await expectLater(bridge.ttsNext(), throwsA(isA<StateError>()));
     });
 
     test('parses ttsCurrentDetail and ttsCollectDetails safely', () async {
@@ -229,8 +276,8 @@ void main() {
           bridge.ttsNext(timeout: const Duration(milliseconds: 5)),
           throwsA(isA<ReaderBridgeTimeoutException>()),
         );
-        fake.onCallAsync = (_) async =>
-            const EpubJavaScriptResult(value: 'new sentence');
+        fake.onCallAsync =
+            (_) async => const EpubJavaScriptResult(value: 'new sentence');
         expect(await bridge.ttsNext(), 'new sentence');
         delayed.completeError(StateError('late timeout reply'));
         await Future<void>.delayed(Duration.zero);
