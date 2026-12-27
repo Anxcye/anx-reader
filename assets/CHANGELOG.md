@@ -1,5 +1,5 @@
 ## 1.15.0
-- Feat(ui): Enable Liquid Glass by default with independent material, e-ink and motion controls; preserve corner radius when adjusting the slider
+- Feat(ui): Enable advanced glass material by default with independent material, e-ink and motion controls; default component corner radius to 32 and support resetting it
 - Feat(appearance): Adjust and reset the stroke width of Anx vector icons across the app, including new settings and reading toolbar icons
 - Feat(ui): Use Anx dialogs, sheets, swipe actions and loading states across the reader, with live style values, half-star ratings and an adaptive excerpt preview
 - Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
@@ -13,9 +13,10 @@
 - Feat(linux): Download Linux AppImage and tar.gz packages with the CEF reader (#952)
 - Ci(harmonyos): Build signed HarmonyOS ARM64 Alpha and Beta packages from the shared source, with verification of the existing release signing identity
 - Fix(ui): Unify remaining dropdown and selection controls including TTS, and keep long dialogs scrollable with more room to dismiss them
+- Fix(reader): Keep the bottom reading toolbar separate from scrollable style, note, progress, background and narration controls, even with long font names, larger text or a short screen
 - Fix(ai): Give the reading chat panel, message bubbles and composer consistent glass and e-ink materials
 - Chore(ui): Replace the remaining Lucide icons with Anx glyphs and remove the unused Lucide dependency
-- Fix(ui): Keep sync actions visible and use consistent Liquid Glass, Soft Glass, and e-ink materials in AI history and reading drawers
+- Fix(ui): Keep sync actions visible and use consistent advanced, standard and e-ink materials in AI history and reading drawers
 - Fix(ui): Restore page-turn controls, statistics detail text and folder scrolling, and keep bottom sheet actions clear of the home indicator
 - Improve(ui): Refine AI chat, shelf sorting and book actions, note shortcuts and excerpt sharing
 - Fix(reader): Turn one leaf at the center binding in two-column EPUB curl mode, including backward turns and chapter boundaries
@@ -96,7 +97,7 @@
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
-- Feat(ui): 默认启用 Liquid Glass，高级材质、墨水屏和动效独立设置，修复圆角滑块松手回弹
+- Feat(ui): 默认开启高级玻璃材质，独立控制材质、墨水屏及动效；组件圆角默认 32，支持重置并保留已有自定义值
 - Feat(appearance): 支持统一调节及重置 Anx 矢量图标线宽，新增设置分类和阅读工具栏自绘图标
 - Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
 - Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
@@ -110,9 +111,10 @@
 - Feat(linux): 新增 Linux AppImage 和 tar.gz 安装包，内置 CEF 阅读器 (#952)
 - Ci(harmonyos): 鸿蒙 ARM64 Alpha 和 Beta 与其他平台使用统一源码构建，沿用并验证现有发布签名
 - Fix(ui): 统一朗读等残留的下拉及选择控件，长列表弹窗支持滚动，并预留更多可点击关闭的区域
+- Fix(reader): 阅读器样式、笔记、进度、背景和朗读面板独立滚动，固定底部工具栏不再遮挡最后一行，适配长字体名称、大字号及小屏
 - Fix(ai): 统一阅读器 AI 面板、消息气泡和输入框的玻璃及墨水屏材质
 - Chore(ui): 将剩余 Lucide 图标替换为 Anx 自绘图标并移除该依赖
-- Fix(ui): 修复同步按钮裁切，并统一 AI 历史、阅读目录抽屉的 Liquid Glass、Soft Glass 与墨水屏材质
+- Fix(ui): 修复同步按钮裁切，并统一 AI 历史、阅读目录抽屉的 高级材质、普通材质与墨水屏材质
 - Fix(ui): 恢复翻页方式选择、统计详情文字样式和书架文件夹滚动，修复底部面板安全区和手柄背景
 - Improve(ui): 优化 AI 对话、书架排序和书籍操作栏，简化笔记侧滑操作与摘录分享选项
 - Fix(reader): 双栏 EPUB 仿真翻页沿中缝翻动单页，支持向前、向后和跨章翻页
