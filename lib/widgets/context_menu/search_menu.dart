@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:webview_cef/webview_cef.dart' as cef;
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 
 class SearchMenu extends StatefulWidget {
   const SearchMenu({
@@ -25,15 +25,23 @@ class SearchMenu extends StatefulWidget {
 }
 
 class _SearchMenuState extends State<SearchMenu> {
-  late final String _url;
+  late String _url;
   InAppWebViewController? _webViewController;
-  cef.WebViewController? _linuxWebViewController;
+  final _linuxWebViewKey = GlobalKey<LinuxSimpleWebViewState>();
 
   @override
   void initState() {
     super.initState();
     final engine = Prefs().selectedSearchEngine;
     _url = engine.buildUrl(widget.query);
+  }
+
+  @override
+  void didUpdateWidget(covariant SearchMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (AnxPlatform.isLinux && oldWidget.query != widget.query) {
+      _url = Prefs().selectedSearchEngine.buildUrl(widget.query);
+    }
   }
 
   @override
@@ -67,12 +75,13 @@ class _SearchMenuState extends State<SearchMenu> {
                   IconButton(
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
-                    icon: const Icon(Icons.refresh, size: 18),
+                    tooltip: L10n.of(context).commonRefresh,
+                    icon: AnxPlatform.isLinux
+                        ? const ui.AnxLineIcon(ui.AnxGlyph.refresh, size: 18)
+                        : const Icon(Icons.refresh, size: 18),
                     onPressed: () {
                       if (AnxPlatform.isLinux) {
-                        if (_linuxWebViewController?.value == true) {
-                          _linuxWebViewController?.reload();
-                        }
+                        _linuxWebViewKey.currentState?.reload();
                       } else {
                         _webViewController?.loadUrl(
                           urlRequest: URLRequest(url: WebUri(_url)),
@@ -87,12 +96,7 @@ class _SearchMenuState extends State<SearchMenu> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: AnxPlatform.isLinux
-                      ? LinuxSimpleWebView(
-                          url: _url,
-                          onCreated: (controller) {
-                            _linuxWebViewController = controller;
-                          },
-                        )
+                      ? LinuxSimpleWebView(key: _linuxWebViewKey, url: _url)
                       : InAppWebView(
                           initialUrlRequest: URLRequest(url: WebUri(_url)),
                           initialSettings: InAppWebViewSettings(
@@ -100,8 +104,8 @@ class _SearchMenuState extends State<SearchMenu> {
                             mediaPlaybackRequiresUserGesture: false,
                             allowsInlineMediaPlayback: true,
                           ),
-                          gestureRecognizers: <
-                              Factory<OneSequenceGestureRecognizer>>{
+                          gestureRecognizers: <Factory<
+                              OneSequenceGestureRecognizer>>{
                             Factory<OneSequenceGestureRecognizer>(
                               () => EagerGestureRecognizer(),
                             ),

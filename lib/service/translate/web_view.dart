@@ -3,6 +3,7 @@ import 'package:anx_reader/enums/lang_list.dart';
 import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/utils/platform_utils.dart';
 import 'package:anx_reader/utils/webView/linux_simple_webview.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -55,7 +56,10 @@ abstract class WebViewTranslateProvider extends TranslateServiceProvider {
                   color: Theme.of(context).cardColor.withAlpha(200),
                   shape: const CircleBorder(),
                   child: IconButton(
-                    icon: const Icon(Icons.open_in_new, size: 20),
+                    icon: AnxPlatform.isLinux
+                        ? const ui.AnxLineIcon(ui.AnxGlyph.openExternal,
+                            size: 20)
+                        : const Icon(Icons.open_in_new, size: 20),
                     onPressed: () {
                       launchUrl(Uri.parse(url),
                           mode: LaunchMode.externalApplication);

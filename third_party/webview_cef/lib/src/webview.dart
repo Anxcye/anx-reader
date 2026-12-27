@@ -22,8 +22,10 @@ class WebViewController extends ValueNotifier<bool> {
   Widget get webviewWidget => _webviewWidget;
   Widget get loadingWidget => _loadingWidget ?? const Text("loading...");
 
-  late Completer<void> _creatingCompleter;
-  Future<void> get ready => _creatingCompleter.future;
+  Completer<void>? _creatingCompleter;
+  Future<void> get ready => _creatingCompleter!.future;
+  Future<void>? _disposeFuture;
+  bool _hasBrowser = false;
   bool _isDisposed = false;
   bool _focusEditable = false;
 
@@ -55,23 +57,32 @@ class WebViewController extends ValueNotifier<bool> {
   /// Initializes the underlying platform view.
   Future<void> initialize(String url) async {
     if (_isDisposed) {
-      return Future<void>.value();
+      throw StateError('CEF controller has been disposed');
     }
-    _creatingCompleter = Completer<void>();
+    if (_creatingCompleter != null) return ready;
+    final completer = _creatingCompleter = Completer<void>();
+    // A platform error may arrive before a caller has subscribed to ready.
+    completer.future.ignore();
     try {
       await WebviewManager().ready;
       List args = await _pluginChannel.invokeMethod('create', url);
       _browserId = args[0] as int;
+      _hasBrowser = true;
       _textureId = args[1] as int;
       WebviewManager().onBrowserCreated(_index, _browserId);
       await Future.delayed(const Duration(milliseconds: 50));
-      _webviewWidget = WebView(this);
-      value = true;
-      _creatingCompleter.complete();
-    } on PlatformException catch (e) {
-      _creatingCompleter.completeError(e);
+      if (!_isDisposed) {
+        _webviewWidget = WebView(this);
+        value = true;
+      }
+      completer.complete();
+    } catch (error, stack) {
+      // Unregister failed pending attempts too (e.g. MissingPluginException or
+      // a malformed native reply). A later retry uses a fresh controller.
+      WebviewManager().removePendingWebView(_index);
+      completer.completeError(error, stack);
     }
-    return _creatingCompleter.future;
+    return completer.future;
   }
 
   setWebviewListener(WebviewEventsListener listener) {
@@ -79,14 +90,31 @@ class WebViewController extends ValueNotifier<bool> {
   }
 
   @override
-  Future<void> dispose() async {
-    await _creatingCompleter.future;
-    if (!_isDisposed) {
-      _isDisposed = true;
-      WebviewManager().removeWebView(_browserId);
-      await _pluginChannel.invokeMethod('close', _browserId);
+  // Calls super.dispose exactly once through the shared asynchronous cleanup.
+  // ignore: must_call_super
+  Future<void> dispose() => _disposeFuture ??= _dispose();
+
+  Future<void> _dispose() async {
+    _isDisposed = true;
+    try {
+      // If create is in flight, wait for its browser ID so it can be closed.
+      // A failed (or never-started) create still needs Dart-side cleanup.
+      final creating = _creatingCompleter;
+      if (creating != null) {
+        try {
+          await creating.future;
+        } catch (_) {}
+      }
+      WebviewManager().removePendingWebView(_index);
+      if (_hasBrowser) {
+        WebviewManager().removeWebView(_browserId);
+        await _pluginChannel.invokeMethod('close', _browserId);
+      }
+    } finally {
+      _listener = null;
+      _javascriptChannels.clear();
+      super.dispose();
     }
-    super.dispose();
   }
 
   /// Loads the given [url].
@@ -343,23 +371,27 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
   void initState() {
     super.initState();
     _controller._onFocusedNodeChangeMessage = (editable) {
+      if (!mounted) return;
       _composingText = '';
       editable ? attachTextInputClient() : detachTextInputClient();
       _controller._focusEditable = editable;
     };
 
     _controller._onImeCompositionRangeChangedMessage = (x, y, height) {
-      final box = _key.currentContext!.findRenderObject() as RenderBox;
+      final box = _key.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.attached) return;
       updateIMEComposionPosition(x.toDouble(), y.toDouble(), height.toDouble(),
           box.localToGlobal(Offset.zero));
     };
 
     _controller._onToolTip = (final String text) {
+      if (!mounted || _key.currentContext == null) return;
       _tooltip ??= WebviewTooltip(_key.currentContext!);
       _tooltip?.showToolTip(text);
     };
 
     _controller._onCursorChanged = (int type) {
+      if (!mounted) return;
       switch (type) {
         case 0:
           _mouseType = SystemMouseCursors.basic;
@@ -384,8 +416,9 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
     };
 
     // Report initial surface size
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _reportSurfaceSize(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportSurfaceSize(context);
+    });
   }
 
   @override
@@ -430,7 +463,7 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
               _controller._onImeCompositionRangeChangedMessage?.call(0, 0, 0);
               _focusNode.requestFocus();
               Future.delayed(const Duration(milliseconds: 50), () {
-                if (!_focusNode.hasFocus) {
+                if (mounted && !_focusNode.hasFocus) {
                   _focusNode.requestFocus();
                 }
               });
@@ -467,11 +500,25 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
     );
   }
 
+  @override
+  void dispose() {
+    detachTextInputClient();
+    _tooltip?.showToolTip('');
+    _controller._onFocusedNodeChangeMessage = null;
+    _controller._onImeCompositionRangeChangedMessage = null;
+    _controller._onToolTip = null;
+    _controller._onCursorChanged = null;
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   void _reportSurfaceSize(BuildContext context) async {
+    if (!mounted) return;
     double dpi = MediaQuery.of(context).devicePixelRatio;
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (box != null) {
       await _controller.ready;
+      if (!mounted || !box.attached) return;
       unawaited(
           _controller._setSize(dpi, Size(box.size.width, box.size.height)));
     }
