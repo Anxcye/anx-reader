@@ -1,9 +1,12 @@
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
+import 'package:anx_reader/utils/platform_utils.dart';
+import 'package:anx_reader/utils/webView/linux_simple_webview.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_cef/webview_cef.dart' as cef;
 
 class SearchMenu extends StatefulWidget {
   const SearchMenu({
@@ -24,6 +27,7 @@ class SearchMenu extends StatefulWidget {
 class _SearchMenuState extends State<SearchMenu> {
   late final String _url;
   InAppWebViewController? _webViewController;
+  cef.WebViewController? _linuxWebViewController;
 
   @override
   void initState() {
@@ -65,9 +69,15 @@ class _SearchMenuState extends State<SearchMenu> {
                     constraints: const BoxConstraints(),
                     icon: const Icon(Icons.refresh, size: 18),
                     onPressed: () {
-                      _webViewController?.loadUrl(
-                        urlRequest: URLRequest(url: WebUri(_url)),
-                      );
+                      if (AnxPlatform.isLinux) {
+                        if (_linuxWebViewController?.value == true) {
+                          _linuxWebViewController?.reload();
+                        }
+                      } else {
+                        _webViewController?.loadUrl(
+                          urlRequest: URLRequest(url: WebUri(_url)),
+                        );
+                      }
                     },
                   ),
                 ],
@@ -76,22 +86,30 @@ class _SearchMenuState extends State<SearchMenu> {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: InAppWebView(
-                    initialUrlRequest: URLRequest(url: WebUri(_url)),
-                    initialSettings: InAppWebViewSettings(
-                      isInspectable: kDebugMode,
-                      mediaPlaybackRequiresUserGesture: false,
-                      allowsInlineMediaPlayback: true,
-                    ),
-                    gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-                      Factory<OneSequenceGestureRecognizer>(
-                        () => EagerGestureRecognizer(),
-                      ),
-                    },
-                    onWebViewCreated: (controller) {
-                      _webViewController = controller;
-                    },
-                  ),
+                  child: AnxPlatform.isLinux
+                      ? LinuxSimpleWebView(
+                          url: _url,
+                          onCreated: (controller) {
+                            _linuxWebViewController = controller;
+                          },
+                        )
+                      : InAppWebView(
+                          initialUrlRequest: URLRequest(url: WebUri(_url)),
+                          initialSettings: InAppWebViewSettings(
+                            isInspectable: kDebugMode,
+                            mediaPlaybackRequiresUserGesture: false,
+                            allowsInlineMediaPlayback: true,
+                          ),
+                          gestureRecognizers: <
+                              Factory<OneSequenceGestureRecognizer>>{
+                            Factory<OneSequenceGestureRecognizer>(
+                              () => EagerGestureRecognizer(),
+                            ),
+                          },
+                          onWebViewCreated: (controller) {
+                            _webViewController = controller;
+                          },
+                        ),
                 ),
               ),
             ],
