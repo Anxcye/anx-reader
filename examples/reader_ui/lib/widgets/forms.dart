@@ -98,6 +98,7 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
     this.singleLineAnchor = false,
     this.description,
     this.optionGlyphs = const {},
+    this.actionOptions = const {},
     this.minMenuWidth = 240,
   });
 
@@ -105,6 +106,9 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
   final String? description;
   final Map<T, String> options;
   final Map<T, AnxGlyph> optionGlyphs;
+
+  /// Entries that invoke an action rather than select a value.
+  final Set<T> actionOptions;
   final T? value;
   final ValueChanged<T>? onChanged;
   final bool showLabel;
@@ -203,23 +207,64 @@ class AnxDropdown<T extends Object> extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (final entry in options.entries)
-                        AnxChoiceRow(
-                          label: entry.value,
-                          radio: true,
-                          wrapLabel: true,
-                          leading: optionGlyphs[entry.key] == null
-                              ? null
-                              : AnxLineIcon(
-                                  optionGlyphs[entry.key]!,
-                                  size: 18,
-                                  color: s.secondary,
-                                ),
-                          selected: value == entry.key,
-                          onTap: () {
-                            close();
-                            if (value != entry.key) onChanged?.call(entry.key);
-                          },
-                        ),
+                        if (actionOptions.contains(entry.key))
+                          AnxPress(
+                            label: entry.value,
+                            onTap: () {
+                              close();
+                              onChanged?.call(entry.key);
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: Row(
+                                children: [
+                                  if (optionGlyphs[entry.key] != null) ...[
+                                    SizedBox(
+                                      width: 21,
+                                      child: Center(
+                                        child: AnxLineIcon(
+                                          optionGlyphs[entry.key]!,
+                                          size: 18,
+                                          color: s.secondary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                  ],
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: Text(
+                                        entry.value,
+                                        style: type(15, color: s.text),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          AnxChoiceRow(
+                            label: entry.value,
+                            radio: true,
+                            wrapLabel: true,
+                            leading: optionGlyphs[entry.key] == null
+                                ? null
+                                : AnxLineIcon(
+                                    optionGlyphs[entry.key]!,
+                                    size: 18,
+                                    color: s.secondary,
+                                  ),
+                            selected: value == entry.key,
+                            onTap: () {
+                              close();
+                              if (value != entry.key)
+                                onChanged?.call(entry.key);
+                            },
+                          ),
                     ],
                   ),
                 ),

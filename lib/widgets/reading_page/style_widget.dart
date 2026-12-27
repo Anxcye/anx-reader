@@ -212,6 +212,10 @@ class StyleWidgetState extends State<StyleWidget> {
         options: {
           for (final font in availableFonts) font.path: font.label,
         },
+        actionOptions: {
+          for (final font in availableFonts)
+            if (font.name == 'download' || font.name == 'newFont') font.path,
+        },
         optionGlyphs: {
           for (final font in availableFonts)
             if (font.name == 'download')

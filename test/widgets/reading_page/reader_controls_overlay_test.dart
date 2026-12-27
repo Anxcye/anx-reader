@@ -10,7 +10,9 @@ import 'package:anx_reader/models/book_style.dart';
 import 'package:anx_reader/models/font_model.dart';
 import 'package:anx_reader/models/read_theme.dart';
 import 'package:anx_reader/page/book_player/epub_player.dart';
+import 'package:anx_reader/page/settings_page/subpage/fonts.dart';
 import 'package:anx_reader/providers/book_notes.dart';
+import 'package:anx_reader/providers/fonts.dart';
 import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
@@ -24,6 +26,7 @@ import 'package:anx_reader/widgets/reading_page/style_widget.dart';
 import 'package:anx_reader/widgets/reading_page/tts_widget.dart';
 import 'package:anx_reader/widgets/reading_page/widgets/bgimg_selector.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -153,6 +156,48 @@ class _SyntheticNotes extends BookNotesController {
         enabledTypeColors: const {},
         selectedNoteIds: const {},
       );
+}
+
+class _SyntheticFontCatalog extends Fonts {
+  @override
+  Future<List<RemoteFontModel>> build() async => const [
+        RemoteFontModel(
+          id: 'synthetic-font',
+          name: 'Synthetic Font Catalog Entry',
+          files: [],
+          size: 0,
+          preview: '',
+          desc: 'Synthetic preview',
+          official: 'https://example.invalid',
+          license: LicenseModel(name: 'Test', url: 'https://example.invalid'),
+        ),
+      ];
+}
+
+class _CancelFontPicker extends FilePicker {
+  int calls = 0;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = true,
+    int compressionQuality = 30,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    calls++;
+    expect(type, FileType.custom);
+    expect(allowedExtensions, ['ttf', 'otf']);
+    expect(allowMultiple, isTrue);
+    return null;
+  }
 }
 
 class _Harness extends StatefulWidget {
@@ -293,6 +338,7 @@ Future<GlobalKey<EpubPlayerState>> _mount(
     child: ProviderScope(
         overrides: [
           bookNotesControllerProvider(book).overrideWith(_SyntheticNotes.new),
+          fontsProvider.overrideWith(_SyntheticFontCatalog.new),
         ],
         child: MaterialApp(
           navigatorKey: navigatorKey,
@@ -542,6 +588,44 @@ void main() {
 
       await tester.tap(fontAnchor);
       await tester.pumpAndSettle();
+      final actions = [
+        (l10n.downloadFonts, ui.AnxGlyph.download),
+        (l10n.addNewFont, ui.AnxGlyph.add),
+      ];
+      for (final (label, glyph) in actions) {
+        final action = find.byWidgetPredicate(
+          (w) => w is ui.AnxPress && w.label == label,
+        );
+        expect(action, findsOneWidget);
+        expect(
+            find.ancestor(of: action, matching: find.byType(ui.AnxChoiceRow)),
+            findsNothing);
+        final press = tester.widget<ui.AnxPress>(action);
+        expect(press.selected, isNull);
+        expect(press.toggled, isNull);
+        final icons =
+            find.descendant(of: action, matching: find.byType(ui.AnxLineIcon));
+        expect(icons, findsOneWidget);
+        expect(tester.widget<ui.AnxLineIcon>(icons).glyph, glyph);
+        expect(tester.getRect(action).height, greaterThanOrEqualTo(44));
+      }
+      expect(find.byType(ui.AnxChoiceRow), findsNWidgets(3));
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        for (final (label, _) in actions) {
+          final press = find
+              .byWidgetPredicate((w) => w is ui.AnxPress && w.label == label);
+          await tester.ensureVisible(press);
+          await tester.pumpAndSettle();
+          final data = tester.getSemantics(press).getSemanticsData();
+          expect(data.flagsCollection.isButton, isTrue);
+          expect(data.flagsCollection.isChecked, dart_ui.CheckedState.none);
+          expect(data.flagsCollection.isSelected, dart_ui.Tristate.none);
+          expect(data.flagsCollection.isInMutuallyExclusiveGroup, isFalse);
+        }
+      } finally {
+        semanticsHandle.dispose();
+      }
       final selectedOption = find.descendant(
           of: find.byType(ui.AnxChoiceRow), matching: find.text(_longFontName));
       expect(selectedOption, findsOneWidget);
@@ -588,6 +672,62 @@ void main() {
       await tester.pumpAndSettle();
       expect(background.hitTestable(), findsOneWidget);
       _assertToolbar(tester, size);
+    });
+  }
+
+  for (final download in [true, false]) {
+    testWidgets('font menu action ${download ? "downloads" : "imports"}',
+        (tester) async {
+      await _prepare(tester);
+      final picker = _CancelFontPicker();
+      FilePicker.platform = picker;
+      final capture = GlobalKey();
+      await _mount(tester,
+          size: const Size(390, 844),
+          scale: 1,
+          display: ui.Display.liquid,
+          dark: false,
+          capture: capture);
+      final l10n = L10n.of(tester.element(_toolbar));
+      final fonts = find.byType(ReaderDropdown<String>);
+      final fontAnchor =
+          find.descendant(of: fonts, matching: find.byType(ui.AnxPress));
+      await tester.ensureVisible(fontAnchor);
+      await tester.tap(fontAnchor);
+      await tester.pumpAndSettle();
+      final label = download ? l10n.downloadFonts : l10n.addNewFont;
+      final action =
+          find.byWidgetPredicate((w) => w is ui.AnxPress && w.label == label);
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await _capture(tester, capture, 'font-menu-actions');
+      if (download) {
+        await tester.tap(action);
+      } else {
+        // An action worked with pointer activation above; verify the same
+        // route via the focused button's keyboard activation.
+        final focusable = find.descendant(
+            of: action, matching: find.byType(FocusableActionDetector));
+        expect(focusable, findsOneWidget);
+        final focusNode = Focus.of(tester
+            .element(find.descendant(of: action, matching: find.text(label))));
+        focusNode.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(ui.AnxChoiceRow), findsNothing);
+      expect(Prefs().font.litePath, 'long-font.otf');
+      expect(_toolbar, findsNothing);
+      expect(picker.calls, download ? 0 : 1);
+      if (download) {
+        expect(find.byType(FontsSettingPage), findsOneWidget);
+        expect(find.text('Synthetic Font Catalog Entry'), findsOneWidget);
+      } else {
+        expect(find.byType(FontsSettingPage), findsNothing);
+      }
+      expect(getFontDir().listSync().length, 1);
+      expect(tester.takeException(), isNull);
     });
   }
 
