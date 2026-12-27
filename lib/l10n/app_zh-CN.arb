@@ -992,5 +992,14 @@
   "componentIconStrokeWidth": "图标线条粗细",
   "componentDecrease": "减小",
   "componentIncrease": "增大",
-  "componentSort": "排序"
+  "componentSort": "排序",
+  "externalDictionary": "外部词典",
+  "externalDictionaryNone": "关闭",
+  "externalDictionaryEudic": "欧路词典",
+  "externalDictionaryEudicFr": "法语助手",
+  "externalDictionaryEudicDe": "德语助手",
+  "externalDictionaryEudicEs": "西班牙语助手",
+  "externalDictionaryTip": "把选中的文本交给已安装的欧路家族词典 App 查询；Android 上会以浮窗显示，不切换 App。",
+  "contextMenuDictionary": "查词典",
+  "externalDictionaryCopyFallback": "未找到词典 App，文本已复制到剪贴板。"
 }
