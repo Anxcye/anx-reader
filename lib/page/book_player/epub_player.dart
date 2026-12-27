@@ -18,7 +18,6 @@ import 'package:anx_reader/models/read_theme.dart';
 import 'package:anx_reader/models/reading_rules.dart';
 import 'package:anx_reader/models/search_result_model.dart';
 import 'package:anx_reader/models/toc_item.dart';
-import 'package:anx_reader/page/book_player/image_viewer.dart';
 import 'package:anx_reader/page/book_player/reading_info_bar.dart';
 import 'package:anx_reader/page/home_page.dart';
 import 'package:anx_reader/page/reading_page.dart';
@@ -503,7 +502,11 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     }
   }
 
+  bool get _readerImageVisible =>
+      readingPageKey.currentState?.isImageViewerOpen ?? false;
+
   void onClick(Map<String, dynamic> location) {
+    if (_readerImageVisible) return;
     readingPageKey.currentState?.resetAwakeTimer();
     if (contextMenuEntry != null) {
       removeOverlay();
@@ -638,6 +641,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     bridge.addJavaScriptHandler(
       handlerName: 'onExternalLink',
       callback: (args) async {
+        if (_readerImageVisible) return;
         final payload = args.isNotEmpty ? args.first : null;
         await _handleExternalLink(payload, bridge);
       },
@@ -653,6 +657,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     bridge.addJavaScriptHandler(
       handlerName: 'onSelectionEnd',
       callback: (args) {
+        if (_readerImageVisible) return;
         removeOverlay();
         Map<String, dynamic> location = args[0];
         String cfi = location['cfi'];
@@ -695,6 +700,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     bridge.addJavaScriptHandler(
       handlerName: 'onAnnotationClick',
       callback: (args) {
+        if (_readerImageVisible) return;
         Map<String, dynamic> annotation = args[0];
 
         if (annotation['annotation'] == null) {
@@ -788,14 +794,22 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     bridge.addJavaScriptHandler(
       handlerName: 'onImageClick',
       callback: (args) {
-        String image = args[0];
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) =>
-                ImageViewer(image: image, bookName: widget.book.title),
-          ),
-        );
+        if (!_isCurrentBridge(bridge) ||
+            args.isEmpty ||
+            args.first is! String) {
+          return;
+        }
+        final image = args.first as String;
+        final comma = image.indexOf(',');
+        if (!image.startsWith('data:') ||
+            comma < 0 ||
+            !image.substring(0, comma).toLowerCase().endsWith(';base64')) {
+          return;
+        }
+        final readingPage = context.findAncestorStateOfType<ReadingPageState>();
+        if (readingPage?.openReaderImage(image) == true) {
+          removeOverlay();
+        }
       },
     );
     bridge.addJavaScriptHandler(
