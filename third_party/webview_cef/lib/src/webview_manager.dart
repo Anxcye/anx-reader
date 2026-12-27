@@ -17,10 +17,12 @@ class WebviewManager extends ValueNotifier<bool> {
   final MethodChannel pluginChannel = const MethodChannel("webview_cef");
 
   final Map<int, WebViewController> _webViews = <int, WebViewController>{};
-  final Map<int, InjectUserScripts?> _injectUserScripts = <int, InjectUserScripts?>{};
+  final Map<int, InjectUserScripts?> _injectUserScripts =
+      <int, InjectUserScripts?>{};
 
   final Map<int, WebViewController> _tempWebViews = <int, WebViewController>{};
-  final Map<int, InjectUserScripts?> _tempInjectUserScripts = <int, InjectUserScripts?>{};
+  final Map<int, InjectUserScripts?> _tempInjectUserScripts =
+      <int, InjectUserScripts?>{};
 
   int nextIndex = 1;
 
@@ -145,7 +147,10 @@ class WebviewManager extends ValueNotifier<bool> {
         int browserId = call.arguments["browserId"] as int;
         String urlId = call.arguments["urlId"] as String;
 
-        await _injectUserScriptIfNeeds(browserId, _injectUserScripts[browserId]?.retrieveLoadStartInjectScripts() ?? []);
+        await _injectUserScriptIfNeeds(
+            browserId,
+            _injectUserScripts[browserId]?.retrieveLoadStartInjectScripts() ??
+                []);
 
         final controller = _webViews[browserId];
         if (controller != null) {
@@ -156,7 +161,10 @@ class WebviewManager extends ValueNotifier<bool> {
         int browserId = call.arguments["browserId"] as int;
         String urlId = call.arguments["urlId"] as String;
 
-        await _injectUserScriptIfNeeds(browserId, _injectUserScripts[browserId]?.retrieveLoadEndInjectScripts() ?? []);
+        await _injectUserScriptIfNeeds(
+            browserId,
+            _injectUserScripts[browserId]?.retrieveLoadEndInjectScripts() ??
+                []);
 
         final controller = _webViews[browserId];
         if (controller != null) {
@@ -167,7 +175,8 @@ class WebviewManager extends ValueNotifier<bool> {
     }
   }
 
-  Future<void> _injectUserScriptIfNeeds(int browserId, List<UserScript> scripts) async {
+  Future<void> _injectUserScriptIfNeeds(
+      int browserId, List<UserScript> scripts) async {
     if (scripts.isEmpty) return;
 
     await _webViews[browserId]?.ready;
