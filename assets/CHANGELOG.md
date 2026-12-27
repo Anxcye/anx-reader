@@ -5,6 +5,7 @@
 - Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
 - Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs, including across chapters. Turning back lays the previous page back over the current one. Try it in Style → Page Turning Method (#1020) Thanks @stdinin
 - Feat(reader): Add Cover for left-to-right horizontal EPUBs: slide the current page away or bring the previous page back over it
+- Feat(reader): Preview images over the current reading page without navigating away. Pinch, rotate and pan on touchscreens; use zoom, rotation and fit controls or the mouse wheel on desktop
 - Feat(reader): Add single-page and two-page layouts, continuous scrolling, and zoom for PDF and other fixed-layout books; fix rendering errors and restore the last reading position (#991) Thanks @Serprogramming
 - Feat(reader): Create custom highlight colors and filter annotations by color (#1040) Thanks @ihateninjas258
 - Feat(reader): Optionally look up selected text in an installed Eudic-family dictionary app; leave disabled by default (#1022, #1063) Thanks @IvanGuoHFUT
@@ -14,6 +15,7 @@
 - Ci(harmonyos): Build signed HarmonyOS ARM64 Alpha and Beta packages from the shared source, with verification of the existing release signing identity
 - Fix(ui): Unify remaining dropdown and selection controls including TTS, and keep long dialogs scrollable with more room to dismiss them
 - Fix(reader): Keep the bottom reading toolbar separate from scrollable style, note, progress, background and narration controls, even with long font names, larger text or a short screen
+- Fix(ui): Align adjacent page-turn and font selection fields, showing long names on one line while preserving full menu options and adaptive layouts for larger text
 - Fix(ai): Give the reading chat panel, message bubbles and composer consistent glass and e-ink materials
 - Chore(ui): Replace the remaining Lucide icons with Anx glyphs and remove the unused Lucide dependency
 - Fix(ui): Keep sync actions visible and use consistent advanced, standard and e-ink materials in AI history and reading drawers
@@ -103,6 +105,7 @@
 - Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）
+- Feat(reader): 阅读图片改为原页面半透明浮层预览，无需离开阅读页；触屏支持双指缩放旋转及平移，桌面支持缩放、90° 旋转、适应窗口及滚轮操作
 - Feat(reader): PDF 等固定版式书籍新增单页、双页、连续滚动和缩放，并修复渲染错误与阅读位置恢复 (#991) 感谢 @Serprogramming
 - Feat(reader): 新增自定义高亮颜色，并可按颜色筛选批注 (#1040) 感谢 @ihateninjas258
 - Feat(reader): 支持将划词交给已安装的欧路家族词典应用查词，默认关闭 (#1022, #1063) 感谢 @IvanGuoHFUT
@@ -112,6 +115,7 @@
 - Ci(harmonyos): 鸿蒙 ARM64 Alpha 和 Beta 与其他平台使用统一源码构建，沿用并验证现有发布签名
 - Fix(ui): 统一朗读等残留的下拉及选择控件，长列表弹窗支持滚动，并预留更多可点击关闭的区域
 - Fix(reader): 阅读器样式、笔记、进度、背景和朗读面板独立滚动，固定底部工具栏不再遮挡最后一行，适配长字体名称、大字号及小屏
+- Fix(ui): 翻页方式与字体选择并排时保持等高，长名称单行省略，展开可查看完整名称，窄屏与大字号自动纵向排列
 - Fix(ai): 统一阅读器 AI 面板、消息气泡和输入框的玻璃及墨水屏材质
 - Chore(ui): 将剩余 Lucide 图标替换为 Anx 自绘图标并移除该依赖
 - Fix(ui): 修复同步按钮裁切，并统一 AI 历史、阅读目录抽屉的高级材质、普通材质与墨水屏材质
