@@ -978,5 +978,14 @@
   "componentIconStrokeWidth": "سماكة خطوط الأيقونات",
   "componentDecrease": "تقليل",
   "componentIncrease": "زيادة",
-  "componentSort": "ترتيب"
+  "componentSort": "ترتيب",
+  "externalDictionary": "القاموس الخارجي",
+  "externalDictionaryNone": "بلا",
+  "externalDictionaryEudic": "Eudic",
+  "externalDictionaryEudicFr": "French Assistant",
+  "externalDictionaryEudicDe": "German Assistant",
+  "externalDictionaryEudicEs": "Spanish Assistant",
+  "externalDictionaryTip": "يرسل النص المحدد إلى أحد تطبيقات عائلة Eudic المثبّتة عند النقر على القاموس. على Android، يُطلب البحث في نافذة عائمة؛ وإذا تعذّر فتح التطبيق، يُنسخ النص إلى الحافظة.",
+  "contextMenuDictionary": "القاموس",
+  "externalDictionaryCopyFallback": "تعذّر فتح تطبيق القاموس. نُسخ النص إلى الحافظة."
 }
