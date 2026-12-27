@@ -4,10 +4,10 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/widgets.dart';
-import 'package:liquid_glass_shader/liquid_glass_shader.dart';
 
 import '../src/third_party/liquid_glass_widgets/lens_inner_shadow_painter.dart';
 import 'liquid_motion.dart';
+import 'material_surface.dart';
 import 'tab_lens.dart';
 import 'theme.dart';
 
@@ -40,10 +40,11 @@ class LiquidLens extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
     final t = lift.clamp(0.0, 1.0);
-    final contrast = MediaQuery.highContrastOf(context);
+    final optics = AnxMaterial.of(context);
+    final contrast = optics == AnxOptics.solid;
     final bar = kind == LensKind.bar;
     if (kind == LensKind.tab) {
-      final program = programs?.backdrop;
+      final program = optics == AnxOptics.refracted ? programs?.backdrop : null;
       if (program == null) {
         return DecoratedBox(
           decoration: BoxDecoration(borderRadius: radius, color: s.accent),
@@ -135,22 +136,19 @@ class LiquidLens extends StatelessWidget {
     );
     // A resting thumb is a plain painted surface, including in long lists.
     if (!contrast && (bar || t > 0)) {
-      body = ClipRRect(
-        borderRadius: radius,
-        child: GlassBackdrop(
-          radius: radius.topLeft.x,
-          band: bar ? 16 : 9,
-          bend: bar ? 18 : (kind == LensKind.segment ? 7 : 6.5) * t,
-          magnify: bar ? 1 : 1 + .14 * t,
-          dispersion: bar ? .025 : .055,
-          specular: bar ? .4 : .62 * t,
-          frost: bar ? 1.8 : 0,
-          diffusion: bar ? .55 : 0,
-          saturation: bar ? 1.75 : 1,
-          dim: bar && s.dark ? .39 : 0,
-          fallback: bar ? ImageFilter.blur(sigmaX: 13, sigmaY: 13) : null,
-          child: body,
-        ),
+      body = AnxMaterialBackdrop(
+        radius: radius,
+        band: bar ? 16 : 9,
+        bend: bar ? 18 : (kind == LensKind.segment ? 7 : 6.5) * t,
+        magnify: bar ? 1 : 1 + .14 * t,
+        dispersion: bar ? .025 : .055,
+        specular: bar ? .4 : .62 * t,
+        frost: bar ? 1.8 : 0,
+        diffusion: bar ? .55 : 0,
+        saturation: bar ? 1.75 : 1,
+        dim: bar && s.dark ? .39 : 0,
+        fallbackSigma: bar ? 13 : .85,
+        child: body,
       );
     }
     return CustomPaint(
@@ -432,20 +430,26 @@ class _LiquidSelectorState extends State<LiquidSelector> {
                 light: light,
               )
             else
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: nav ? s.panel : s.wash.withValues(alpha: .89),
-                  borderRadius: radius,
-                  border: Border.all(color: s.line),
-                  boxShadow: nav && !s.ink
-                      ? [
-                          BoxShadow(
-                            color: s.text.withValues(alpha: .055),
-                            offset: const Offset(0, 5),
-                            blurRadius: 20,
-                          ),
-                        ]
-                      : null,
+              _FallbackTrack(
+                nav: nav,
+                radius: radius,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: nav
+                        ? AnxMaterial.tint(context, opacity: .9)
+                        : s.wash.withValues(alpha: .89),
+                    borderRadius: radius,
+                    border: Border.all(color: s.line),
+                    boxShadow: nav && !s.ink
+                        ? [
+                            BoxShadow(
+                              color: s.text.withValues(alpha: .055),
+                              offset: const Offset(0, 5),
+                              blurRadius: 20,
+                            ),
+                          ]
+                        : null,
+                  ),
                 ),
               ),
             Positioned.fromRect(
@@ -519,6 +523,28 @@ class _LiquidSelectorState extends State<LiquidSelector> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _FallbackTrack extends StatelessWidget {
+  const _FallbackTrack({
+    required this.nav,
+    required this.radius,
+    required this.child,
+  });
+  final bool nav;
+  final BorderRadius radius;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (!nav || AnxMaterial.of(context) == AnxOptics.solid) return child;
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: child,
       ),
     );
   }

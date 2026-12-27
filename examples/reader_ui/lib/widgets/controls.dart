@@ -9,6 +9,7 @@ import 'number.dart';
 import 'theme.dart';
 import 'lens.dart';
 import 'liquid.dart';
+import 'material_surface.dart';
 
 /// One activation path for keyboard, touch, mouse and assistive technology.
 class AnxPress extends StatefulWidget {
@@ -75,7 +76,7 @@ class _AnxPressState extends State<AnxPress>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!AnxTheme.of(context).motion) {
+    if (!AnxMaterial.motion(context)) {
       down = false;
       _pressure?.value = 0;
     }
@@ -101,7 +102,8 @@ class _AnxPressState extends State<AnxPress>
   Widget build(BuildContext context) {
     final style = AnxTheme.of(context);
     final enabled = widget.onTap != null;
-    final animate = style.motion && widget.animatePress && enabled;
+    final animate =
+        AnxMaterial.motion(context) && widget.animatePress && enabled;
     return Semantics(
       label: widget.label,
       enabled: enabled,
@@ -746,7 +748,7 @@ class AnxSwap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!AnxTheme.of(context).motion) return child;
+    if (!AnxMaterial.motion(context)) return child;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 245),
       reverseDuration: const Duration(milliseconds: 125),

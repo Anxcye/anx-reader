@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'controls.dart';
 import 'line_icon.dart';
 import 'liquid.dart';
+import 'material_surface.dart';
 import 'tab_lens.dart';
 import 'theme.dart';
 
@@ -24,7 +25,7 @@ class AnxNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
     if (wide) return _buildNavigation(s, null);
-    final future = s.liquid && !MediaQuery.highContrastOf(context)
+    final future = AnxMaterial.of(context) == AnxOptics.refracted
         ? TabLensPrograms.supported
         : null;
     return FutureBuilder<TabLensPrograms?>(

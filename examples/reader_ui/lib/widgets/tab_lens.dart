@@ -39,7 +39,7 @@ class TabLensPrograms {
       ]);
       return _ready = TabLensPrograms._(programs.first, programs.last);
     } catch (error) {
-      debugPrint('Tab lens unavailable, using Soft Glass. $error');
+      debugPrint('Tab lens unavailable, using the standard material. $error');
       return null;
     }
   }

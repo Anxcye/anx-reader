@@ -22,3 +22,4 @@ export 'widgets/actions.dart';
 export 'widgets/feedback.dart';
 export 'widgets/layout.dart';
 export 'widgets/pickers.dart';
+export 'widgets/material_surface.dart';

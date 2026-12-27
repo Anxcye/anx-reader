@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'theme.dart';
+import 'material_surface.dart';
 
 /// The host owns the image. Sampling it avoids screen captures and works
 /// with CanvasKit as well as Impeller. It must cover the whole control group.
@@ -43,7 +44,7 @@ class AnxSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AnxTheme.of(context);
-    final backdrop = s.liquid
+    final backdrop = AnxMaterial.of(context) != AnxOptics.solid
         ? context.dependOnInheritedWidgetOfExactType<AnxBackdrop>()
         : null;
     final primary = finish == Finish.primary;

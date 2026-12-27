@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../src/third_party/liquid_glass_widgets/indicator_jelly.dart';
 import 'theme.dart';
+import 'material_surface.dart';
 
 /// Positions use the host's units (slots or fractions). Negative stretch
 /// gathers the sides of the lens and displaces volume vertically.
@@ -120,9 +121,8 @@ class _LiquidMotionState extends State<LiquidMotion>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _animate =
-        AnxTheme.of(context).motion && !MediaQuery.disableAnimationsOf(context);
-    final glass = AnxTheme.of(context).liquid;
+    _animate = AnxMaterial.motion(context);
+    final glass = AnxMaterial.of(context) != AnxOptics.solid;
     if (!_animate || _glass != glass) _reset();
     _glass = glass;
   }
