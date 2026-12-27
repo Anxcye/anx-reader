@@ -151,6 +151,7 @@ void main() {
         );
       })),
     ));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
     final original = book.currentState!;
