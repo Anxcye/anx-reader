@@ -193,7 +193,9 @@ class ReadingPageState extends ConsumerState<ReadingPage>
         !bottomBarOffstage ||
         ModalRoute.of(context)?.isCurrent != true ||
         (_scaffoldKey.currentState?.isDrawerOpen ?? false) ||
-        _isEditingText()) return;
+        _isEditingText()) {
+      return;
+    }
     // Always re-claim focus after overlays (selection menu / note field).
     _readerFocusNode.requestFocus();
   }

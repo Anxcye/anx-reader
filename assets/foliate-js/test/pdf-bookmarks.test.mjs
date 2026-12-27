@@ -114,3 +114,18 @@ test('invalid, out-of-range annotations cannot prevent later bookmarks restoring
     assert.equal(reader.annotationsByValue.size, 0)
     assert.equal(reader.annotations.get(1).length, 0)
 })
+
+test('bad stored highlight range does not reject restoration of valid bookmarks', async () => {
+    const { reader, calls } = openPage(scannedPage)
+    reader.view.addAnnotation = async () => { throw Error('invalid text anchor') }
+    reader.renderAnnotation([
+        { id: 20, type: 'highlight', value: 'epubcfi(/6/4!/999/999:123)' },
+        { id: 21, type: 'bookmark', value: scannedPage.cfi },
+    ])
+    await Promise.resolve()
+    assert.equal(calls.at(-1).data.exists, true)
+    assert.equal(calls.at(-1).data.cfi, scannedPage.cfi)
+    reader.removeAnnotation('epubcfi(/6/4!/999/999:123)')
+    await Promise.resolve()
+    assert.equal(reader.annotationsByValue.has(scannedPage.cfi), true)
+})
