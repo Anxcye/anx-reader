@@ -138,6 +138,38 @@ Want to build Anx Reader from source? Please follow these steps:
 You may encounter Flutter version incompatibility issues. Please refer to the [Flutter documentation](https://flutter.dev/docs/get-started/install).
 
 
+### Nix development shell (x86_64 Linux)
+
+The optional flake provides the Linux FHS build and runtime environment, including
+Clang 19, GTK and GStreamer, for developing the CEF reader. It does not change the
+normal Flutter setup or release pipeline. Enable Nix flakes and user namespaces
+on your Linux host before using it.
+
+Install the official Flutter SDK version specified in
+[`.github/flutter-version`](.github/flutter-version), following the upstream
+[Flutter installation guide](https://docs.flutter.dev/install/manual). The
+Nix shell uses that writable SDK checkout rather than a possibly different
+Flutter version from nixpkgs. From the repository:
+
+```sh
+ANX_FLUTTER_SDK=/absolute/path/to/flutter nix --extra-experimental-features 'nix-command flakes' develop
+flutter pub get
+flutter gen-l10n
+dart run build_runner build --delete-conflicting-outputs
+flutter run -d linux
+```
+
+If the correct `flutter` executable is already on your PATH, you can omit
+`ANX_FLUTTER_SDK`. The shell checks the framework version and exits if it does
+not match the project's pinned version. The first SDK invocation may download
+Flutter engine artifacts. The shell currently targets x86_64 Linux only.
+
+To evaluate the flake without building its closure or entering the shell, run
+`nix --extra-experimental-features 'nix-command flakes' flake check --no-build`.
+The SDK version guard fixtures can also be run with
+`bash scripts/nix/test-check-flutter.sh` (requires `jq`).
+
+
 ## Code signing policy
 - Committers and reviewers: [Members team](https://github.com/anxcye/anx-reader/graphs/contributors)
 - Approvers: [Owners](https://github.com/anxcye)
