@@ -121,7 +121,9 @@ class SystemTts extends BaseTts {
     flutterTts.setCompletionHandler(() async {
       if (_previewing ||
           !isAndroid ||
-          ttsStateNotifier.value != TtsStateEnum.playing) return;
+          ttsStateNotifier.value != TtsStateEnum.playing) {
+        return;
+      }
       final epoch = _sessionEpoch;
       try {
         if (_currentVoiceText?.isEmpty ?? true) {
