@@ -15,6 +15,7 @@ import 'package:anx_reader/widgets/common/axis_flex.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader/widgets/context_menu/annotation_color_picker_dialog.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
+import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
@@ -456,7 +457,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
                 widget.onClose();
                 await ExternalDictionaryService.lookup(widget.annoContent);
               },
-              icon: const Icon(Icons.menu_book_outlined),
+              icon: const ui.AnxLineIcon(ui.AnxGlyph.book),
               text: L10n.of(context).contextMenuDictionary,
             ),
           // narrate

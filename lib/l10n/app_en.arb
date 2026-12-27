@@ -999,7 +999,7 @@
   "externalDictionaryEudicFr": "French Assistant",
   "externalDictionaryEudicDe": "German Assistant",
   "externalDictionaryEudicEs": "Spanish Assistant",
-  "externalDictionaryTip": "Send the selected text to an installed Eudic family app (Eudic, French/German/Spanish Assistant). On Android, Eudic opens a floating-window lookup instead of switching apps.",
+  "externalDictionaryTip": "Send selected text to an installed Eudic family app when you tap Look up. Android requests a floating lookup; if opening the app fails, the text is copied to your clipboard.",
   "contextMenuDictionary": "Dictionary",
-  "externalDictionaryCopyFallback": "Dictionary app not found. Text copied to clipboard."
+  "externalDictionaryCopyFallback": "Could not open the dictionary app. Text copied to clipboard."
 }

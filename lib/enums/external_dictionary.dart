@@ -50,9 +50,14 @@ enum ExternalDictionary {
   /// opens the full dictionary UI. Other platforms / apps use `dict`.
   Uri? buildLookupUri(String text, {bool peek = false}) {
     final scheme = this.scheme;
-    if (scheme == null) return null;
-    final action = peek ? 'peek' : 'dict';
-    return Uri.parse('$scheme://$action/${Uri.encodeComponent(text.trim())}');
+    final query = text.trim();
+    // A URI normalizes a path consisting only of "." or ".." away. Do not
+    // accidentally launch the dictionary with an empty lookup in this case.
+    if (scheme == null || query.isEmpty || query == '.' || query == '..') {
+      return null;
+    }
+    return Uri(
+        scheme: scheme, host: peek ? 'peek' : 'dict', pathSegments: [query]);
   }
 
   static ExternalDictionary fromName(String? name) {

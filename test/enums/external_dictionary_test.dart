@@ -31,6 +31,21 @@ void main() {
     expect(ExternalDictionary.eudic.isEnabled, isTrue);
   });
 
+  test(
+      'lookup preserves unicode and special characters within one path segment',
+      () {
+    const text = '  中/文?abc#%2F é  ';
+    final uri = ExternalDictionary.eudicFr.buildLookupUri(text)!;
+    expect(uri.scheme, 'eudic-fr');
+    expect(uri.host, 'dict');
+    expect(uri.pathSegments, [text.trim()]);
+    expect(uri.hasQuery, isFalse);
+    expect(uri.hasFragment, isFalse);
+    expect(ExternalDictionary.eudic.buildLookupUri('  '), isNull);
+    expect(ExternalDictionary.eudic.buildLookupUri('..'), isNull);
+    expect(ExternalDictionary.eudic.buildLookupUri('.'), isNull);
+  });
+
   test('unknown stored names fall back to disabled', () {
     expect(ExternalDictionary.fromName(null), ExternalDictionary.none);
     expect(ExternalDictionary.fromName('futureDictionary'),

@@ -972,7 +972,7 @@
   "externalDictionaryEudicFr": "法语助手",
   "externalDictionaryEudicDe": "德语助手",
   "externalDictionaryEudicEs": "西班牙语助手",
-  "externalDictionaryTip": "把选中的文本交给已安装的欧路家族词典 App 查询；Android 上会以浮窗显示，不切换 App。",
+  "externalDictionaryTip": "点击查词时，将选中的文本交给已安装的欧路家族词典 App。Android 上尝试浮窗查词；若无法打开词典，则将文本复制到剪贴板。",
   "contextMenuDictionary": "查词典",
-  "externalDictionaryCopyFallback": "未找到词典 App，文本已复制到剪贴板。"
+  "externalDictionaryCopyFallback": "无法打开词典 App，文本已复制到剪贴板。"
 }

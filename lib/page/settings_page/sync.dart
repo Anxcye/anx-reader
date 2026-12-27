@@ -327,7 +327,7 @@ Future<String> createZipFile(Map<String, String> params) async {
       // archive layout rather than exposing other system database files.
       await encoder.addFile(dbFile, 'databases/app_database.db');
     } else {
-      await encoder.addDirectory(dbDir, followLinks: false);
+      await encoder.addDirectory(dbDir);
     }
 
     for (final dir in [
@@ -336,7 +336,7 @@ Future<String> createZipFile(Map<String, String> params) async {
       getFontDir(path: docPath),
       getBgimgDir(path: docPath),
     ]) {
-      await encoder.addDirectory(dir, followLinks: false);
+      await encoder.addDirectory(dir);
     }
     await encoder.addFile(prefsBackupFile, _prefsBackupFileName);
     await encoder.close();
@@ -348,10 +348,14 @@ Future<String> createZipFile(Map<String, String> params) async {
       // Windows where an open handle otherwise blocks cleanup on failure.
       try {
         await encoder.close();
-      } catch (_) {}
+      } catch (_) {
+        // Preserve the original archive error.
+      }
       try {
         await File(zipPath).delete();
-      } on FileSystemException {}
+      } on FileSystemException {
+        // The operation owner retries cleanup of its temporary directory.
+      }
     }
   }
 }
@@ -364,16 +368,16 @@ Future<void> showWebdavDialog(BuildContext context) {
       key: saved[key]?.toString() ?? '',
   };
   Map<String, String> values() => {
-    ...config,
-    'url': config['url']?.trim() ?? '',
-  };
+        ...config,
+        'url': config['url']?.trim() ?? '',
+      };
   Widget field(String key, String label) => ui.AnxTextFormField(
-    label: label,
-    initialValue: config[key] ?? '',
-    obscureText: key == 'password',
-    keyboardType: key == 'url' ? TextInputType.url : null,
-    onChanged: (text) => config[key] = text,
-  );
+        label: label,
+        initialValue: config[key] ?? '',
+        obscureText: key == 'password',
+        keyboardType: key == 'url' ? TextInputType.url : null,
+        onChanged: (text) => config[key] = text,
+      );
   return showReaderDialog<void>(
     context: context,
     builder: (context) => ReaderDialog(

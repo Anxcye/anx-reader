@@ -143,6 +143,8 @@ class _TranslateSettingState extends State<TranslateSetting> {
                   children: [
                     ReaderDropdown<ExternalDictionary>(
                       label: L10n.of(context).externalDictionary,
+                      showLabel: false,
+                      description: L10n.of(context).externalDictionaryTip,
                       value: Prefs().externalDictionary,
                       options: {
                         for (final dictionary in ExternalDictionary.values)
@@ -153,14 +155,6 @@ class _TranslateSettingState extends State<TranslateSetting> {
                           Prefs().externalDictionary = dictionary;
                         });
                       },
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      L10n.of(context).externalDictionaryTip,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                      ),
                     ),
                   ],
                 ),

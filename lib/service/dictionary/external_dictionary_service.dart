@@ -19,18 +19,15 @@ class ExternalDictionaryService {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return false;
     final dictionary = Prefs().externalDictionary;
-    final uri = dictionary.buildLookupUri(
-      trimmed,
-      peek: AnxPlatform.isAndroid,
-    );
-    if (uri == null) return false;
+    if (!dictionary.isEnabled) return false;
     final context = navigatorKey.currentContext;
-    final fallbackMessage = context == null
-        ? null
-        : L10n.of(context).externalDictionaryCopyFallback;
-
+    final l10n = context == null ? null : L10n.of(context);
     try {
-      if (await canLaunchUrl(uri)) {
+      final uri = dictionary.buildLookupUri(
+        trimmed,
+        peek: AnxPlatform.isAndroid,
+      );
+      if (uri != null && await canLaunchUrl(uri)) {
         final launched = await launchUrl(
           uri,
           mode: LaunchMode.externalApplication,
@@ -41,9 +38,13 @@ class ExternalDictionaryService {
       // Fall through to the clipboard fallback below.
     }
 
-    await Clipboard.setData(ClipboardData(text: trimmed));
-    if (fallbackMessage != null) {
-      AnxToast.show(fallbackMessage);
+    try {
+      await Clipboard.setData(ClipboardData(text: trimmed));
+      if (l10n != null) AnxToast.show(l10n.externalDictionaryCopyFallback);
+    } catch (_) {
+      // Some platforms do not implement the clipboard channel either.
+      // Never show a successful copy toast if the copy did not happen.
+      if (l10n != null) AnxToast.show(l10n.commonFailed);
     }
     return false;
   }
