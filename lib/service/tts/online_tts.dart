@@ -1,3 +1,4 @@
+import 'package:anx_reader/service/reader_bridge/typed_reader_bridge.dart';
 import 'dart:async';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
@@ -251,6 +252,15 @@ class OnlineTts extends BaseTts {
     }
   }
 
+  int _readerCollectionFailures = 0;
+
+  void _abortReaderPlayback() {
+    _shouldStop = true;
+    updateTtsState(TtsStateEnum.stopped);
+    final playing = _playbackCompleter;
+    if (playing != null && !playing.isCompleted) playing.complete();
+  }
+
   Future<List<TtsSentence>> _collectSentences(int count) async {
     final state = epubPlayerKey.currentState;
     if (state == null) return [];
@@ -261,6 +271,7 @@ class OnlineTts extends BaseTts {
         includeCurrent: _buffer.isEmpty && _currentSegment == null,
       );
 
+      _readerCollectionFailures = 0;
       // Filter out already buffered sentences
       final newSentences = <TtsSentence>[];
       for (final s in sentences) {
@@ -276,7 +287,11 @@ class OnlineTts extends BaseTts {
 
       return newSentences;
     } catch (e) {
-      AnxLog.severe('Collect sentences error: $e');
+      AnxLog.severe('Collect sentences error: ${e.runtimeType}');
+      if (e is ReaderBridgeDisposedException ||
+          ++_readerCollectionFailures >= 3) {
+        _abortReaderPlayback();
+      }
       return [];
     }
   }
@@ -368,6 +383,7 @@ class OnlineTts extends BaseTts {
 
         // Highlight current sentence
         await _highlightSegment(segment);
+        if (_shouldStop) break;
 
         // Handle silent segment
         if (segment.isSilent) {
@@ -397,7 +413,8 @@ class OnlineTts extends BaseTts {
         }
       }
     } catch (e) {
-      AnxLog.severe('Player loop error: $e');
+      AnxLog.severe('Player loop error: ${e.runtimeType}');
+      _abortReaderPlayback();
     } finally {
       _isPlayerRunning = false;
       _playerCompleter?.complete();
@@ -418,13 +435,21 @@ class OnlineTts extends BaseTts {
   @override
   Future<void> speak({String? content}) async {
     _shouldStop = false;
+    _readerCollectionFailures = 0;
     updateTtsState(TtsStateEnum.playing);
 
     // Sync to current location first
     try {
       await getHereFunction();
+    } on ReaderBridgeDisposedException {
+      _abortReaderPlayback();
+      return;
+    } on ReaderBridgeTimeoutException {
+      _abortReaderPlayback();
+      return;
     } catch (_) {}
 
+    if (_shouldStop) return;
     // Start both loops
     unawaited(_startPrefetcher());
     await _startPlayer();
@@ -436,7 +461,8 @@ class OnlineTts extends BaseTts {
     updateTtsState(TtsStateEnum.stopped);
 
     // Complete any pending playback
-    _playbackCompleter?.complete();
+    final playing = _playbackCompleter;
+    if (playing != null && !playing.isCompleted) playing.complete();
 
     // Wait for loops to finish
     await _prefetcherCompleter?.future;
