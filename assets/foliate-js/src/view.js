@@ -3,6 +3,7 @@ import { TOCProgress, SectionProgress } from './progress.js'
 import { Overlayer } from './overlayer.js'
 import { textWalker } from './text-walker.js'
 import { Translator, TranslationMode } from './translator.js'
+import { installImageGestures } from './image-gestures.js'
 const { TTS } = await import('./tts.js')
 
 const SEARCH_PREFIX = 'foliate-search:'
@@ -75,6 +76,7 @@ export class View extends HTMLElement {
   lastLocation
   history = new History()
   #lastCfi = null
+  #imageGestures = new WeakMap()
   #translator = new Translator()
   constructor() {
     super()
@@ -140,6 +142,8 @@ export class View extends HTMLElement {
     }
   }
   close() {
+    for (const { doc } of this.renderer?.getContents() ?? [])
+      this.#imageGestures.get(doc)?.()
     this.renderer?.destroy()
     this.renderer?.remove()
     this.#sectionProgress = null
@@ -230,62 +234,12 @@ export class View extends HTMLElement {
   }
 
   #handleImage(doc) {
-    for (const img of doc.querySelectorAll('img')) {
-      // disable for a link
-      if (img.closest('a[href]')) continue;
-
-      // prevent iOS long-press image preview / callout and disable dragging/selecting
-      img.style.webkitTouchCallout = 'none'       // iOS long-press callout
-      img.style.webkitUserSelect = 'none'
-      img.style.userSelect = 'none'
-      img.style.webkitUserDrag = 'none'
-      img.draggable = false
-      // also block contextmenu to be safe
-      img.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); }, true);
-      // Check if device supports touch (mobile/tablet)
-      const isTouchDevice = 'ontouchstart' in window;
- 
-      if (isTouchDevice) {
-        // For touch devices, implement longpress
-        let longPressTimer;
-        let longPressTriggered = false;
-        const longPressDelay = 500; // 500ms for longpress
-      
-        img.addEventListener('touchstart', e => {
-          longPressTriggered = false;
-          longPressTimer = setTimeout(() => {
-            longPressTriggered = true;
-            this.#emit('click-image', { img });
-          }, longPressDelay);
-        });
-      
-        img.addEventListener('touchend', e => {
-          clearTimeout(longPressTimer);
-          // do not prevent here so a short tap will produce a normal click that can bubble
-        });
-      
-        img.addEventListener('touchmove', e => {
-          clearTimeout(longPressTimer);
-        });
-      
-        // intercept the synthetic click after a longpress and suppress it;
-        // allow normal clicks (short taps) to bubble
-        img.addEventListener('click', e => {
-          if (longPressTriggered) {
-            e.preventDefault();
-            e.stopPropagation();
-            longPressTriggered = false;
-          }
-        }, true);
-      } else {
-        // For desktop devices, keep original click behavior
-        img.addEventListener('click', e => {
-          e.preventDefault()
-          e.stopPropagation()
-          this.#emit('click-image', { img })
-        })
-      }
-    }
+    this.#imageGestures.get(doc)?.()
+    this.#imageGestures.set(doc, installImageGestures(
+      doc,
+      img => this.#emit('click-image', { img }),
+      () => this.isConnected && !!this.renderer?.getContents().some(x => x.doc === doc)
+    ))
   }
 
   #handleClick(doc) {
@@ -294,11 +248,19 @@ export class View extends HTMLElement {
     // / toggle chrome on the dismiss click. Latch at pointerdown (capture) —
     // same intent as mobile's "if still Range, don't emit click-view".
     let hadSelectionOnPointerDown = false
-    doc.addEventListener('pointerdown', e => {
+    const latchSelection = e => {
       if (typeof e.button === 'number' && e.button !== 0) return
       const sel = doc.getSelection()
       hadSelectionOnPointerDown = !!(sel && sel.type === 'Range')
-    }, true)
+    }
+    if (typeof doc.defaultView?.PointerEvent === 'function')
+      doc.addEventListener('pointerdown', latchSelection, true)
+    else {
+      doc.addEventListener('touchstart', latchSelection, true)
+      doc.addEventListener('mousedown', e => {
+        if (!e.sourceCapabilities?.firesTouchEvents) latchSelection(e)
+      }, true)
+    }
 
     doc.addEventListener('click', e => {
       // Desktop: ignore right/middle click so they do not trigger page-turn zones.

@@ -1480,16 +1480,26 @@ class Reader {
       })
     })
     view.addEventListener('click-image', async e => {
-      // console.log('click-image', e.detail.img.src)
-      const blobUrl = e.detail.img.src
-      const blob = await fetch(blobUrl).then(r => r.blob())
-      const base64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onloadend = () => resolve(reader.result)
-        reader.onerror = reject
-        reader.readAsDataURL(blob)
-      })
-      callFlutter('onImageClick', base64)
+      const { img } = e.detail
+      const doc = img.ownerDocument
+      const isCurrent = () => view === this.view && view.isConnected &&
+        img.isConnected && view.renderer?.getContents().some(x => x.doc === doc)
+      if (!isCurrent()) return
+      try {
+        const blob = await fetch(img.src).then(r => r.blob())
+        if (!isCurrent()) return
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onloadend = () => resolve(reader.result)
+          reader.onerror = reject
+          reader.readAsDataURL(blob)
+        })
+        if (isCurrent()) callFlutter('onImageClick', base64)
+      } catch (err) {
+        // Fetching an image from a discarded chapter can fail as its blob URL
+        // is revoked. Do not open a stale overlay or leak an unhandled error.
+        if (isCurrent()) console.warn('Unable to preview image', err)
+      }
     })
   }
 
