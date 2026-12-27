@@ -29,8 +29,11 @@
 - Fix(reader): Reduce cross-page selection jitter and ignore callbacks from old selections (#1040) Thanks @ihateninjas258
 - Fix(reader): Hide unavailable battery indicators and avoid repeated battery plugin errors across desktop platforms (#1041, #1048) Thanks @xiaomingyu-git
 - Fix(reader): Restore keyboard page-turn focus after closing the chapter list or AI panel without intercepting text entry (#1049, #1056) Thanks @xiaomingyu-git
+- Fix(reader): Harden WebView bridge calls and cleanup; prevent premature EPUB chapter resource release (#1058) Thanks @xiaomingyu-git
+- Fix(tts): Use the system default voice when none is selected, recover from reader bridge errors, and avoid recursive chapter-end navigation (#1026, #1058) Thanks @xiaomingyu-git
 - Fix(pdf): Add and restore page bookmarks in scanned PDFs without selectable text (#1051, #1054) Thanks @NerdFaisal404
 - Fix(linux): Use the CEF web view for web translation and selection search, with safe loading and cleanup (#1060) Thanks @njkbjhfggfcgc
+- Chore(dev): Add a Linux x64 Nix development shell with explicit official Flutter SDK version validation (#1061) Thanks @njkbjhfggfcgc
 - Ci(android): Resolve the Android App Bundle from the project root during Play testing releases
 - Perf(reader): Speed up table-of-contents generation in large books (#1042) Thanks @zolicat
 - Fix(backup): Verify ZIP backups before restoring on restart, and keep the original library (#1043) Thanks @zolicat
@@ -123,8 +126,11 @@
 - Fix(reader): 缓解跨页选字抖动，并忽略旧选区的延迟回调 (#1040) 感谢 @ihateninjas258
 - Fix(reader): 统一处理桌面平台无法读取电量的情况，隐藏不可用电量并避免反复报错 (#1041, #1048) 感谢 @xiaomingyu-git
 - Fix(reader): 修复关闭目录或 AI 面板后键盘首个翻页失效，不拦截文字输入 (#1049, #1056) 感谢 @xiaomingyu-git
+- Fix(reader): 加强 WebView 桥接调用及资源释放保护，避免 EPUB 章节资源被提前释放 (#1058) 感谢 @xiaomingyu-git
+- Fix(tts): 未选择音色时使用系统默认音色，桥接异常后可恢复朗读，并防止章节边界递归跳转 (#1026, #1058) 感谢 @xiaomingyu-git
 - Fix(pdf): 支持在没有可选文字的扫描 PDF 中添加并恢复页书签 (#1051, #1054) 感谢 @NerdFaisal404
 - Fix(linux): 网页翻译和划词搜索使用 CEF WebView，改进加载及资源释放 (#1060) 感谢 @njkbjhfggfcgc
+- Chore(dev): 新增 Linux x64 Nix 开发环境，并明确校验官方 Flutter SDK 版本 (#1061) 感谢 @njkbjhfggfcgc
 - Ci(android): Play 测试发布从项目根目录查找 Android App Bundle
 - Perf(reader): 加快大型书籍的目录生成 (#1042) 感谢 @zolicat
 - Fix(backup): 验证 ZIP 备份后在重启时恢复，并保留原书库 (#1043) 感谢 @zolicat
