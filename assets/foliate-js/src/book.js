@@ -4,6 +4,7 @@ console.log('AnxUA', navigator.userAgent)
 import './view.js'
 import { buildTOCWithProgress } from './progress.js'
 import { FootnoteHandler } from './footnotes.js'
+import { normalizePreviewBlob } from './image-preview-data.js'
 import { Overlayer } from './overlayer.js'
 import { collapse, compare, fromRange, toRange, parse as parseCFI } from './epubcfi.js'
 const { configure, ZipReader, BlobReader, TextWriter, BlobWriter } =
@@ -1375,8 +1376,6 @@ const replaceFootnote = (view) => {
   // if #rrggbbaa, replace aa to ee
   footnoteDialog.style.backgroundColor = style.backgroundColor.slice(0, 7) + '33'
 }
-footnoteDialog.addEventListener('click', e =>
-  e.target === footnoteDialog ? footnoteDialog.close() : null)
 
 class Reader {
   annotations = new Map()
@@ -1399,10 +1398,8 @@ class Reader {
       this.setView(view)
       replaceFootnote(view)
     })
-    this.#footnoteHandler.addEventListener('render', e => {
-      const { view } = e.detail
-      footnoteDialog.showModal()
-    })
+    // The reader's footnote container is a styled div, not a native dialog.
+    // replaceFootnote handles showing it when its document has loaded.
     this.#originalContent = null
   }
   async open(file, cfi) {
@@ -1482,12 +1479,25 @@ class Reader {
     view.addEventListener('click-image', async e => {
       const { img } = e.detail
       const doc = img.ownerDocument
-      const isCurrent = () => view === this.view && view.isConnected &&
-        img.isConnected && view.renderer?.getContents().some(x => x.doc === doc)
+      const mainView = this.view
+      const src = img.currentSrc || img.src
+      const isCurrent = () => this.view === mainView && mainView?.isConnected &&
+        mainView.renderer?.isConnected && view.isConnected &&
+        view.renderer?.isConnected && img.isConnected &&
+        (view === mainView || (footnoteDialog.style.display === 'block' &&
+          footnoteDialog.querySelector('main').firstElementChild === view)) &&
+        view.renderer.getContents().some(x => x.doc === doc) &&
+        src === (img.currentSrc || img.src)
       if (!isCurrent()) return
       try {
-        const blob = await fetch(img.src).then(r => r.blob())
-        if (!isCurrent()) return
+        // Only preview a resource which the browser successfully decoded as
+        // an image. The fetched MIME can be generic for malformed EPUBs.
+        if (!img.complete && typeof img.decode === 'function') await img.decode()
+        if (!isCurrent() || !img.naturalWidth) return
+        const response = await fetch(src)
+        if (!response.ok) return
+        const blob = await normalizePreviewBlob(await response.blob())
+        if (!blob || !isCurrent()) return
         const base64 = await new Promise((resolve, reject) => {
           const reader = new FileReader()
           reader.onloadend = () => resolve(reader.result)
