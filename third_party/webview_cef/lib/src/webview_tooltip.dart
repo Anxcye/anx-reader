@@ -84,6 +84,7 @@ class WebviewTooltip {
         _timer?.cancel();
       } else {
         _overlayEntry?.remove();
+        _overlayEntry = null;
       }
       _eStatus = TooltipStatus.hide;
       return;
