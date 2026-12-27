@@ -68,6 +68,24 @@
           libXtst
           wayland
         ]) ++ gstPlugins;
+
+        # Unlike mkShell, an FHS environment doesn't add the propagated
+        # development outputs of GTK/GStreamer/Libsecret automatically.
+        # Keep their declared pkg-config dependency chain available.
+        dependencyNode = package: {
+          key = package.outPath;
+          inherit package;
+        };
+        developmentLibs = map (entry: entry.package) (builtins.genericClosure {
+          startSet = map dependencyNode [
+            pkgs.gtk3
+            pkgs.gst_all_1.gstreamer
+            pkgs.gst_all_1.gst-plugins-base
+            pkgs.libsecret
+          ];
+          operator = entry: map dependencyNode (builtins.filter pkgs.lib.isDerivation
+            (entry.package.propagatedBuildInputs or [ ]));
+        });
       in
       {
         # The upstream Flutter SDK contains ordinary Linux ELF binaries. Use
@@ -93,10 +111,12 @@
             patchelf
             xclip
             jq
-          ]) ++ runtimeLibs;
+            which
+          ]) ++ runtimeLibs ++ developmentLibs;
           runScript = "bash";
           profile = ''
             export GST_PLUGIN_SYSTEM_PATH_1_0="${pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" gstPlugins}"
+            export PKG_CONFIG_PATH="/usr/share/pkgconfig:$PKG_CONFIG_PATH"
             export CC="${pkgs.llvmPackages_19.clang}/bin/clang"
             export CXX="${pkgs.llvmPackages_19.clang}/bin/clang++"
 
