@@ -671,25 +671,24 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
       );
     }
 
-    return Container(
+    return ListView(
+      primary: false,
       padding: const EdgeInsets.all(18.0),
-      child: Column(
-        children: [
-          downloadFonts(),
-          const Divider(height: 20),
-          writingMode(),
-          translationMode(),
-          columnCount(),
-          columnThreshold(),
-          convertChinese(),
-          const Divider(height: 15),
-          codeHighlightTheme(),
-          const Divider(height: 15),
-          readingInfo(),
-          // const Divider(height: 8),
-          // bionicReading(),
-        ],
-      ),
+      children: [
+        downloadFonts(),
+        const Divider(height: 20),
+        writingMode(),
+        translationMode(),
+        columnCount(),
+        columnThreshold(),
+        convertChinese(),
+        const Divider(height: 15),
+        codeHighlightTheme(),
+        const Divider(height: 15),
+        readingInfo(),
+        // const Divider(height: 8),
+        // bionicReading(),
+      ],
     );
   }
 }

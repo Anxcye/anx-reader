@@ -332,7 +332,9 @@ class _StyleSettingsState extends State<StyleSettings> {
         children: [
           useBookStylesSwitch(),
           Divider(color: ui.AnxTheme.of(context).line, thickness: 1),
-          sliders(),
+          // A cached style page must see writing mode and column changes
+          // before the next slider edit saves the whole book style.
+          ListenableBuilder(listenable: Prefs(), builder: (_, __) => sliders()),
           Divider(color: ui.AnxTheme.of(context).line, thickness: 1),
           textAlignment(),
           CustomCSSEditor(),

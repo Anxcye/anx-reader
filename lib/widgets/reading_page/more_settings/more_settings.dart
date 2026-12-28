@@ -36,6 +36,7 @@ class ReadingSettingsPanel extends StatelessWidget {
             child: Material(
               type: MaterialType.transparency,
               child: ReaderTabView(
+                preloadPages: true,
                 initialIndex: initial == ReadingSettings.theme ? 0 : 1,
                 labels: [
                   l10n.readingPageReading,
@@ -43,18 +44,12 @@ class ReadingSettingsPanel extends StatelessWidget {
                   l10n.readingPageOther
                 ],
                 children: const [
-                  SingleChildScrollView(
-                      key: PageStorageKey('reading'),
-                      primary: false,
-                      child: ReadingMoreSettings()),
+                  ReadingMoreSettings(key: PageStorageKey('reading')),
                   SingleChildScrollView(
                       key: PageStorageKey('style'),
                       primary: false,
                       child: StyleSettings()),
-                  SingleChildScrollView(
-                      key: PageStorageKey('other'),
-                      primary: false,
-                      child: OtherSettings()),
+                  OtherSettings(key: PageStorageKey('other')),
                 ],
               ),
             )),

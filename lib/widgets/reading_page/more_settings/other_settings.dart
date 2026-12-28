@@ -328,23 +328,22 @@ class _OtherSettingsState extends State<OtherSettings> {
       );
     }
 
-    return Container(
+    return ListView(
+      primary: false,
       padding: const EdgeInsets.all(8.0),
-      child: Column(
-        children: [
-          fullScreen(),
-          if (AnxPlatform.isAndroid) keyboardTurnPage(),
-          swapPageTurnArea(),
-          showMenuOnHover(),
-          if (AnxPlatform.isDesktop) keyboardShortcutTurnPage(),
-          autoAdjustReadingTheme(),
-          autoTranslateSelection(),
-          autoMarkSelection(),
-          autoSummaryPreviousContent(),
-          screenTimeout(),
-          pageTurningControl(),
-        ],
-      ),
+      children: [
+        fullScreen(),
+        if (AnxPlatform.isAndroid) keyboardTurnPage(),
+        swapPageTurnArea(),
+        showMenuOnHover(),
+        if (AnxPlatform.isDesktop) keyboardShortcutTurnPage(),
+        autoAdjustReadingTheme(),
+        autoTranslateSelection(),
+        autoMarkSelection(),
+        autoSummaryPreviousContent(),
+        screenTimeout(),
+        pageTurningControl(),
+      ],
     );
   }
 }

@@ -98,6 +98,8 @@ void main() {
     final preset = find.byWidgetPredicate((w) =>
         w is ui.AnxPress &&
         w.label == '${l10n.readingPagePageTurningMethod} 2');
+    await t.ensureVisible(preset);
+    await t.pumpAndSettle();
     await t.tap(preset);
     await t.pumpAndSettle();
     expect(Prefs().pageTurningType, 1);
@@ -199,12 +201,7 @@ void main() {
     void countChanges() => notifications++;
     Prefs().addListener(countChanges);
     addTearDown(() => Prefs().removeListener(countChanges));
-    showReaderSheet<void>(
-        context: context,
-        fill: true,
-        initialHeight: .89,
-        minFillHeight: 160,
-        builder: (_) => const AiPage());
+    showHomeAiSheet(context);
     await t.pumpAndSettle();
     expect(Prefs().getAiProviders(), isNotEmpty);
     expect(notifications, 0);
@@ -464,6 +461,54 @@ void main() {
     await t.pumpAndSettle();
     expect(t.widget<ui.AnxTabs>(find.byType(ui.AnxTabs)).selected, 1);
     expect(find.text('Second'), findsOneWidget);
+  });
+
+  testWidgets(
+      'settings swipes retain the CSS draft, scroll and current book style',
+      (t) async {
+    final context = await host(t, motion: true);
+    final l10n = L10n.of(context);
+    Prefs().customCSSEnabled = true;
+    showReaderDialog<void>(
+        context: context,
+        builder: (_) =>
+            const ReadingSettingsPanel(initial: ReadingSettings.style));
+    await t.pumpAndSettle();
+    final css = find.byType(EditableText);
+    final controller = t.widget<EditableText>(css).controller;
+    await t.ensureVisible(css);
+    await t.pumpAndSettle();
+    await t.enterText(css, 'p { color: green; }');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+    final editorY = t.getTopLeft(css).dy;
+    final page = find.byType(PageView);
+    Future<void> swipe(double dx, int tab) async {
+      final bounds = t.getRect(page);
+      await t.dragFrom(
+          bounds.topLeft + Offset(dx > 0 ? 4 : bounds.width - 4, 82),
+          Offset(dx, 0));
+      await t.pumpAndSettle();
+      expect(t.widget<ui.AnxTabs>(find.byType(ui.AnxTabs)).selected, tab);
+    }
+
+    await swipe(240, 0);
+    await t.tap(find.text(l10n.readingPageWritingDirectionVertical));
+    await t.pumpAndSettle();
+    expect(Prefs().bookStyle.maxColumnCount, 1);
+    await t.tap(find.text(l10n.readingPageOther));
+    await t.pumpAndSettle();
+    expect(t.widget<ui.AnxTabs>(find.byType(ui.AnxTabs)).selected, 2);
+    await swipe(240, 1);
+    expect(t.widget<EditableText>(css).controller, same(controller));
+    expect(controller.text, 'p { color: green; }');
+    expect(t.getTopLeft(css).dy, closeTo(editorY, 1));
+    expect(find.text(l10n.readingPageVerticleMargin), findsOneWidget);
+    await swipe(-240, 2);
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    expect(find.byType(ReadingSettingsPanel), findsNothing);
+    expect(Prefs().customCSS, isNot(contains('green')));
   });
 
   testWidgets('reading style values and controls fit a small phone', (t) async {
