@@ -42,7 +42,7 @@ void main() {
     await L10n.delegate.load(const Locale('en'));
     await L10n.delegate.load(const Locale('fa'));
   });
-  testWidgets('icon stroke updates on drag, persists and resets',
+  testWidgets('icon stroke updates on drag and persists without a reset button',
       (tester) async {
     SharedPreferences.setMockInitialValues(
         {'locale': 'en', 'themeMode': 'dark'});
@@ -91,17 +91,7 @@ void main() {
     await tester.ensureVisible(slider);
     expect(tester.widget<ReaderSlider>(slider).value,
         ui.AnxIconStrokeTheme.maxWidth);
-    await tester.ensureVisible(reset);
-    await tester.pumpAndSettle();
-    await tester.tap(reset);
-    await tester.pumpAndSettle();
-    expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.defaultWidth);
-    expect(tester.widget<ReaderSlider>(slider).value,
-        ui.AnxIconStrokeTheme.defaultWidth);
-    expect(
-      ui.AnxIconStrokeTheme.of(tester.element(preview)),
-      ui.AnxIconStrokeTheme.defaultWidth,
-    );
+    expect(reset, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -127,11 +117,7 @@ void main() {
     await tester.tapAt(rect.centerLeft + const Offset(16, 0));
     await tester.pumpAndSettle();
     expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.maxWidth);
-    await tester.ensureVisible(reset);
-    await tester.pumpAndSettle();
-    await tester.tap(reset);
-    await tester.pumpAndSettle();
-    expect(prefs.componentIconStrokeWidth, ui.AnxIconStrokeTheme.defaultWidth);
+    expect(reset, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -178,7 +164,7 @@ void main() {
     expect(ui.AnxTheme.of(tester.element(radius)).cornerRadius, 0);
   });
 
-  testWidgets('explicit old radius survives reload and reset selects 32',
+  testWidgets('explicit old radius survives reload without a reset button',
       (tester) async {
     SharedPreferences.setMockInitialValues(
         {'locale': 'en', 'componentRadius': 20.0});
@@ -199,19 +185,10 @@ void main() {
     expect(tester.widget<ReaderSlider>(radius).value, 20);
     expect(ui.AnxTheme.of(tester.element(radius)).cornerRadius, 20);
 
-    await tester.ensureVisible(reset);
-    await tester.pumpAndSettle();
-    await tester.tap(reset);
-    await tester.pumpAndSettle();
-    expect(prefs.componentRadius, 32);
-    expect(prefs.prefs.getDouble('componentRadius'), 32);
-    expect(tester.widget<ReaderSlider>(radius).value, 32);
-    expect(ui.AnxTheme.of(tester.element(reset)).cornerRadius, 32);
-    expect(tester.widget<ui.AnxButton>(reset).onTap, isNull);
-
+    expect(reset, findsNothing);
     await prefs.prefs.reload();
     await prefs.initPrefs();
-    expect(prefs.componentRadius, 32);
+    expect(prefs.componentRadius, 20);
     prefs.componentRadius = -5;
     expect(prefs.componentRadius, 0);
     prefs.componentRadius = 55;

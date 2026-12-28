@@ -1,3 +1,4 @@
+import 'package:anx_reader/page/home_page/ai_page.dart';
 import 'dart:io';
 import 'dart:ui' as dart_ui;
 
@@ -75,6 +76,7 @@ void main() {
     (ui.Display.liquid, true),
     (ui.Display.soft, false),
     (ui.Display.soft, true),
+    (ui.Display.ink, false),
     (ui.Display.ink, true),
   ]) {
     testWidgets('reader chat surface follows $display dark=$dark',
@@ -275,7 +277,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(chat, findsNothing);
 
-      // The same chat used by the home page and split view paints its own
+      tester.view.padding = const FakeViewPadding(bottom: 34);
+      showHomeAiSheet(navigatorKey.currentContext!);
+      await tester.pumpAndSettle();
+      expect(surfaces, findsOneWidget);
+      final homeChat = tester.widget<Scaffold>(
+          find.descendant(of: chat, matching: find.byType(Scaffold)).first);
+      expect(homeChat.backgroundColor, Colors.transparent);
+      await _capture(
+          tester, capture, 'home-${display.name}-${dark ? 'dark' : 'light'}');
+      expect(tester.getBottomLeft(find.byType(ChatComposer)).dy,
+          lessThanOrEqualTo(810));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(chat, findsNothing);
+
+      // The same chat used by the navigation rail and split view paints its own
       // opaque canvas rather than showing the reader through a bare Scaffold.
       navigatorKey.currentState!.push(
         MaterialPageRoute<void>(builder: (_) => const AiChatStream()),
