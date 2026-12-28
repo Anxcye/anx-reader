@@ -224,7 +224,7 @@
   "commonTest": "Test",
   "commonDissolve": "Dissolve",
   "commonEdit": "Edit",
-  "commonNthWeek": "{count, plural, one{1st week} =2{2nd week} few{3rd week} other{{count}th week}}",
+  "commonNthWeek": "Week {count}",
   "commonApply": "Apply",
   "commonReset": "Reset",
   "commonNone": "None",

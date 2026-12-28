@@ -5,6 +5,7 @@ import 'package:anx_reader/enums/sync_trigger.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/reading_time.dart';
 import 'package:anx_reader/providers/sync.dart';
+import 'package:anx_reader/utils/date/calendar_week.dart';
 
 class ReadingTimeDao extends BaseDao {
   ReadingTimeDao();
@@ -126,8 +127,8 @@ class ReadingTimeDao extends BaseDao {
   }
 
   Future<List<int>> selectReadingTimeOfWeek(DateTime dateTime) async {
-    final start = dateTime.subtract(Duration(days: dateTime.weekday - 1));
-    final end = start.add(const Duration(days: 6));
+    final start = weekStart(dateTime);
+    final end = calendarDay(start, 6);
     final rows = await rawQueryList(
       '''
       SELECT DATE(date) AS day, SUM(reading_time) AS total_sum 
@@ -148,7 +149,7 @@ class ReadingTimeDao extends BaseDao {
     };
 
     return List<int>.generate(7, (index) {
-      final day = start.add(Duration(days: index));
+      final day = calendarDay(start, index);
       final key = day.toIso8601String().substring(0, 10);
       return totals[key] ?? 0;
     });
@@ -266,8 +267,7 @@ class ReadingTimeDao extends BaseDao {
   }
 
   Future<List<Map<int, int>>> selectThisWeekBooks() async {
-    final monday =
-        DateTime.now().subtract(Duration(days: DateTime.now().weekday - 1));
+    final monday = weekStart(DateTime.now());
     final rows = await rawQueryList(
       '''
       SELECT book_id, SUM(reading_time) AS total_sum 
@@ -303,8 +303,8 @@ class ReadingTimeDao extends BaseDao {
 
   Future<List<Map<Book, int>>> selectBookReadingTimeOfWeek(
       DateTime date) async {
-    final start = date.subtract(Duration(days: date.weekday - 1));
-    final end = start.add(const Duration(days: 6));
+    final start = weekStart(date);
+    final end = calendarDay(start, 6);
     final rows = await _aggregateByBook(
       where: 'DATE(date) BETWEEN DATE(?) AND DATE(?)',
       whereArgs: [

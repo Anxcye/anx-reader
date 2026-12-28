@@ -4,6 +4,7 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/models/statistic_data_model.dart';
+import 'package:anx_reader/utils/date/calendar_week.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -49,7 +50,7 @@ class StatisticData extends _$StatisticData {
     bool isWeek = days == 7;
     final date = state.valueOrNull!.date;
     final newDate = isWeek
-        ? date.subtract(Duration(days: date.weekday - 1 - index))
+        ? calendarDay(weekStart(date), index)
         : DateTime(date.year, date.month, index + 1);
     const isSelectingDay = true;
     await _updateState(date: newDate, isSelectingDay: isSelectingDay);

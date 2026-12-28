@@ -4,10 +4,10 @@ import 'package:flutter/cupertino.dart';
 
 String weekOfYear(DateTime date) {
   BuildContext context = navigatorKey.currentContext!;
-  final int dayOfYear = DateTime.utc(date.year, date.month, date.day)
-          .difference(DateTime.utc(date.year, 1, 1))
-          .inDays +
-      1;
-  final int weekOfYear = (dayOfYear - date.weekday + 10) ~/ 7;
-  return '${date.year}-${L10n.of(context).commonNthWeek(weekOfYear)}';
+  // The Thursday of an ISO week determines its year. Compare civil dates
+  // in UTC so a clock change cannot shorten a week.
+  final thursday = DateTime.utc(
+      date.year, date.month, date.day + DateTime.thursday - date.weekday);
+  final week = thursday.difference(DateTime.utc(thursday.year)).inDays ~/ 7 + 1;
+  return '${thursday.year}-${L10n.of(context).commonNthWeek(week)}';
 }
