@@ -1,21 +1,33 @@
 ## 1.15.0
-- Feat(ui): Roll out Anx navigation, controls, search, notices, statistics and draggable sheets, with adjustable corners and a motion toggle
-- Feat(ui): Enable advanced glass material by default with independent material, e-ink and motion controls; default component corner radius to 32 with persistent adjustment and reset
-- Improve(ui): Add glass lenses that stretch and spring back on the floating bottom bar, switches, sliders and segmented controls. Drag across tabs and release to switch pages
-- Improve(ui): Apply the shared glass material to dialogs, menus, sheets and search; preserve a solid reader toolbar over native book views without capturing page images
-- Feat(appearance): Adjust and reset the stroke width of Anx vector icons across the app, including new settings and reading toolbar icons
-- Feat(ui): Use Anx dialogs, sheets, swipe actions and loading states across the reader, with live style values, half-star ratings and an adaptive excerpt preview
-- Improve(ui): Share adaptive rendering policy across glass controls and panels, with bounded refraction, automatic frost fallback and static high-contrast/e-ink surfaces
-- Improve(ui): Keep the same navigation buttons and gestures across advanced and standard materials. The lifted lens refracts icons and the background separately
+- Feat(ui): Drag across the new navigation bar to switch tabs. Customize glass effects, motion, corner radius and icon stroke width, or use the high-contrast e-ink mode
 - Feat(reader): Add realistic page curl for left-to-right horizontal EPUBs, including across chapters. Turning back lays the previous page back over the current one. Try it in Style → Page Turning Method (#1020) Thanks @stdinin
 - Feat(reader): Add Cover for left-to-right horizontal EPUBs: slide the current page away or bring the previous page back over it
-- Feat(reader): Preview images over the current reading page without navigating away. Pinch, rotate and pan on touchscreens; use zoom, rotation and fit controls or the mouse wheel on desktop
+- Feat(reader): Preview images full screen without leaving the book. Pinch, rotate and pan beneath the floating controls, or use the mouse wheel and desktop buttons
 - Feat(reader): Add single-page and two-page layouts, continuous scrolling, and zoom for PDF and other fixed-layout books; fix rendering errors and restore the last reading position (#991) Thanks @Serprogramming
 - Feat(reader): Create custom highlight colors and filter annotations by color (#1040) Thanks @ihateninjas258
 - Feat(reader): Optionally look up selected text in an installed Eudic-family dictionary app; leave disabled by default (#1022, #1063) Thanks @IvanGuoHFUT
 - Feat(notes): Export and import annotations for individual books as JSON. Book matching uses MD5, title, and author so notes can move between devices (#898, #911)
 - Feat(search): Add in-app search results with configurable search engine and display modes (#894)
 - Feat(linux): Download Linux AppImage and tar.gz packages with the CEF reader (#952)
+- Feat(l10n): Add Persian translation and a language-picker entry (#1014)
+- Feat(l10n): Add Vietnamese translation and a language-picker entry (#1016)
+- Feat(ai): Add Requesty as a built-in OpenAI-compatible AI service (#994) Thanks @1Cookie2gavh
+- Feat(android): Long-press expands CJK selection to a word (Intl.Segmenter); selection handles remain freely draggable
+- Feat(ai): Add configurable delay threshold for auto-summary when reopening a book (#922)
+- Feat(ai): Make custom user prompts available in the Home AI tab for parity with reader AI (#853)
+- Feat(network): Add global HTTP proxy support in advanced settings (#838) Thanks @dddXzz
+- Feat(network): Add HTTP proxy connectivity test feature (#838) Thanks @dddXzz
+- Feat(appearance): Disable open-book animation, page transitions, and dialog motion when e-ink mode is on (#986)
+- Perf(reader): Swipe more smoothly between Reading, Style and Other settings while keeping your scroll position and unsaved CSS draft
+- Fix(ai): Use one background throughout the home AI sheet to remove the dark rectangle and gray edges
+- Fix(appearance): Remove the reset buttons below corner radius and icon stroke width while keeping the preview and saved settings
+- Fix(statistics): Keep weekly totals and ISO week labels consistent across year boundaries and daylight saving changes (#1064) Thanks @basil-k-aji-dev
+- Fix(import): Recognize abbreviated TXT headings such as “chap 3” and “Chap. 4” without splitting prose that mentions a chap (#1065) Thanks @basil-k-aji-dev
+- Improve(ui): Add glass lenses that stretch and spring back on the floating bottom bar, switches, sliders and segmented controls. Drag across tabs and release to switch pages
+- Improve(ui): Apply the shared glass material to dialogs, menus, sheets and search; preserve a solid reader toolbar over native book views without capturing page images
+- Feat(ui): Use Anx dialogs, sheets, swipe actions and loading states across the reader, with live style values, half-star ratings and an adaptive excerpt preview
+- Improve(ui): Share adaptive rendering policy across glass controls and panels, with bounded refraction, automatic frost fallback and static high-contrast/e-ink surfaces
+- Improve(ui): Keep the same navigation buttons and gestures across advanced and standard materials. The lifted lens refracts icons and the background separately
 - Ci(harmonyos): Build signed HarmonyOS ARM64 Alpha and Beta packages from the shared source, with verification of the existing release signing identity
 - Fix(ui): Unify remaining dropdown and selection controls including TTS, and keep long dialogs scrollable with more room to dismiss them
 - Fix(reader): Keep the bottom reading toolbar separate from scrollable style, note, progress, background and narration controls, even with long font names, larger text or a short screen
@@ -47,8 +59,6 @@
 - Fix(backup): Fix stuck Windows ZIP exports, keep the database in the archive once, and safely clean up cancelled or failed exports (#1032, #1050) Thanks @leopalmieri-spec
 - Fix(webdav): Verify database snapshots before publishing and preserve the remote copy when safe replacement is not supported (#1044) Thanks @zolicat
 - Fix(windows): Verify custom storage migrations on restart and keep the original library as a backup (#1035)
-- Feat(l10n): Add Persian translation and a language-picker entry (#1014)
-- Feat(l10n): Add Vietnamese translation and a language-picker entry (#1016)
 - Improve(l10n): Complete Arabic and Brazilian Portuguese interface strings (#1055, #1062) Thanks @jssrom @AstralunaProject
 - Fix(import): Correct valid UTF-8 TXT decoding, including accented text, and recognize UTF-16/UTF-32 BOMs (#1059) Thanks @Claniel
 - Docs: Correct the README signing note typo (#1047) Thanks @ToBeUnkn0wn
@@ -61,23 +71,16 @@
 - Fix(reader): Keep oversized images within the content area in continuous scroll mode while preserving their aspect ratio (#1001) Thanks @mattuylee
 - Fix(desktop): Hide the window immediately on close and bound resource cleanup with timeouts to avoid shutdown freezes (#1000) Thanks @1Cookie2gavh
 - Fix(log): Keep the app usable when log files cannot be created, written, read, or exported (#999) Thanks @1Cookie2gavh
-- Feat(ai): Add Requesty as a built-in OpenAI-compatible AI service (#994) Thanks @1Cookie2gavh
 - Fix(l10n): Restore day-count plurals in Traditional Chinese reading statistics (#993) Thanks @owgreen-dev
-- Ci(android): Play Store beta CI now completes Closed testing (alpha) and Open testing (beta) tracks so testers can download without a Console roll-out
 - Ci(android): Play Store alpha uploads to the internal track now publish as completed so testers can download without a Console roll-out
 - Fix(sync): Reject WebDAV database upload when the local library has no non-deleted books, to avoid wiping the cloud library with an empty DB (#911, #898 mitigation)
 - Fix(webdav): Follow 301/307/308 redirects (vendored webdav_client) so AList-style redirect strategies work (#345)
 - Fix(android): Optional setting to trust user-installed / custom CA certificates for HTTPS WebDAV (e.g. private Nextcloud) (#719)
 - Feat(sync): WebDAV URL hint — fill a writable directory; the app creates `anx/` under it
-- Feat(android): Long-press expands CJK selection to a word (Intl.Segmenter); selection handles remain freely draggable
 - Fix(reader): Honor writing-direction setting for EPUBs that set writing-mode on body (e.g. vertical Japanese books) (#867)
 - Fix(log): Silence Chromium iframe sandbox WebView warning that already had an ignore entry but failed exact match due to trailing period (#877)
 - Ci: Upgrade lock-threads to v6 and use github.token so lock-closed-issues stops failing daily on long GITHUB_TOKEN secrets
-- Feat(ai): Add configurable delay threshold for auto-summary when reopening a book (#922)
-- Feat(ai): Make custom user prompts available in the Home AI tab for parity with reader AI (#853)
 - Fix(bookshelf): Show book file format in detail metadata so users can see the extension inside the app (#910)
-- Feat(network): Add global HTTP proxy support in advanced settings (#838) Thanks @dddXzz
-- Feat(network): Add HTTP proxy connectivity test feature (#838) Thanks @dddXzz
 - Fix(reader): Fix Android selection auto-page turn — continuous turns and missed turns when dragging across pages (#875) Thanks @addtion99
 - Fix(l10n): Update Russian translation (#874) Thanks @Xapitonov
 - Fix(ai): Avoid native WebView2 crash when running book content search on Windows (#978) Thanks @bazzdug-arch
@@ -85,7 +88,6 @@
 - Fix(reader): Restore reader keyboard focus after clearing text selection / closing context menu (#967, #966) Thanks @zyx-31415
 - Fix(reader): Open selection menu on single-word long-press on Android (#990, #968, #900) Thanks @tobernguyen
 - Fix(sync): Strip special characters (e.g. # @ $ %) from file names on import so WebDAV servers like Jianguoyun accept uploads (#989)
-- Feat(appearance): Disable open-book animation, page transitions, and dialog motion when e-ink mode is on (#986)
 - Fix(bookshelf): Make group rename more obvious with an edit icon (#972)
 - Fix(ai): Preserve Gemini thought_signature across tool-call round-trips so thinking models work with tools (#977)
 - Fix(reader): Page-turn keys clear selection and turn pages instead of panning while text is selected (#966)
@@ -103,23 +105,35 @@
 - Feat(developer): Drag the preview sheet between two heights, try list controls and shelf spacing, and browse 164 adjustable icons. Compare 251 original icons with their proposed replacements, search by source file, and view 13 original marks
 - Feat(developer): Try adaptive settings, draggable segmented controls, a slider stepper, and adjustable-stroke vector icons in Developer Options. These are previews and do not change the main app or saved settings
 
-- Feat(ui): 正式界面接入 Anx 导航、控件、搜索、消息、统计及可拖动面板，支持统一圆角和关闭组件动效
-- Feat(ui): 默认开启高级玻璃材质，独立控制材质、墨水屏及动效；组件圆角默认 32，调整后持续生效并支持重置，保留已有自定义值
-- Improve(ui): 高级材质下的悬浮底栏、开关、滑块和分段控件新增玻璃透镜，随拖动拉伸、收拢并回弹。横拖底栏后松手切换页面
-- Improve(ui): 弹窗、菜单、面板及搜索使用统一材质；阅读工具栏在原生阅读视图上自动采用可靠的实色表面，不截取正文图像
-- Feat(appearance): 支持统一调节及重置 Anx 矢量图标线宽，新增设置分类和阅读工具栏自绘图标
-- Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
-- Improve(ui): 统一高级材质渲染策略，限制折射范围、不支持时自动降级为磨砂；高对比度和墨水屏使用静态表面
-- Improve(ui): 高级材质和标准材质共用同一套底栏按钮与手势，玻璃透镜抬起时分别折射图标文字和背景
+- Feat(ui): 全新导航栏和阅读控件支持拖动切换、玻璃材质与墨水屏模式。可独立调节动效、组件圆角和图标线宽
 - Feat(reader): 新增仿真翻页：从左到右的横排 EPUB 可跨章节卷页，向后翻时将上一页盖回。入口：阅读器「样式 → 翻页方式」(#1020) 感谢 @stdinin
 - Feat(reader): 新增覆盖翻页：横排 EPUB 向前移开当前页，向后将上一页盖回来（从左到右阅读）
-- Feat(reader): 阅读图片改为原页面半透明浮层预览，无需离开阅读页；触屏支持双指缩放旋转及平移，桌面支持缩放、90° 旋转、适应窗口及滚轮操作
+- Feat(reader): 在阅读页直接打开全屏图片预览，双指缩放、旋转或平移。图片可延伸到浮动工具栏下方，桌面端可用滚轮和按钮操作
 - Feat(reader): PDF 等固定版式书籍新增单页、双页、连续滚动和缩放，并修复渲染错误与阅读位置恢复 (#991) 感谢 @Serprogramming
 - Feat(reader): 新增自定义高亮颜色，并可按颜色筛选批注 (#1040) 感谢 @ihateninjas258
 - Feat(reader): 支持将划词交给已安装的欧路家族词典应用查词，默认关闭 (#1022, #1063) 感谢 @IvanGuoHFUT
 - Feat(notes): 支持按书以 JSON 导入和导出批注。通过文件 MD5、书名和作者匹配，便于在不同设备间迁移 (#898, #911)
 - Feat(search): 支持应用内搜索结果显示，可配置搜索引擎和显示方式 (#894)
 - Feat(linux): 新增 Linux AppImage 和 tar.gz 安装包，内置 CEF 阅读器 (#952)
+- Feat(l10n): 新增波斯语翻译和语言设置入口 (#1014)
+- Feat(l10n): 新增越南语翻译和语言设置入口 (#1016)
+- Feat(ai): 新增内置 Requesty AI 服务，支持 OpenAI 兼容接口 (#994) 感谢 @1Cookie2gavh
+- Feat(android): 长按单字 CJK 选区通过 Intl.Segmenter 扩展为词语，仍可自由拖动手柄调整选区
+- Feat(ai): 新增自动摘要延迟阈值配置，可控制重新打开书籍时的摘要触发时机 (#922)
+- Feat(ai): 让自定义用户提示词在首页 AI 标签页中可用，并与阅读器 AI 保持一致 (#853)
+- Feat(network): 新增全局 HTTP 代理支持，可在高级设置中配置代理服务器地址和端口 (#838) 感谢 @dddXzz
+- Feat(network): 新增代理连接测试功能 (#838) 感谢 @dddXzz
+- Feat(appearance): 开启墨水屏模式时关闭开书动画、页面转场与弹窗动画 (#986)
+- Perf(reader): 减少「阅读」「样式」「其他」之间滑动时的卡顿，保留滚动位置和未保存的 CSS 草稿
+- Fix(ai): 首页 AI 对话与底部面板共用同一背景，消除深色模式下的黑色矩形和灰边
+- Fix(appearance): 移除组件圆角与图标线宽下方的重置按钮，保留预览和已保存的设置
+- Fix(statistics): 统一周统计与 ISO 周数标签，正确处理跨年和夏令时切换 (#1064) 感谢 @basil-k-aji-dev
+- Fix(import): TXT 默认分章支持“chap 3”和“Chap. 4”等缩写标题，避免将正文中的 chap 误作章节 (#1065) 感谢 @basil-k-aji-dev
+- Improve(ui): 高级材质下的悬浮底栏、开关、滑块和分段控件新增玻璃透镜，随拖动拉伸、收拢并回弹。横拖底栏后松手切换页面
+- Improve(ui): 弹窗、菜单、面板及搜索使用统一材质；阅读工具栏在原生阅读视图上自动采用可靠的实色表面，不截取正文图像
+- Feat(ui): 统一弹窗、底部面板、侧滑操作和加载提示，阅读样式常驻显示当前数值，书籍详情支持半星评分，摘录分享预览可随内容调整高度
+- Improve(ui): 统一高级材质渲染策略，限制折射范围、不支持时自动降级为磨砂；高对比度和墨水屏使用静态表面
+- Improve(ui): 高级材质和标准材质共用同一套底栏按钮与手势，玻璃透镜抬起时分别折射图标文字和背景
 - Ci(harmonyos): 鸿蒙 ARM64 Alpha 和 Beta 与其他平台使用统一源码构建，沿用并验证现有发布签名
 - Fix(ui): 统一朗读等残留的下拉及选择控件，长列表弹窗支持滚动，并预留更多可点击关闭的区域
 - Fix(reader): 阅读器样式、笔记、进度、背景和朗读面板独立滚动，固定底部工具栏不再遮挡最后一行，适配长字体名称、大字号及小屏
@@ -151,8 +165,6 @@
 - Fix(backup): 修复 Windows 导出 ZIP 卡住、数据库重复写入，以及取消或失败后的安全清理 (#1032, #1050) 感谢 @leopalmieri-spec
 - Fix(webdav): 校验数据库快照后再发布，服务端不支持安全替换时保留原备份 (#1044) 感谢 @zolicat
 - Fix(windows): 在重启时验证自定义存储迁移，并保留旧书库作为备份 (#1035)
-- Feat(l10n): 新增波斯语翻译和语言设置入口 (#1014)
-- Feat(l10n): 新增越南语翻译和语言设置入口 (#1016)
 - Improve(l10n): 完善阿拉伯语和巴西葡萄牙语界面翻译 (#1055, #1062) 感谢 @jssrom @AstralunaProject
 - Fix(import): 正确识别含重音字母的 UTF-8 TXT，并处理 UTF-16/UTF-32 BOM (#1059) 感谢 @Claniel
 - Docs: 修正 README 签名说明的拼写错误 (#1047) 感谢 @ToBeUnkn0wn
@@ -165,24 +177,16 @@
 - Fix(reader): 连续滚动模式下将过大图片限制在内容区域内，并保持图片比例 (#1001) 感谢 @mattuylee
 - Fix(desktop): 关闭时立即隐藏窗口，并为资源清理设置超时，避免退出卡顿 (#1000) 感谢 @1Cookie2gavh
 - Fix(log): 日志文件无法创建、写入、读取或导出时安全降级，避免应用卡死或异常 (#999) 感谢 @1Cookie2gavh
-- Feat(ai): 新增内置 Requesty AI 服务，支持 OpenAI 兼容接口 (#994) 感谢 @1Cookie2gavh
 - Fix(l10n): 修复繁体中文阅读统计中的天数复数显示 (#993) 感谢 @owgreen-dev
-- Ci(android): Play 商店 beta CI 现会将版本同步发布到 Closed testing（alpha）与 Open testing（beta）并设为 completed，测试者无需在 Console 手动发布即可下载
 - Ci(android): Play 商店 alpha 上传至 internal 轨道时自动设为 completed，测试者无需在 Console 手动发布即可下载
 - Fix(sync): 本地书库无未删除书籍时拒绝上传 WebDAV 数据库，避免用空库覆盖云端 (#911, #898 缓解)
 - Fix(webdav): 跟随 301/307/308 重定向（vendored webdav_client），兼容 AList 等 302 策略 (#345)
 - Fix(android): 新增可选设置以信任用户安装/自定义 CA 证书，便于私有 Nextcloud 等 HTTPS WebDAV (#719)
 - Feat(sync): WebDAV URL 提示——填写可写入目录，应用会在其下创建 `anx/`
-
-- Feat(android): 长按单字 CJK 选区通过 Intl.Segmenter 扩展为词语，仍可自由拖动手柄调整选区
 - Fix(reader): 修复部分 EPUB（如在 body 上设置竖排 writing-mode）忽略写作方向设置的问题 (#867)
 - Fix(log): 修复因句末句点导致精确匹配失败、未能屏蔽 Chromium iframe sandbox WebView 警告的问题 (#877)
 - Ci: 升级 lock-threads 至 v6 并改用 github.token，避免 lock-closed-issues 因过长 GITHUB_TOKEN 每日失败
-- Feat(ai): 新增自动摘要延迟阈值配置，可控制重新打开书籍时的摘要触发时机 (#922)
-- Feat(ai): 让自定义用户提示词在首页 AI 标签页中可用，并与阅读器 AI 保持一致 (#853)
 - Fix(bookshelf): 在书籍详情元数据中显示文件格式，方便用户在应用内查看扩展名 (#910)
-- Feat(network): 新增全局 HTTP 代理支持，可在高级设置中配置代理服务器地址和端口 (#838) 感谢 @dddXzz
-- Feat(network): 新增代理连接测试功能 (#838) 感谢 @dddXzz
 - Fix(reader): 修复 Android 选区跨页自动翻页的连续翻页与漏翻问题 (#875) 感谢 @addtion99
 - Fix(l10n): 更新俄语翻译 (#874) 感谢 @Xapitonov
 - Fix(ai): 修复 Windows 上书籍内容搜索触发原生 WebView2 崩溃的问题 (#978) 感谢 @bazzdug-arch
@@ -190,7 +194,6 @@
 - Fix(reader): 修复清除选区/关闭上下文菜单后阅读器键盘焦点未恢复的问题 (#967, #966) 感谢 @zyx-31415
 - Fix(reader): 修复 Android 长按选中单字不弹出菜单的问题 (#990, #968, #900) 感谢 @tobernguyen
 - Fix(sync): 导入时移除文件名中的特殊字符（如 # @ $ %），避免坚果云等 WebDAV 拒绝上传 (#989)
-- Feat(appearance): 开启墨水屏模式时关闭开书动画、页面转场与弹窗动画 (#986)
 - Fix(bookshelf): 分组重命名入口增加编辑图标，更加明显 (#972)
 - Fix(ai): 修复 Gemini 工具调用时缺失 thought_signature 导致思考模型报错的问题 (#977)
 - Fix(reader): 选中文本时方向键/翻页键先清除选区再翻页，避免页面平移 (#966)
