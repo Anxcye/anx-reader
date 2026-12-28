@@ -7,7 +7,10 @@ final List<ChapterSplitRule> builtinChapterSplitRules = [
     id: kDefaultChapterSplitRuleId,
     name: 'Default (mixed languages)',
     pattern:
-        r'^(?:(.+[ 　]+)|())(第[一二三四五六七八九十零〇百千万两0123456789]+[章卷]|卷[一二三四五六七八九十零〇百千万两0123456789]+|chap(?:ter)?\.?|vol(?:ume)?\.?|book|bk)(?:[ 　]+(?:\S.*)?)?[ 　]*$',
+        // "chap" also occurs in prose. Require a heading at the start of
+        // the line and a number, unlike the full "Chapter" form.
+        r'^(?:[ 　]*chap\.?[ 　]+(?:[0-9]+|[IVXLCDM]+)[.:：]?|'
+        r'(?:(.+[ 　]+)|())(第[一二三四五六七八九十零〇百千万两0123456789]+[章卷]|卷[一二三四五六七八九十零〇百千万两0123456789]+|chapter\.?|vol(?:ume)?\.?|book|bk))(?:[ 　]+(?:\S.*)?)?[ 　]*$',
     samples: [
       '第一章 起始之地',
       '第十二卷 风云再起',

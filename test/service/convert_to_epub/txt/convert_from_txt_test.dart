@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/models/chapter_split_presets.dart';
+import 'package:anx_reader/models/chapter_split_rule.dart';
 import 'package:anx_reader/service/convert_to_epub/txt/convert_from_txt.dart';
 import 'package:archive/archive.dart';
 import 'package:charset/charset.dart';
@@ -52,6 +53,38 @@ void main() {
       expect(pattern.hasMatch('chap 3. another life'), isTrue);
       expect(pattern.hasMatch('Chap. 4'), isTrue);
       expect(pattern.hasMatch('Chapter 12: The Journey'), isTrue);
+      expect(pattern.hasMatch('　CHAP.　IV — A Storm'), isTrue);
+    });
+
+    test('keeps chap in prose and longer words out of the table of contents',
+        () {
+      for (final text in [
+        'He was a kind chap.',
+        'See chap 3 for details.',
+        'chap in a blue coat',
+        'Chap. 4th edition',
+        'chaperone',
+        'Chapel 5',
+        'chapters 3–4',
+      ]) {
+        expect(pattern.hasMatch(text), isFalse, reason: text);
+      }
+    });
+
+    test('keeps full Chinese and English heading formats', () {
+      for (final text in [
+        '第十二卷 风云再起',
+        '卷二 起点',
+        '第3章 追寻',
+        'Chapter One',
+        'CHAPTER. 12: Dawn',
+        'Book 1 - Dawn of Era',
+        'Vol. 2 A new world',
+        'Volume 3',
+        'bk 4 - outside sample',
+      ]) {
+        expect(pattern.hasMatch(text), isTrue, reason: text);
+      }
     });
   });
 
@@ -119,6 +152,56 @@ void main() {
       expect(() => read(utf8.encode('abc\u0000def')), throwsFormatException);
       expect(() => read([0xff, 0xfe, 0x41]), throwsFormatException);
       expect(() => read([0x00, 0x00, 0xfe, 0xff, 0x41]), throwsFormatException);
+    });
+
+    test('TXT to EPUB applies chap only for the default split rule', () async {
+      final previousPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPaths(tempDir.path);
+      addTearDown(() => PathProviderPlatform.instance = previousPaths);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Prefs();
+      await prefs.initPrefs();
+      final txt = File('${tempDir.path}/headings.txt')
+        ..writeAsStringSync('第一章 引言\r\nHe was a kind chap.\r\n'
+            'chap 3. another life\r\nSee chap 3 for details.\r\n'
+            'Chap. 4\r\nLast line.');
+
+      Future<List<(String, String)>> convert() async {
+        final epub = await convertFromTxt(txt);
+        final archive = ZipDecoder().decodeBytes(await epub.readAsBytes());
+        // The converter numbers XHTML files in reading order. ZIP entry
+        // order depends on the filesystem.
+        final count =
+            archive.files.where((f) => f.name.endsWith('.xhtml')).length;
+        return List.generate(count, (index) {
+          final file = archive.findFile('OEBPS/xhtml/$index.xhtml')!;
+          final doc = html_parser.parse(utf8.decode(file.content));
+          return (
+            doc.querySelector('h1')!.text,
+            doc.querySelectorAll('p').map((p) => p.text).join('\n')
+          );
+        });
+      }
+
+      expect(await convert(), [
+        ('第一章 引言', 'He was a kind chap.'),
+        ('chap 3. another life', 'See chap 3 for details.'),
+        ('Chap. 4', 'Last line.'),
+      ]);
+      prefs.saveCustomChapterSplitRule(const ChapterSplitRule(
+        id: 'fixture',
+        name: 'Chinese only',
+        pattern: r'^第.+章 .+$',
+        samples: ['第一章 引言'],
+      ));
+      prefs.selectChapterSplitRule('fixture');
+      expect(await convert(), [
+        (
+          '第一章 引言',
+          'He was a kind chap.\nchap 3. another life\n'
+              'See chap 3 for details.\nChap. 4\nLast line.'
+        ),
+      ]);
     });
 
     test('actual TXT-to-EPUB conversion preserves text and escapes XHTML',
