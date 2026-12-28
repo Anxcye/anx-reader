@@ -4,7 +4,7 @@ import { Overlayer } from './overlayer.js'
 import { textWalker } from './text-walker.js'
 import { Translator, TranslationMode } from './translator.js'
 import { installImageGestures } from './image-gestures.js'
-const { TTS } = await import('./tts.js')
+import { TTS } from './tts.js'
 
 const SEARCH_PREFIX = 'foliate-search:'
 
@@ -170,7 +170,10 @@ export class View extends HTMLElement {
     else if (showTextStart) await this.goToTextStart()
     else {
       this.history.pushState(0)
-      await this.next()
+      // Open once at the first readable section. A page turn also waits for
+      // the gesture cooldown and can skip the cover in fixed layouts.
+      if (this.isFixedLayout) await this.renderer.goTo({ index: 0 })
+      else await this.renderer.firstSection()
     }
   }
   #emit(name, detail, cancelable) {

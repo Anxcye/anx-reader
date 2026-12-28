@@ -7,9 +7,9 @@ import { FootnoteHandler } from './footnotes.js'
 import { normalizePreviewBlob } from './image-preview-data.js'
 import { Overlayer } from './overlayer.js'
 import { collapse, compare, fromRange, toRange, parse as parseCFI } from './epubcfi.js'
-const { configure, ZipReader, BlobReader, TextWriter, BlobWriter } =
-  await import('./vendor/zip.js')
-const { EPUB } = await import('./epub.js')
+import { configure, ZipReader, BlobReader, TextWriter, BlobWriter } from './vendor/zip.js'
+import { EPUB } from './epub.js'
+import { fetchBook } from './book-source.js'
 
 var isPdf = false;
 
@@ -925,7 +925,6 @@ const getView = async file => {
   let book
   if (file.isDirectory) {
     const loader = await makeDirectoryLoader(file)
-    const { EPUB } = await import('./epub.js')
     book = await new EPUB(loader).init()
   }
   else if (!file.size) throw new Error('File not found')
@@ -946,6 +945,7 @@ const getView = async file => {
   }
   else if (await isPDF(file)) {
     isPdf = true;
+    if (!window.pdfjsLib) await window.loadPdfJs()
     const { makePDF } = await import('./pdf.js')
     book = await makePDF(file)
   }
@@ -1417,8 +1417,6 @@ class Reader {
     this.view.addEventListener('doctouchend', this.#onTouchEnd.bind(this))
 
     setStyle()
-    if (!cfi)
-      this.view.renderer.next()
     this.setView(this.view)
     await this.view.init({ lastLocation: cfi })
 
@@ -2741,7 +2739,6 @@ var initialCfi = JSON.parse(urlParams.get('initialCfi'))
 var style = JSON.parse(urlParams.get('style'))
 var readingRules = JSON.parse(urlParams.get('readingRules'))
 
-fetch(url)
-  .then(res => res.blob())
-  .then(blob => open(new File([blob], new URL(url, window.location.origin).pathname), initialCfi))
+fetchBook(url)
+  .then(file => open(file, initialCfi))
   .catch(e => console.error(e))

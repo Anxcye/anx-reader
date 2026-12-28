@@ -123,17 +123,19 @@ class Server {
           },
         );
       }
-      String content =
-          await _loadAsset('assets/foliate-js/${uriPath.substring(12)}');
+      final asset =
+          await rootBundle.load('assets/foliate-js/${uriPath.substring(12)}');
+      final content =
+          asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes);
 
       // Determine content type based on file extension
       String contentType;
       if (uriPath.endsWith('.html')) {
-        contentType = 'text/html';
+        contentType = 'text/html; charset=utf-8';
       } else if (uriPath.endsWith('.css')) {
-        contentType = 'text/css';
+        contentType = 'text/css; charset=utf-8';
       } else if (uriPath.endsWith('.js')) {
-        contentType = 'application/javascript';
+        contentType = 'application/javascript; charset=utf-8';
       } else if (uriPath.endsWith('.json')) {
         contentType = 'application/json';
       } else {
@@ -158,18 +160,57 @@ class Server {
     }
   }
 
-  shelf.Response _handleBookRequest(shelf.Request request) {
+  // The EPUB reader only requests a single contiguous range at a time.
+  static final _byteRange = RegExp(r'^bytes=(\d*)-(\d*)$');
+
+  Future<shelf.Response> _handleBookRequest(shelf.Request request) async {
     final bookPath = Uri.decodeComponent(request.url.path.substring(5));
     final file = File(bookPath);
-    AnxLog.info('Server: Request for book: $bookPath');
-    if (!file.existsSync()) {
+    final stat = await file.stat();
+    if (stat.type != FileSystemEntityType.file) {
       return shelf.Response.notFound('Book not found');
     }
+    final size = stat.size;
+    final etag = '"$size-${stat.modified.microsecondsSinceEpoch}"';
     final headers = {
       'Content-Type': 'application/epub+zip',
       'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+      'Accept-Ranges': Platform.isIOS ? 'none' : 'bytes',
+      'ETag': etag,
     };
-    return shelf.Response.ok(file.openRead(), headers: headers);
+    // Never combine entries from an updated book with the old ZIP directory.
+    final expected = request.headers['if-match'];
+    if (expected != null && expected != '*' && expected != etag) {
+      return shelf.Response(412, headers: headers);
+    }
+
+    final range = _byteRange.firstMatch(request.headers['range'] ?? '');
+    // iOS restarts the local server when resuming and can change ports.
+    if (range != null && request.method == 'GET' && !Platform.isIOS) {
+      final first = int.tryParse(range[1]!);
+      final last = int.tryParse(range[2]!);
+      if (first != null || last != null) {
+        final start = first ?? (size - last!).clamp(0, size);
+        final end =
+            first == null || last == null || last >= size ? size : last + 1;
+        if (start >= end) {
+          return shelf.Response(416, headers: {
+            ...headers,
+            'Content-Range': 'bytes */$size',
+          });
+        }
+        return shelf.Response(206, body: file.openRead(start, end), headers: {
+          ...headers,
+          'Content-Range': 'bytes $start-${end - 1}/$size',
+          'Content-Length': '${end - start}',
+        });
+      }
+    }
+    return shelf.Response.ok(file.openRead(), headers: {
+      ...headers,
+      'Content-Length': '$size',
+    });
   }
 
   Future<shelf.Response> _handleBgimgRequest(shelf.Request request) async {

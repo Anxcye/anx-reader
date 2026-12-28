@@ -81,15 +81,8 @@
       document.head.appendChild(script);
     });
 
-    (async () => {
-      if (shouldUseModernBundle) {
-        await loadScript('./src/vendor/pdfjs/pdf.js', { async: false, defer: false });
-        await loadScript('./src/book.js', { type: 'module' });
-        return;
-      }
-
-      await loadScript('./dist/pdf-legacy.js', { async: false, defer: false });
-      await loadScript('./dist/bundle.js', { type: 'module' });
-    })();
+    window.loadPdfJs = () => loadScript(shouldUseModernBundle
+      ? './src/vendor/pdfjs/pdf.js' : './dist/pdf-legacy.js');
+    loadScript(shouldUseModernBundle ? './src/book.js' : './dist/bundle.js', { type: 'module' });
   })();
 </script>

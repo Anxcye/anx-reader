@@ -18,6 +18,7 @@
 - Feat(network): Add global HTTP proxy support in advanced settings (#838) Thanks @dddXzz
 - Feat(network): Add HTTP proxy connectivity test feature (#838) Thanks @dddXzz
 - Feat(appearance): Disable open-book animation, page transitions, and dialog motion when e-ink mode is on (#986)
+- Perf(reader): Open books faster by loading the first section once and skipping PDF scripts for other formats. Large local EPUBs load in chunks except on iOS
 - Perf(reader): Swipe more smoothly between Reading, Style and Other settings while keeping your scroll position and unsaved CSS draft
 - Fix(ai): Use one background throughout the home AI sheet to remove the dark rectangle and gray edges
 - Fix(appearance): Remove the reset buttons below corner radius and icon stroke width while keeping the preview and saved settings
@@ -124,6 +125,7 @@
 - Feat(network): 新增全局 HTTP 代理支持，可在高级设置中配置代理服务器地址和端口 (#838) 感谢 @dddXzz
 - Feat(network): 新增代理连接测试功能 (#838) 感谢 @dddXzz
 - Feat(appearance): 开启墨水屏模式时关闭开书动画、页面转场与弹窗动画 (#986)
+- Perf(reader): 加快开书速度，首章只加载一次，非 PDF 书籍跳过 PDF 脚本。除 iOS 外，大型本地 EPUB 按需分块读取
 - Perf(reader): 减少「阅读」「样式」「其他」之间滑动时的卡顿，保留滚动位置和未保存的 CSS 草稿
 - Fix(ai): 首页 AI 对话与底部面板共用同一背景，消除深色模式下的黑色矩形和灰边
 - Fix(appearance): 移除组件圆角与图标线宽下方的重置按钮，保留预览和已保存的设置
