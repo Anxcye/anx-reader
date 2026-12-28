@@ -680,31 +680,25 @@ class _ImageViewerState extends State<ImageViewer> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                GestureDetector(
-                  onTap: widget.onClose,
-                  behavior: HitTestBehavior.opaque,
-                  child: ColoredBox(
-                    key: const ValueKey('image-viewer-scrim'),
-                    color: s.ink
-                        ? Colors.white.withValues(alpha: .70)
-                        : Colors.black.withValues(alpha: .60),
-                  ),
+                ColoredBox(
+                  key: const ValueKey('image-viewer-scrim'),
+                  color: s.ink
+                      ? Colors.white.withValues(alpha: .70)
+                      : Colors.black.withValues(alpha: .60),
                 ),
+                // Keep fitting, gestures and clipping in the same full-screen
+                // coordinate space. Only the floating tools need safe insets.
+                _imageViewport(context),
                 SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.all(8),
                     child: LayoutBuilder(builder: (context, constraints) {
                       if (constraints.maxHeight < 60) return _header(context);
-                      final showTools = constraints.maxHeight >= 116;
                       return Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           _header(context),
-                          const SizedBox(height: 8),
-                          Expanded(child: _imageViewport(context)),
-                          if (showTools) ...[
-                            const SizedBox(height: 8),
-                            _footer(context),
-                          ],
+                          if (constraints.maxHeight >= 116) _footer(context),
                         ],
                       );
                     }),

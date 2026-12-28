@@ -166,6 +166,8 @@ void main() {
         () async => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(find.byType(ImageViewer), findsOneWidget);
+    expect(tester.getRect(find.byKey(const ValueKey('image-viewer-viewport'))),
+        const Rect.fromLTWH(0, 0, 800, 600));
     expect(identical(book.currentState, original), isTrue);
     expect(observer.pushes, pushes);
     expect(observer.pops, pops);
@@ -193,7 +195,7 @@ void main() {
     // An outside click dismisses the modal without turning the underlying page.
     route.currentState!.open();
     await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(5, 150));
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(find.byType(ImageViewer), findsNothing);
     expect(original.taps, 0);

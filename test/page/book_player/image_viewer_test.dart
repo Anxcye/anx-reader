@@ -291,6 +291,7 @@ void main() {
     expect(_angle(t), closeTo(0, .01));
     final initial = _worldBounds(t, find.byKey(_picture));
     final viewport = t.getRect(find.byKey(_viewport));
+    expect(viewport, const Rect.fromLTWH(0, 0, 1040, 720));
     expect(initial.width / initial.height, closeTo(900 / 480, .01));
     await _capture(t, key, 'desktop-fit');
 
@@ -341,6 +342,9 @@ void main() {
     expect(_zoom(t), closeTo(1, .01));
     final provider = t.widget<Image>(find.byKey(_picture)).image;
     await t.tapAt(const Offset(5, 150));
+    await t.pumpAndSettle();
+    expect(find.byType(ImageViewer), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
     await t.pumpAndSettle();
     expect(find.byType(ImageViewer), findsNothing);
     expect(PaintingBinding.instance.imageCache.containsKey(provider), isFalse);
@@ -412,6 +416,77 @@ void main() {
     await t.tap(_button('reset'));
     await t.pumpAndSettle();
     expect(_zoom(t), closeTo(1, .01));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+      'pinch and rotation paint to the screen edges under safe controls',
+      (t) async {
+    final key = GlobalKey();
+    const screen = Rect.fromLTWH(0, 0, 390, 844);
+    const insets = FakeViewPadding(left: 12, top: 54, right: 16, bottom: 34);
+    t.view.viewPadding = insets;
+    t.view.padding = insets;
+    await _host(t, key, screen.size, desktop: false);
+    await _waitFor(t, find.byKey(_picture));
+    expect(t.getRect(find.byKey(_viewport)), screen);
+    final close = t.getRect(_button('close'));
+    final reset = t.getRect(_button('reset'));
+    expect(close.top, greaterThanOrEqualTo(insets.top));
+    expect(close.left, greaterThanOrEqualTo(insets.left));
+    expect(t.getRect(_button('share')).right,
+        lessThanOrEqualTo(screen.right - insets.right));
+    expect(reset.bottom, lessThanOrEqualTo(screen.bottom - insets.bottom));
+
+    // Compare the actual pixels in the system inset areas. Transformed image
+    // bounds alone would miss an ancestor clipping the canvas.
+    Future<List<int>?> edgePixels() => t.runAsync(() async {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final image = await boundary.toImage();
+          try {
+            final bytes = (await image.toByteData())!;
+            return [
+              for (final y in [4, image.height - 5])
+                bytes.getUint32((y * image.width + image.width ~/ 2) * 4)
+            ];
+          } finally {
+            image.dispose();
+          }
+        });
+
+    final before = (await edgePixels())!;
+    final center = screen.center;
+    final left = await t.startGesture(center - const Offset(50, 0));
+    final right = await t.startGesture(center + const Offset(50, 0));
+    for (var step = 1; step <= 12; step++) {
+      final angle = step * math.pi / 24;
+      final arm = Offset(math.cos(angle), math.sin(angle)) * (50.0 + step * 12);
+      await left.moveTo(center - arm);
+      await right.moveTo(center + arm);
+      await t.pump();
+    }
+    await left.up();
+    await right.up();
+    await t.pumpAndSettle();
+    expect(_angle(t).abs(), greaterThan(1));
+    expect(_zoom(t), greaterThan(1.5));
+    final after = (await edgePixels())!;
+    expect(after.first, isNot(before.first));
+    expect(after.last, isNot(before.last));
+    expect(t.getRect(_button('close')), close);
+    expect(t.getRect(_button('reset')), reset);
+    await _capture(t, key, 'mobile-full-bleed');
+    await t.tapAt(const Offset(195, 4));
+    await t.pumpAndSettle();
+    expect(find.byType(ImageViewer), findsOneWidget);
+    await t.tap(_button('reset'));
+    await t.pumpAndSettle();
+    expect(_zoom(t), closeTo(1, .01));
+    expect(_angle(t), closeTo(0, .01));
+    await t.tap(_button('close'));
+    await t.pumpAndSettle();
+    expect(find.byType(ImageViewer), findsNothing);
     expect(t.takeException(), isNull);
   });
 
