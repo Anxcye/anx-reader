@@ -20,6 +20,7 @@
 - Feat(appearance): Disable open-book animation, page transitions, and dialog motion when e-ink mode is on (#986)
 - Perf(reader): Open books faster by loading the first section once and skipping PDF scripts for other formats. Large local EPUBs load in chunks except on iOS
 - Perf(reader): Swipe more smoothly between Reading, Style and Other settings while keeping your scroll position and unsaved CSS draft
+- Fix(settings): Restore the Reading page in More Settings on desktop and mobile. Scroll through Reading, Style and Other in one list
 - Fix(ai): Use one background throughout the home AI sheet to remove the dark rectangle and gray edges
 - Fix(appearance): Remove the reset buttons below corner radius and icon stroke width while keeping the preview and saved settings
 - Fix(statistics): Keep weekly totals and ISO week labels consistent across year boundaries and daylight saving changes (#1064) Thanks @basil-k-aji-dev
@@ -127,6 +128,7 @@
 - Feat(appearance): 开启墨水屏模式时关闭开书动画、页面转场与弹窗动画 (#986)
 - Perf(reader): 加快开书速度，首章只加载一次，非 PDF 书籍跳过 PDF 脚本。除 iOS 外，大型本地 EPUB 按需分块读取
 - Perf(reader): 减少「阅读」「样式」「其他」之间滑动时的卡顿，保留滚动位置和未保存的 CSS 草稿
+- Fix(settings): 修复桌面和手机端「更多设置 → 阅读」页面空白的问题，可连续滚动查看阅读、样式和其他设置
 - Fix(ai): 首页 AI 对话与底部面板共用同一背景，消除深色模式下的黑色矩形和灰边
 - Fix(appearance): 移除组件圆角与图标线宽下方的重置按钮，保留预览和已保存的设置
 - Fix(statistics): 统一周统计与 ISO 周数标签，正确处理跨年和夏令时切换 (#1064) 感谢 @basil-k-aji-dev
