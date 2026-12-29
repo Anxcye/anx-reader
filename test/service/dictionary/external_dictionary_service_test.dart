@@ -18,9 +18,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Launcher {
   final queried = <String>[];
   final launched = <String>[];
-  bool can = true;
+
+  /// Deliberately false: on some Android-based ROMs canLaunchUrl() reports
+  /// false for custom schemes even when the app is installed. lookups must
+  /// launch without asking it.
+  bool can = false;
   bool canThrow = false;
   bool success = true;
+  bool throwOnLaunch = false;
 
   static const channel = MethodChannel('plugins.flutter.io/url_launcher');
 
@@ -35,6 +40,7 @@ class _Launcher {
         launched.add(url);
         expect(call.arguments['useSafariVC'], isFalse);
         expect(call.arguments['useWebView'], isFalse);
+        if (throwOnLaunch) throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
         return success;
       default:
         fail('Unexpected launcher channel method: ${call.method}');
@@ -75,47 +81,78 @@ void main() {
     await L10n.delegate.load(const Locale('en'));
   });
 
-  test('disabled or blank selection does not launch or touch clipboard',
-      () async {
-    expect(Prefs().externalDictionary, ExternalDictionary.none);
-    expect(await ExternalDictionaryService.lookup('synthetic'), isFalse);
-    Prefs().externalDictionary = ExternalDictionary.eudic;
-    expect(await ExternalDictionaryService.lookup('   '), isFalse);
-    expect(launcher.queried, isEmpty);
-    expect(launcher.launched, isEmpty);
-    expect(copied, isEmpty);
-  });
+  test(
+    'disabled or blank selection does not launch or touch clipboard',
+    () async {
+      expect(Prefs().externalDictionary, ExternalDictionary.none);
+      expect(await ExternalDictionaryService.lookup('synthetic'), isFalse);
+      Prefs().externalDictionary = ExternalDictionary.eudic;
+      expect(await ExternalDictionaryService.lookup('   '), isFalse);
+      expect(launcher.queried, isEmpty);
+      expect(launcher.launched, isEmpty);
+      expect(copied, isEmpty);
+    },
+  );
 
-  test('launch uses the configured allowlisted scheme and only selected text',
-      () async {
-    Prefs().externalDictionary = ExternalDictionary.eudicDe;
-    const text = '  Wörter/词?x#%  ';
-    expect(await ExternalDictionaryService.lookup(text), isTrue);
+  test(
+    'launch uses the configured allowlisted scheme and only selected text',
+    () async {
+      Prefs().externalDictionary = ExternalDictionary.eudicDe;
+      const text = '  Wörter/词?x#%  ';
+      expect(await ExternalDictionaryService.lookup(text), isTrue);
+      expect(launcher.launched, hasLength(1));
+      final uri = Uri.parse(launcher.launched.single);
+      expect(uri.scheme, 'eudic-de');
+      expect(uri.pathSegments, [text.trim()]);
+      expect(uri.hasQuery, isFalse);
+      expect(uri.hasFragment, isFalse);
+      expect(copied, isEmpty);
+    },
+  );
+
+  test('launches even when canLaunchUrl reports false', () async {
+    Prefs().externalDictionary = ExternalDictionary.eudic;
+    // A false canLaunch result must not block the actual launch attempt:
+    // on some Android-based ROMs resolveActivity() cannot see installed
+    // dictionary apps with custom schemes.
+    launcher.can = false;
+    expect(await ExternalDictionaryService.lookup('  eudic  '), isTrue);
+    expect(launcher.queried, isEmpty);
     expect(launcher.launched, hasLength(1));
     final uri = Uri.parse(launcher.launched.single);
-    expect(uri.scheme, 'eudic-de');
-    expect(uri.pathSegments, [text.trim()]);
-    expect(uri.hasQuery, isFalse);
-    expect(uri.hasFragment, isFalse);
+    expect(uri.scheme, 'eudic');
+    // Tests run on the host (Linux), where AnxPlatform.isAndroid is false and
+    // the full dictionary UI is requested. On Android the same code uses
+    // /peek/ for the floating window.
+    expect(uri.pathSegments, ['eudic']);
+    expect(uri.host, anyOf('dict', 'peek'));
     expect(copied, isEmpty);
   });
 
-  test('missing, failing, or throwing launcher copies the text once instead',
-      () async {
+  test('only a failed launch falls back to copying the text once', () async {
     Prefs().externalDictionary = ExternalDictionary.eudic;
-    launcher.can = false;
-    expect(await ExternalDictionaryService.lookup('  one  '), isFalse);
-    expect(launcher.launched, isEmpty);
-    launcher.can = true;
+    expect(await ExternalDictionaryService.lookup('  one  '), isTrue);
+    expect(launcher.launched, hasLength(1));
+    expect(copied, isEmpty);
+
     launcher.success = false;
     expect(await ExternalDictionaryService.lookup('two'), isFalse);
-    launcher.canThrow = true;
+    expect(copied, ['two']);
+
+    launcher.success = true;
+    launcher.throwOnLaunch = true;
     expect(await ExternalDictionaryService.lookup('three'), isFalse);
+    expect(copied, ['two', 'three']);
+
+    launcher.throwOnLaunch = false;
     expect(await ExternalDictionaryService.lookup('..'), isFalse);
-    expect(copied, ['one', 'two', 'three', '..']);
+    expect(copied, ['two', 'three', '..']);
+    expect(launcher.queried, isEmpty);
+
+    launcher.success = false;
     failClipboard = true;
     expect(await ExternalDictionaryService.lookup('four'), isFalse);
-    expect(copied, ['one', 'two', 'three', '..']);
+    expect(copied, ['two', 'three', '..']);
   });
 
   Widget host(Widget child, {bool rtl = false, bool ink = false}) =>
@@ -129,78 +166,96 @@ void main() {
           ink: ink,
           motion: false,
           child: AnxToast.wrap(
-              context,
-              rtl
-                  ? Directionality(
-                      textDirection: TextDirection.rtl, child: child!)
-                  : child!),
+            context,
+            rtl
+                ? Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: child!,
+                  )
+                : child!,
+          ),
         ),
         home: Scaffold(body: child),
       );
 
   testWidgets(
-      'actual translation settings persist choice in narrow dark RTL and ink',
-      (tester) async {
-    tester.view.physicalSize = const Size(350, 720);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final semantics = tester.ensureSemantics();
-    await tester
-        .pumpWidget(host(const TranslateSetting(), rtl: true, ink: true));
-    await tester.pumpAndSettle();
-    final picker = find.byType(ReaderDropdown<ExternalDictionary>);
-    await tester.scrollUntilVisible(picker, 220,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ReaderDropdown<ExternalDictionary>>(picker).value,
-        ExternalDictionary.none);
-    final press =
-        find.descendant(of: picker, matching: find.byType(ui.AnxPress));
-    expect(press, findsOneWidget);
-    expect(tester.getSemantics(press).label, contains('External Dictionary'));
-    semantics.dispose();
-    await tester.tap(press);
-    await tester.pumpAndSettle();
-    final choice = find.byWidgetPredicate(
-        (w) => w is ui.AnxChoiceRow && w.label == 'German Assistant');
-    expect(choice, findsOneWidget);
-    await tester.tap(choice);
-    await tester.pumpAndSettle();
-    expect(Prefs().externalDictionary, ExternalDictionary.eudicDe);
-    expect(
+    'actual translation settings persist choice in narrow dark RTL and ink',
+    (tester) async {
+      tester.view.physicalSize = const Size(350, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(const TranslateSetting(), rtl: true, ink: true),
+      );
+      await tester.pumpAndSettle();
+      final picker = find.byType(ReaderDropdown<ExternalDictionary>);
+      await tester.scrollUntilVisible(
+        picker,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ReaderDropdown<ExternalDictionary>>(picker).value,
+        ExternalDictionary.none,
+      );
+      final press = find.descendant(
+        of: picker,
+        matching: find.byType(ui.AnxPress),
+      );
+      expect(press, findsOneWidget);
+      expect(tester.getSemantics(press).label, contains('External Dictionary'));
+      semantics.dispose();
+      await tester.tap(press);
+      await tester.pumpAndSettle();
+      final choice = find.byWidgetPredicate(
+        (w) => w is ui.AnxChoiceRow && w.label == 'German Assistant',
+      );
+      expect(choice, findsOneWidget);
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(Prefs().externalDictionary, ExternalDictionary.eudicDe);
+      expect(
         (await SharedPreferences.getInstance()).getString('externalDictionary'),
-        'eudicDe');
-    expect(launcher.queried, isEmpty);
-    expect(copied, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
+        'eudicDe',
+      );
+      expect(launcher.queried, isEmpty);
+      expect(copied, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('actual selection menu offers own glyph only when user opts in',
-      (tester) async {
+  testWidgets('actual selection menu offers own glyph only when user opts in', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var closes = 0;
-    Widget menu() => Column(children: [
-          ExcerptMenu(
-            annoCfi: 'synthetic',
-            annoContent: 'synthetic selection',
-            onClose: () => closes++,
-            footnote: false,
-            decoration: const BoxDecoration(),
-            toggleTranslationMenu: () {},
-            toggleReaderNoteMenu: ({bool? show}) {},
-            toggleSearchMenu: ({bool? show, String? query}) {},
-            openReaderNoteMenu: (_) async {},
-            onNoteCreated: (_) {},
-            axis: Axis.horizontal,
-            reverse: false,
-          ),
-        ]);
+    Widget menu() => Column(
+          children: [
+            ExcerptMenu(
+              annoCfi: 'synthetic',
+              annoContent: 'synthetic selection',
+              onClose: () => closes++,
+              footnote: false,
+              decoration: const BoxDecoration(),
+              toggleTranslationMenu: () {},
+              toggleReaderNoteMenu: ({bool? show}) {},
+              toggleSearchMenu: ({bool? show, String? query}) {},
+              openReaderNoteMenu: (_) async {},
+              onNoteCreated: (_) {},
+              axis: Axis.horizontal,
+              reverse: false,
+            ),
+          ],
+        );
     await tester.pumpWidget(host(menu()));
     await tester.pumpAndSettle();
-    final action = find
-        .byWidgetPredicate((w) => w is IconAndText && w.text == 'Dictionary');
+    final action = find.byWidgetPredicate(
+      (w) => w is IconAndText && w.text == 'Dictionary',
+    );
     expect(action, findsNothing);
     Prefs().externalDictionary = ExternalDictionary.eudic;
     await tester.pumpWidget(host(menu()));
@@ -210,16 +265,16 @@ void main() {
     expect(icon.glyph, ui.AnxGlyph.book);
     expect(launcher.launched, isEmpty);
     expect(copied, isEmpty);
-    launcher.can = false;
+    launcher.success = false;
     await tester.ensureVisible(action);
     await tester.tap(action);
     await tester.pumpAndSettle();
     expect(closes, 1);
     expect(copied, ['synthetic selection']);
     expect(
-        find.text(
-            'Could not open the dictionary app. Text copied to clipboard.'),
-        findsOneWidget);
+      find.text('Could not open the dictionary app. Text copied to clipboard.'),
+      findsOneWidget,
+    );
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
