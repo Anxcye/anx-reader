@@ -24,6 +24,10 @@ void main() {
   late String tag;
   late String failure;
   late int lockId;
+  late List<String?> liveIfMatch;
+  late bool conditionalFallback;
+  late bool bareEtag;
+  String stageTag() => bareEtag ? 'stage' : '"stage"';
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -39,6 +43,9 @@ void main() {
     lockId = 0;
     tag = '"v1"';
     failure = '';
+    liveIfMatch = [];
+    conditionalFallback = false;
+    bareEtag = false;
     final dir = await Directory.systemTemp.createTemp('anx-snapshot-');
     addTearDown(() => dir.delete(recursive: true));
     snapshot = await File('${dir.path}/test.db').writeAsBytes(next);
@@ -64,7 +71,25 @@ void main() {
             response.statusCode = dirs.add(key) ? 201 : 405;
           }
         case 'PUT':
-          if (request.headers.value('if-none-match') != '*') {
+          final ifMatch = request.headers.value('if-match');
+          if (ifMatch != null) {
+            if (key == live) liveIfMatch.add(ifMatch);
+            final expectedTag = key == live ? tag : stageTag();
+            if (failure == 'if-match-ignored') {
+              final existed = files.containsKey(key);
+              files[key] = body;
+              response.statusCode = existed ? 204 : 201;
+            } else if (ifMatch != expectedTag) {
+              response.statusCode = 412;
+            } else if (failure == 'conditional-race' && key == live) {
+              files[live] = [9, 8, 7];
+              response.statusCode = 412;
+            } else {
+              final existed = files.containsKey(key);
+              files[key] = body;
+              response.statusCode = existed ? 204 : 201;
+            }
+          } else if (request.headers.value('if-none-match') != '*') {
             response.statusCode = 400;
           } else if (files.containsKey(key)) {
             response.statusCode = 412;
@@ -81,9 +106,8 @@ void main() {
           if (failure == 'keep-unexpected-child') {
             files['${key.substring(0, key.lastIndexOf('/'))}/foreign'] = [88];
           }
-          final bytes = failure == 'keep-unexpected-child'
-              ? [0, 0, 0, 0]
-              : files[key];
+          final bytes =
+              failure == 'keep-unexpected-child' ? [0, 0, 0, 0] : files[key];
           response.statusCode = bytes == null ? 404 : 200;
           if (bytes != null) response.add(bytes);
         case 'PROPFIND':
@@ -112,13 +136,23 @@ void main() {
               '<D:resourcetype>${dirs.contains(href) ? '<D:collection/>' : ''}</D:resourcetype>'
               '<D:getcontentlength>${files[href]?.length ?? 0}</D:getcontentlength>'
               '<D:getlastmodified>Sat, 12 Dec 2026 01:00:00 GMT</D:getlastmodified>'
-              '<D:getetag>${href == live ? tag : '"stage"'}</D:getetag>'
+              '<D:getetag>${href == live ? tag : stageTag()}</D:getetag>'
               '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>',
             );
           }
           response.write('</D:multistatus>');
         case 'LOCK':
-          if (failure == 'no-lock' ||
+          if (failure == 'busy-lock') {
+            response.statusCode = 423;
+          } else if (failure == 'jianguoyun-sim') {
+            final token = '<opaquelocktoken:${++lockId}>';
+            locks[key] = token;
+            response.headers.set('lock-token', token);
+            response.headers.set('timeout', 'Infinite');
+            response.statusCode = 200;
+          } else if (failure == 'no-lock' ||
+              failure == 'if-match-ignored' ||
+              failure == 'conditional-race' ||
               (failure == 'no-parent-lock' && key == parent) ||
               request.headers.value('depth') != 'infinity') {
             response.statusCode = 405;
@@ -154,6 +188,16 @@ void main() {
           final targetUrl = '$base${dest.substring(4)}';
           if (failure == 'move-rejected' && dest == live) {
             response.statusCode = 507;
+          } else if (failure == 'move-existing-conflict' &&
+              files.containsKey(dest) &&
+              overwrite == 'F') {
+            response.statusCode = 409;
+          } else if (failure == 'jianguoyun-sim' && files.containsKey(dest)) {
+            response.statusCode = 409;
+          } else if (failure == 'move-replace-unsupported' &&
+              dest == live &&
+              overwrite == 'T') {
+            response.statusCode = 409;
           } else if (relevant.isNotEmpty &&
               failure != 'lock-ignored' &&
               !relevant.any(
@@ -193,7 +237,7 @@ void main() {
 
   tearDown(() {
     expect(requests, isNot(contains('DELETE $live')));
-    expect(requests, isNot(contains('PUT $live')));
+    if (!conditionalFallback) expect(requests, isNot(contains('PUT $live')));
     expect(files[sentinel], [99]);
     expect(locks, isEmpty);
   });
@@ -217,6 +261,18 @@ void main() {
     },
   );
 
+  test('first upload continues when MOVE reports 409 for an existing probe',
+      () async {
+    files.remove(live);
+    failure = 'move-existing-conflict';
+    await client.uploadDatabase(snapshot.path, path, expected: null);
+    expect(files, {
+      live: next,
+      sentinel: [99],
+    });
+    expect(liveConditions, [null]);
+  });
+
   test('existing snapshot uses parent lock token on both MOVE URLs', () async {
     final old = await client.readProps(path);
     await client.uploadDatabase(snapshot.path, path, expected: old);
@@ -225,22 +281,26 @@ void main() {
       sentinel: [99],
     });
     expect(dirs, {parent});
+    final condition = liveConditions.single;
+    final token = RegExp(
+      r'<opaquelocktoken:[0-9]+>',
+    ).firstMatch(condition ?? '');
+    expect(token, isNotNull);
     expect(
-      liveConditions.single,
+      condition,
       allOf(
-        contains('/snapshot.db> (<opaquelocktoken:2>)'),
-        contains('/$path> (<opaquelocktoken:2>)'),
+        contains('/snapshot.db> ('),
+        contains('/$path> ('),
+        contains(token!.group(0)!),
       ),
     );
+    expect(token.group(0), isNot(contains('> (')));
     expect(requests, contains('UNLOCK $parent'));
   });
 
   for (final mode in [
     'full',
     'tampered',
-    'no-lock',
-    'no-parent-lock',
-    'unbounded-lock',
     'overwrite-ignored',
     'lock-ignored',
     'stale-lock-ignored',
@@ -266,6 +326,28 @@ void main() {
     );
   }
 
+  for (final mode in [
+    'no-lock',
+    'no-parent-lock',
+    'unbounded-lock',
+    'move-replace-unsupported',
+  ]) {
+    test('falls back to a conditional PUT when server reports $mode', () async {
+      final old = await client.readProps(path);
+      failure = mode;
+      conditionalFallback = true;
+      await client.uploadDatabase(snapshot.path, path, expected: old);
+      expect(files, {
+        live: next,
+        sentinel: [99],
+      });
+      expect(dirs, {parent});
+      expect(liveIfMatch, hasLength(1));
+      expect(liveIfMatch.single, tag);
+      expect(requests, isNot(contains('DELETE $live')));
+    });
+  }
+
   test('weak ETag stops before any staging write', () async {
     tag = 'W/"v1"';
     final old = await client.readProps(path);
@@ -277,13 +359,79 @@ void main() {
     expect(files[live], previous);
   });
 
+  test('wildcard ETag is rejected instead of becoming If-Match: *', () async {
+    tag = '*';
+    final old = await client.readProps(path);
+    await expectLater(
+      client.uploadDatabase(snapshot.path, path, expected: old),
+      throwsStateError,
+    );
+    expect(requests, ['PROPFIND $live']);
+    expect(files[live], previous);
+  });
+
+  test('Jianguoyun-like server: bare ETag, unbounded lock, MOVE 409', () async {
+    tag = 'v1';
+    bareEtag = true;
+    final old = await client.readProps(path);
+    failure = 'jianguoyun-sim';
+    conditionalFallback = true;
+    await client.uploadDatabase(snapshot.path, path, expected: old);
+    expect(files, {
+      live: next,
+      sentinel: [99],
+    });
+    expect(liveIfMatch, ['v1']);
+    expect(requests, isNot(contains('DELETE $live')));
+  });
+
+  test('bare ETag is sent verbatim in If-Match instead of quoting it',
+      () async {
+    tag = 'v1';
+    bareEtag = true;
+    final old = await client.readProps(path);
+    failure = 'no-lock';
+    conditionalFallback = true;
+    await client.uploadDatabase(snapshot.path, path, expected: old);
+    expect(files, {
+      live: next,
+      sentinel: [99],
+    });
+    expect(liveIfMatch, ['v1']);
+    expect(requests, isNot(contains('DELETE $live')));
+  });
+
+  for (final mode in ['if-match-ignored', 'conditional-race']) {
+    test('conditional fallback never overwrites on $mode', () async {
+      final old = await client.readProps(path);
+      failure = mode;
+      conditionalFallback = mode == 'conditional-race';
+      await expectLater(
+        client.uploadDatabase(snapshot.path, path, expected: old),
+        throwsStateError,
+      );
+      expect(files[live], mode == 'conditional-race' ? [9, 8, 7] : previous);
+      expect(files[sentinel], [99]);
+      expect(requests, isNot(contains('DELETE $live')));
+    });
+  }
+
   test('unowned staging directory is not cleaned or modified', () async {
     failure = 'collection-collision';
     await expectLater(
       client.uploadDatabase(snapshot.path, path, expected: null),
       throwsStateError,
     );
-    expect(requests.single, startsWith('MKCOL $parent/database-upload-'));
+    expect(
+      requests.where((r) => r.startsWith('MKCOL ')).single,
+      startsWith('MKCOL $parent/database-upload-'),
+    );
+    expect(
+      requests.where(
+        (r) => r.startsWith('DELETE ') && r.contains('/database-upload-'),
+      ),
+      isEmpty,
+    );
     expect(
       files.entries.where((e) => e.key.endsWith('/foreign')).single.value,
       [88],
