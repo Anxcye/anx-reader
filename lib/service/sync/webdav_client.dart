@@ -35,17 +35,18 @@ class WebdavClient extends SyncClientBase {
   }
 
   void _initClient() {
-    _client = newClient(
-      _config['url'],
-      user: _config['username'],
-      password: _config['password'],
-      debug: false,
-    )
-      ..setHeaders({
-        'accept-charset': 'utf-8',
-        'Content-Type': 'application/octet-stream',
-      })
-      ..setConnectTimeout(8000);
+    _client =
+        newClient(
+            _config['url'],
+            user: _config['username'],
+            password: _config['password'],
+            debug: false,
+          )
+          ..setHeaders({
+            'accept-charset': 'utf-8',
+            'Content-Type': 'application/octet-stream',
+          })
+          ..setConnectTimeout(8000);
 
     // Apply opt-in custom CA / self-signed trust to the WebDAV Dio client.
     // HttpOverrides covers most HttpClient usage; set adapter explicitly too.
@@ -57,8 +58,7 @@ class WebdavClient extends SyncClientBase {
             io.X509Certificate cert,
             String host,
             int port,
-          ) =>
-              true;
+          ) => true;
           return client;
         },
       );
@@ -98,7 +98,8 @@ class WebdavClient extends SyncClientBase {
       localProbe = await (await getAnxTempDir()).createTemp('webdav-test-');
       final localTestFile = io.File('${localProbe.path}/upload.txt');
       final downloadTestFile = io.File('${localProbe.path}/download.txt');
-      final testContent = 'Anx Reader WebDAV Test\n'
+      final testContent =
+          'Anx Reader WebDAV Test\n'
           'Test Time: ${DateTime.now()}\n'
           'Platform: ${AnxPlatform.type.name}\n'
           'Probe: $testDir\n';
@@ -322,6 +323,36 @@ class WebdavClient extends SyncClientBase {
       return status;
     }
 
+    Future<RemoteFile> verifiedProps(String remotePath, int size) async {
+      Object? lastError;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          final result = await client.readProps(remotePath);
+          if (result.size != size) {
+            throw StateError('WebDAV database could not be verified');
+          }
+          return result.toRemoteFile();
+        } catch (e) {
+          lastError = e;
+          if (attempt < 2) {
+            await Future<void>.delayed(const Duration(milliseconds: 800));
+          }
+        }
+      }
+      AnxLog.warning(
+        'WebDAV: uploaded database metadata could not be read: $lastError',
+      );
+      final now = DateTime.now();
+      return RemoteFile(
+        path: remotePath,
+        isDir: false,
+        name: remotePath.split('/').last,
+        size: size,
+        mTime: now,
+        cTime: now,
+      );
+    }
+
     Future<int?> move(
       String source,
       String target, {
@@ -341,8 +372,7 @@ class WebdavClient extends SyncClientBase {
                 '<${destination(source)}> ($lockToken) <$url> ($lockToken)';
           }
         },
-      ))
-          .statusCode;
+      )).statusCode;
     }
 
     Future<void> unlock(String name, String token) async {
@@ -369,7 +399,8 @@ class WebdavClient extends SyncClientBase {
         client,
         'LOCK',
         name,
-        data: '<D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/>'
+        data:
+            '<D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/>'
             '</D:lockscope><D:locktype><D:write/></D:locktype></D:lockinfo>',
         optionsHandler: (options) {
           options.contentType = 'application/xml; charset=utf-8';
@@ -390,7 +421,8 @@ class WebdavClient extends SyncClientBase {
         );
       }
       final body = response.data ?? '';
-      final timeout = response.headers.value('timeout') ??
+      final timeout =
+          response.headers.value('timeout') ??
           RegExp(
             r'<(?:[\w.-]+:)?timeout>\s*(Second-[0-9]+)\s*</',
             caseSensitive: false,
@@ -564,11 +596,11 @@ class WebdavClient extends SyncClientBase {
       if (remoteDigest != localDigest) {
         throw StateError('WebDAV database did not match the snapshot');
       }
-      final result = await client.readProps(path);
-      if (result.size != length) {
-        throw StateError('WebDAV database replacement could not be verified');
-      }
-      return result.toRemoteFile();
+      // The server can also drop the connection during the final PROPFIND.
+      // The upload itself is already verified by the digest above, so retry
+      // the metadata read and fall back to a synthetic revision rather than
+      // reporting a committed sync as failed.
+      return await verifiedProps(remotePath, length);
     }
 
     // First publication on servers (for example Jianguoyun) where MOVE reports
