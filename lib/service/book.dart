@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anx_reader/dao/book.dart';
@@ -19,6 +20,8 @@ import 'package:anx_reader/providers/book_list.dart';
 import 'package:anx_reader/providers/toc_search.dart';
 import 'package:anx_reader/service/convert_to_epub/txt/convert_from_txt.dart';
 import 'package:anx_reader/service/md5_service.dart';
+import 'package:anx_reader/service/reader_bridge/typed_reader_bridge.dart';
+import 'package:anx_reader/widgets/ai/character_chat.dart';
 import 'package:anx_reader/utils/webView/anx_headless_webview.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
@@ -36,7 +39,6 @@ import 'package:path/path.dart' as path;
 
 import 'book_player/book_player_server.dart';
 
-AnxHeadlessWebView? headlessInAppWebView;
 final allowBookExtensions = ["epub", "mobi", "azw3", "fb2", "txt", "pdf"];
 
 /// import book list and **delete file**
@@ -207,16 +209,29 @@ void _showImportDialog(
 
   final supportedFiles = [...uniqueFiles, ...duplicateFiles];
   bool skipDuplicates = true;
+  bool prepareCharacters = false;
+  String currentHandlingFile = '';
+  final errorFiles = <String>[];
+  bool finished = false;
+  final errorMessages = <String, String>{};
+
+  Future<void> prepare(Book book, TypedReaderBridge bridge) async {
+    if (!context.mounted || book.filePath.toLowerCase().endsWith('.pdf')) {
+      return;
+    }
+    try {
+      await showCharacterChat(context: context, book: book, bridge: bridge);
+    } catch (_) {
+      // The import has already succeeded. Analysis can be retried in the reader.
+      if (context.mounted) AnxToast.show(L10n.of(context).characterReadFailed);
+    }
+  }
 
   showReaderDialog(
       context: context,
       builder: (BuildContext context) {
-        String currentHandlingFile = '';
-        List<String> errorFiles = [];
-        bool finished = false;
-        Map<String, String> errorMessages = {};
-
         return StatefulBuilder(builder: (context, setState) {
+          final busy = currentHandlingFile.isNotEmpty;
           return ReaderDialog(
             title: Text(L10n.of(context).importNBooksSelected(fileList.length)),
             content: SingleChildScrollView(
@@ -298,6 +313,20 @@ void _showImportDialog(
                                   : null,
                             ),
 
+                  if (!finished &&
+                      EnvVar.enableAIFeature &&
+                      supportedFiles.any(
+                          (file) => !file.path.toLowerCase().endsWith('.pdf')))
+                    AbsorbPointer(
+                      absorbing: busy,
+                      child: ui.AnxChoiceRow(
+                        label: L10n.of(context).characterImport,
+                        wrapLabel: true,
+                        selected: prepareCharacters,
+                        onTap: () => setState(
+                            () => prepareCharacters = !prepareCharacters),
+                      ),
+                    ),
                   // select skip duplicates
                   if (duplicateFiles.isNotEmpty) ...[
                     const SizedBox(height: 10),
@@ -305,11 +334,13 @@ void _showImportDialog(
                       children: [
                         Checkbox(
                           value: skipDuplicates,
-                          onChanged: (value) {
-                            setState(() {
-                              skipDuplicates = value ?? true;
-                            });
-                          },
+                          onChanged: busy
+                              ? null
+                              : (value) {
+                                  setState(() {
+                                    skipDuplicates = value ?? true;
+                                  });
+                                },
                         ),
                         Expanded(
                           child: Text(L10n.of(context).skipDuplicateFiles),
@@ -321,19 +352,21 @@ void _showImportDialog(
               ),
             ),
             actions: [
-              ReaderDialogAction(
-                onPressed: () {
-                  Navigator.pop(context);
-                  for (var file in supportedFiles) {
-                    file.deleteSync();
-                  }
-                },
-                label: L10n.of(context).commonCancel,
-              ),
+              if (!busy && !finished)
+                ReaderDialogAction(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    for (var file in supportedFiles) {
+                      file.deleteSync();
+                    }
+                  },
+                  label: L10n.of(context).commonCancel,
+                ),
               if (uniqueFiles.isNotEmpty ||
                   (duplicateFiles.isNotEmpty && !skipDuplicates))
                 TextButton(
                     onPressed: () async {
+                      if (currentHandlingFile.isNotEmpty) return;
                       if (finished) {
                         Navigator.of(context).pop('dialog');
                         return;
@@ -350,14 +383,18 @@ void _showImportDialog(
                           currentHandlingFile = file.path;
                         });
                         try {
-                          await importBook(file, ref);
+                          await importBook(file, ref,
+                              onImported: prepareCharacters ? prepare : null);
+                          if (!context.mounted) return;
                           setState(() {
                             currentHandlingFile = '';
                           });
                         } catch (e, stackTrace) {
                           AnxLog.severe('Failed to import ${file.path}: $e');
                           AnxLog.severe('Stack trace: $stackTrace');
+                          if (!context.mounted) return;
                           setState(() {
+                            currentHandlingFile = '';
                             errorFiles.add(file.path);
                             errorMessages[file.path] = e.toString();
                           });
@@ -392,7 +429,10 @@ void _showImportDialog(
       });
 }
 
-Future<void> importBook(File file, WidgetRef ref) async {
+typedef BookImported = Future<void> Function(Book, TypedReaderBridge);
+
+Future<void> importBook(File file, WidgetRef ref,
+    {BookImported? onImported}) async {
   String? md5 = await MD5Service.calculateFileMd5(file.path);
 
   if (file.path.split('.').last == 'txt') {
@@ -401,8 +441,7 @@ Future<void> importBook(File file, WidgetRef ref) async {
     file = tempFile;
   }
 
-  await getBookMetadata(file, md5: md5, ref: ref);
-  ref.read(bookListProvider.notifier).refresh();
+  await getBookMetadata(file, md5: md5, ref: ref, onImported: onImported);
 }
 
 Future<void> pushToReadingPage(
@@ -484,7 +523,7 @@ Future<void> resetBookCover(Book book) async {
   getBookMetadata(file);
 }
 
-Future<void> saveBook(
+Future<Book> saveBook(
   File file,
   String title,
   String author,
@@ -539,9 +578,7 @@ Future<void> saveBook(
 
   book.id = await bookDao.insertBook(book);
   AnxToast.show(L10n.of(navigatorKey.currentContext!).serviceImportSuccess);
-  await headlessInAppWebView?.dispose();
-  headlessInAppWebView = null;
-  return;
+  return book;
 }
 
 Future<void> getBookMetadata(
@@ -549,6 +586,7 @@ Future<void> getBookMetadata(
   Book? book,
   String? md5,
   WidgetRef? ref,
+  BookImported? onImported,
 }) async {
   String serverFileName = Server().setTempFile(file);
 
@@ -563,61 +601,61 @@ Future<void> getBookMetadata(
     importing: true,
   );
 
-  AnxHeadlessWebView webview = AnxHeadlessWebView(
+  final metadataReady = Completer<(Map<String, dynamic>, TypedReaderBridge)>();
+  final webview = AnxHeadlessWebView(
     webViewEnvironment: webViewEnvironment,
     initialUrl: importUrl,
-    onLoadStop: (controller, url) async {
-      controller.addJavaScriptHandler(
-          handlerName: 'onMetadata',
-          callback: (args) async {
-            Map<String, dynamic> metadata = args[0];
-            String title = metadata['title'] ?? 'Unknown';
-            dynamic authorData = metadata['author'];
-            String author = authorData is String
-                ? authorData
-                : authorData
-                        ?.map((author) =>
-                            author is String ? author : author['name'])
-                        ?.join(', ') ??
-                    'Unknown';
-
-            // base64 cover
-            String cover = metadata['cover'] ?? '';
-            String description = metadata['description'] ?? '';
-            saveBook(
-              file,
-              title,
-              author,
-              description,
-              md5,
-              cover,
-              provideBook: book,
-            );
-            ref?.read(bookListProvider.notifier).refresh();
-          });
+    onWebViewCreated: (controller) {
+      final bridge = TypedReaderBridge(controller);
+      bridge.addJavaScriptHandler(
+        handlerName: 'onMetadata',
+        callback: (args) {
+          if (metadataReady.isCompleted) return;
+          if (args.firstOrNull case final Map metadata) {
+            metadataReady
+                .complete((Map<String, dynamic>.from(metadata), bridge));
+          } else {
+            metadataReady
+                .completeError(const FormatException('Missing book metadata'));
+          }
+        },
+      );
     },
     onConsoleMessage: (controller, message, {required isError}) {
-      if (isError) {
-        headlessInAppWebView?.dispose();
-        headlessInAppWebView = null;
-        throw Exception('Webview: $message');
+      if (isError && !metadataReady.isCompleted) {
+        metadataReady.completeError(Exception('Webview: $message'));
       }
-      AnxLog.info('Webview: $message');
     },
   );
 
-  await webview.run();
-  headlessInAppWebView = webview;
-  // max 30s
-  int count = 0;
-  while (count < 300) {
-    if (headlessInAppWebView == null) {
-      return;
+  // Keep this import's reader alive until the optional analysis has read its
+  // spine. Only metadata acquisition is subject to the import timeout.
+  try {
+    await Future.wait<void>([
+      metadataReady.future.then<void>((_) {}),
+      webview.run(),
+    ], eagerError: true)
+        .timeout(const Duration(seconds: 30));
+    final (metadata, bridge) = await metadataReady.future;
+    final dynamic authors = metadata['author'];
+    final String author = authors is String
+        ? authors
+        : authors?.map((a) => a is String ? a : a['name']).join(', ') ??
+            'Unknown';
+    final saved = await saveBook(
+      file,
+      metadata['title'] ?? 'Unknown',
+      author,
+      metadata['description'] ?? '',
+      md5,
+      metadata['cover'] ?? '',
+      provideBook: book,
+    );
+    ref?.read(bookListProvider.notifier).refresh();
+    if (onImported != null) {
+      await onImported(saved, bridge);
     }
-    await Future.delayed(const Duration(milliseconds: 100));
-    count++;
+  } finally {
+    await webview.dispose();
   }
-  await headlessInAppWebView?.dispose();
-  headlessInAppWebView = null;
-  throw Exception('Import: Get book metadata timeout');
 }

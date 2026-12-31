@@ -10,6 +10,7 @@ import 'package:anx_reader/page/reading_page.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
+import 'package:anx_reader/widgets/ai/character_chat.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_service.dart';
 import 'package:anx_reader/widgets/common/axis_flex.dart';
 import 'package:anx_reader/widgets/common/reader_dialog.dart';
@@ -519,6 +520,34 @@ class ExcerptMenuState extends State<ExcerptMenu> {
               },
               icon: const Icon(EvaIcons.message_circle_outline),
               text: L10n.of(context).navBarAI,
+            ),
+          if (EnvVar.enableAIFeature &&
+              !widget.footnote &&
+              widget.annoCfi.isNotEmpty &&
+              !(epubPlayerKey.currentState?.book.filePath
+                      .toLowerCase()
+                      .endsWith('.pdf') ??
+                  false))
+            IconAndText(
+              compact: true,
+              icon: const ui.AnxLineIcon(ui.AnxGlyph.person),
+              text: L10n.of(context).characterChat,
+              onTap: () async {
+                final reader = epubPlayerKey.currentState;
+                final bridge = reader?.readerBridge;
+                if (reader == null || bridge == null) return;
+                final selection = widget.annoContent;
+                final cfi = widget.annoCfi;
+                widget.onClose();
+                await showCharacterChat(
+                  context: reader.context,
+                  book: reader.book,
+                  bridge: bridge,
+                  cfi: cfi,
+                  selection: selection,
+                );
+                if (reader.mounted) reader.restoreReaderFocus();
+              },
             ),
           // share
           IconAndText(
