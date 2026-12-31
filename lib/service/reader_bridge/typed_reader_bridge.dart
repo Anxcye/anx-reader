@@ -398,6 +398,35 @@ class TypedReaderBridge {
     );
   }
 
+  Future<bool> ttsHighlightUnit({
+    String? cfi,
+    String? text,
+    String? contextHash,
+    int? spineIndex,
+    bool scrollIntoView = false,
+    bool pushHistory = false,
+    Duration? timeout,
+  }) async {
+    final result = await _callAsyncSafe(
+      'return await window.ttsHighlightUnit(${jsonEncode({
+            if (cfi != null && cfi.isNotEmpty) 'cfi': cfi,
+            if (text != null && text.isNotEmpty) 'text': text,
+            if (contextHash != null && contextHash.isNotEmpty)
+              'contextHash': contextHash,
+            if (spineIndex != null) 'spineIndex': spineIndex,
+            'scrollIntoView': scrollIntoView,
+            'pushHistory': pushHistory,
+          })})',
+      operation: 'ttsHighlightUnit',
+      timeout: timeout,
+    );
+    final value = result.value;
+    if (value is Map) {
+      return value['matched'] == true;
+    }
+    return false;
+  }
+
   /// Best-effort highlight that never throws and has a short bounded wait.
   Future<void> ttsHighlightBestEffort(
     String cfi, {
@@ -406,6 +435,38 @@ class TypedReaderBridge {
     if (_disposed || cfi.isEmpty) return;
     try {
       await ttsHighlightByCfi(cfi, timeout: timeout);
+    } catch (_) {
+      // Intentionally ignored: UI highlight must never stall audio playback.
+    }
+  }
+
+  /// Best-effort highlight supporting CFI primary lookup with `contextHash` /
+  /// text-anchor fallback. Never throws or blocks audio progression.
+  Future<void> ttsHighlightUnitBestEffort({
+    String? cfi,
+    String? text,
+    String? contextHash,
+    int? spineIndex,
+    bool scrollIntoView = false,
+    bool pushHistory = false,
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    if (_disposed) return;
+    if ((cfi == null || cfi.isEmpty) &&
+        (text == null || text.isEmpty) &&
+        (contextHash == null || contextHash.isEmpty)) {
+      return;
+    }
+    try {
+      await ttsHighlightUnit(
+        cfi: cfi,
+        text: text,
+        contextHash: contextHash,
+        spineIndex: spineIndex,
+        scrollIntoView: scrollIntoView,
+        pushHistory: pushHistory,
+        timeout: timeout,
+      );
     } catch (_) {
       // Intentionally ignored: UI highlight must never stall audio playback.
     }

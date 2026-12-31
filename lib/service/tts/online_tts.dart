@@ -1,18 +1,74 @@
-import 'package:anx_reader/service/reader_bridge/typed_reader_bridge.dart';
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:anx_platform_plugins/anx_platform_plugins.dart' as plugins;
 import 'package:anx_reader/config/shared_preference_provider.dart';
-import 'package:anx_reader/page/reading_page.dart';
+import 'package:anx_reader/service/book_content/models.dart';
+import 'package:anx_reader/service/reader_bridge/typed_reader_bridge.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
+import 'package:anx_reader/service/tts/models/tts_segment.dart';
+import 'package:anx_reader/service/tts/models/tts_voice.dart';
+import 'package:anx_reader/service/tts/tts_playback_coordinator.dart';
 import 'package:anx_reader/service/tts/tts_service.dart';
 import 'package:anx_reader/service/tts/tts_service_provider.dart';
-import 'package:anx_reader/service/tts/models/tts_segment.dart';
-import 'package:anx_reader/service/tts/models/tts_sentence.dart';
-import 'package:anx_reader/service/tts/models/tts_voice.dart';
+import 'package:anx_reader/service/tts/tts_text_source.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:anx_platform_plugins/anx_platform_plugins.dart' as plugins;
 import 'package:flutter/material.dart';
+
+typedef OnlineTtsSynthesizer = Future<Uint8List> Function(
+  String text,
+  String? voice,
+  double rate,
+  double pitch,
+);
+
+/// Thin audio sink wrapper so [OnlineTts] can be tested without platform audio.
+abstract interface class TtsAudioOutput {
+  Stream<void> get onComplete;
+  Future<void> setVolume(double volume);
+  Future<void> playBytes(Uint8List bytes);
+  Future<void> pause();
+  Future<void> resume();
+  Future<void> stop();
+  Future<void> dispose();
+}
+
+final class _AudioPlayersOutput implements TtsAudioOutput {
+  _AudioPlayersOutput(this._player);
+
+  final AudioPlayer _player;
+
+  static Future<_AudioPlayersOutput> create(double volume) async {
+    final player = AudioPlayer();
+    await player.setReleaseMode(ReleaseMode.stop);
+    await player.setPlayerMode(PlayerMode.mediaPlayer);
+    await player.setVolume(volume);
+    return _AudioPlayersOutput(player);
+  }
+
+  @override
+  Stream<void> get onComplete => _player.onPlayerComplete;
+
+  @override
+  Future<void> setVolume(double volume) => _player.setVolume(volume);
+
+  @override
+  Future<void> playBytes(Uint8List bytes) =>
+      _player.play(plugins.bytesAudioSource(bytes));
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> resume() => _player.resume();
+
+  @override
+  Future<void> stop() => _player.stop();
+
+  @override
+  Future<void> dispose() => _player.dispose();
+}
 
 class OnlineTts extends BaseTts {
   static final OnlineTts _instance = OnlineTts._internal();
@@ -21,7 +77,25 @@ class OnlineTts extends BaseTts {
     return _instance;
   }
 
-  OnlineTts._internal();
+  OnlineTts._internal()
+      : _audioOutputFactory = _AudioPlayersOutput.create,
+        _synthesizerOverride = null,
+        _bufferPollInterval = const Duration(milliseconds: 50),
+        _readyPollInterval = const Duration(milliseconds: 30),
+        _silentDelay = const Duration(milliseconds: 100);
+
+  @visibleForTesting
+  OnlineTts.forTesting({
+    required Future<TtsAudioOutput> Function(double volume) audioOutputFactory,
+    required OnlineTtsSynthesizer synthesizer,
+    Duration bufferPollInterval = const Duration(milliseconds: 5),
+    Duration readyPollInterval = const Duration(milliseconds: 5),
+    Duration silentDelay = Duration.zero,
+  })  : _audioOutputFactory = audioOutputFactory,
+        _synthesizerOverride = synthesizer,
+        _bufferPollInterval = bufferPollInterval,
+        _readyPollInterval = readyPollInterval,
+        _silentDelay = silentDelay;
 
   // ============ Configuration ============
   static const int _bufferCapacity = 10;
@@ -29,18 +103,32 @@ class OnlineTts extends BaseTts {
   static const int _fetchTimeoutSeconds = 10;
   static const int _maxRetries = 2;
 
+  final Future<TtsAudioOutput> Function(double volume) _audioOutputFactory;
+  final OnlineTtsSynthesizer? _synthesizerOverride;
+  final Duration _bufferPollInterval;
+  final Duration _readyPollInterval;
+  final Duration _silentDelay;
+
   // ============ Audio Player ============
-  AudioPlayer? _player;
+  TtsAudioOutput? _player;
   StreamSubscription<void>? _playerCompleteSubscription;
 
   // ============ Ordered Buffer ============
-  // Segments are added in order; audio is fetched in background
+  // Segments are added in order; audio is fetched in background.
   final List<TtsSegment> _buffer = [];
   final Set<String> _bufferKeys = {};
+  final Expando<int> _inFlightVersions = Expando<int>('onlineTtsInFlightVersion');
   TtsSegment? _currentSegment;
   String? _currentVoiceText;
   int _audioFetchVersion = 0; // Version counter for audio fetches
-  // ============ Prefetcher State ============
+  Completer<void> _fetchVersionChanged = Completer<void>();
+
+  // ============ Separated Prefetcher State ============
+  TtsCursor? _prefetchCursor;
+  bool _prefetchNeedsCurrent = true;
+  bool _prefetchExhausted = false;
+  int _prefetchSessionGeneration = -1;
+  int _prefetchSourceGeneration = -1;
   bool _isPrefetcherRunning = false;
   Completer<void>? _prefetcherCompleter;
 
@@ -50,17 +138,19 @@ class OnlineTts extends BaseTts {
   Completer<void>? _playbackCompleter;
 
   // ============ Lifecycle ============
-  late Function getHereFunction;
-  late Function getNextTextFunction;
-  late Function getPrevTextFunction;
+  TtsPlaybackCoordinator? _coordinator;
+  Function? getHereFunction;
+  Function? getNextTextFunction;
+  Function? getPrevTextFunction;
   bool isInit = false;
   bool _shouldStop = false;
+  int _readerCollectionFailures = 0;
 
   // ============ Backend ============
   TtsServiceProvider? _currentBackend;
 
   TtsServiceProvider get backend {
-    TtsService service = getTtsService(Prefs().ttsService);
+    final service = getTtsService(Prefs().ttsService);
     if (_currentBackend?.service != service) {
       _currentBackend = service.provider;
     }
@@ -93,21 +183,23 @@ class OnlineTts extends BaseTts {
   @override
   set pitch(double pitch) {
     Prefs().ttsPitch = pitch;
-    // Clear pending audio so it will be re-fetched with new pitch
+    // Clear pending audio so it will be re-fetched with new pitch.
     _clearPendingAudio();
   }
 
   @override
   set rate(double rate) {
     Prefs().ttsRate = rate;
-    // Clear pending audio so it will be re-fetched with new rate
+    // Clear pending audio so it will be re-fetched with new rate.
     _clearPendingAudio();
   }
 
   @override
   double get rate => Prefs().ttsRate;
 
-  @override
+  @visibleForTesting
+  int get audioFetchVersion => _audioFetchVersion;
+
   @override
   bool get isPlaying => ttsStateNotifier.value == TtsStateEnum.playing;
 
@@ -123,27 +215,33 @@ class OnlineTts extends BaseTts {
   @override
   Future<void> init(Function getCurrentText, Function getNextText,
       Function getPrevText) async {
+    _coordinator = null;
     getHereFunction = getCurrentText;
     getNextTextFunction = getNextText;
     getPrevTextFunction = getPrevText;
     isInit = true;
   }
 
+  @override
+  Future<void> initCoordinator(TtsPlaybackCoordinator coordinator) async {
+    _coordinator = coordinator;
+    getHereFunction = null;
+    getNextTextFunction = null;
+    getPrevTextFunction = null;
+    isInit = true;
+  }
+
   // ============ Audio Player Management ============
-  Future<AudioPlayer> _ensurePlayer() async {
+  Future<TtsAudioOutput> _ensurePlayer() async {
     if (_player != null) return _player!;
 
-    _player = AudioPlayer();
-    await _player!.setReleaseMode(ReleaseMode.stop);
-    await _player!.setPlayerMode(PlayerMode.mediaPlayer);
-    await _player!.setVolume(volume);
-
-    _playerCompleteSubscription = _player!.onPlayerComplete.listen((_) {
+    final player = await _audioOutputFactory(volume);
+    _player = player;
+    _playerCompleteSubscription = player.onComplete.listen((_) {
       final playing = _playbackCompleter;
       if (playing != null && !playing.isCompleted) playing.complete();
     });
-
-    return _player!;
+    return player;
   }
 
   Future<void> _disposePlayer() async {
@@ -155,11 +253,11 @@ class OnlineTts extends BaseTts {
   }
 
   // ============ Buffer Management ============
-  String _segmentKey(TtsSentence sentence) {
-    if (sentence.cfi != null && sentence.cfi!.isNotEmpty) {
-      return sentence.cfi!;
+  String _segmentKey(TtsSentenceUnit unit) {
+    if (unit.cfi != null && unit.cfi!.isNotEmpty) {
+      return '${unit.spineIndex}:${unit.sentenceIndex}:${unit.cfi}';
     }
-    return '${sentence.text.hashCode}';
+    return '${unit.spineIndex}:${unit.sentenceIndex}:${unit.charOffset}:${unit.text.hashCode}';
   }
 
   void _resetBuffer() {
@@ -167,20 +265,40 @@ class OnlineTts extends BaseTts {
     _bufferKeys.clear();
     _currentSegment = null;
     _currentVoiceText = null;
+    _prefetchCursor = null;
+    _prefetchNeedsCurrent = true;
+    _prefetchExhausted = false;
+    _prefetchSessionGeneration = -1;
+    _prefetchSourceGeneration = -1;
   }
 
-  /// Clear audio for all pending segments (not currently playing)
-  /// so they will be re-fetched with new settings
+  /// Clears audio for all pending segments (not currently playing) so they
+  /// will be re-fetched with new settings and invalidates in-flight fetches.
   void _clearPendingAudio() {
-    _audioFetchVersion++; // Increment version to invalidate in-flight fetches
+    _audioFetchVersion++;
     for (final segment in _buffer) {
-      // Clear audio so it will be re-fetched
       segment.audio = null;
       segment.isSilent = false;
-      segment.fetchVersion = _audioFetchVersion; // Mark with current version
+      segment.fetchVersion = _audioFetchVersion;
     }
+    final signal = _fetchVersionChanged;
+    _fetchVersionChanged = Completer<void>();
+    if (!signal.isCompleted) signal.complete();
     AnxLog.info(
-        'Cleared pending audio buffer - will re-fetch with new settings (version: $_audioFetchVersion)');
+      'Cleared pending audio buffer - will re-fetch with new settings (version: $_audioFetchVersion)',
+    );
+  }
+
+  void _syncPrefetchCursor(TtsPlaybackCoordinator coordinator) {
+    if (_prefetchCursor == null ||
+        _prefetchSessionGeneration != coordinator.sessionGeneration ||
+        _prefetchSourceGeneration != coordinator.sourceGeneration) {
+      _prefetchCursor = coordinator.createPrefetchCursor();
+      _prefetchNeedsCurrent = _buffer.isEmpty && _currentSegment == null;
+      _prefetchExhausted = false;
+      _prefetchSessionGeneration = coordinator.sessionGeneration;
+      _prefetchSourceGeneration = coordinator.sourceGeneration;
+    }
   }
 
   // ============ Producer: Prefetcher Loop ============
@@ -191,69 +309,89 @@ class OnlineTts extends BaseTts {
 
     try {
       while (!_shouldStop) {
-        // Check for segments that need audio re-fetch (after settings change)
-        final segmentsNeedingAudio =
-            _buffer.where((s) => !s.isReady && !s.isSilent).toList();
+        final coordinator = _coordinator;
+        if (coordinator == null) break;
 
+        _syncPrefetchCursor(coordinator);
+
+        // Re-fetch segments cleared by rate/pitch changes without stalling on
+        // superseded in-flight requests from an earlier fetchVersion.
+        final segmentsNeedingAudio = _buffer
+            .where((s) =>
+                !s.isReady &&
+                !s.isSilent &&
+                _inFlightVersions[s] != s.fetchVersion)
+            .toList();
         if (segmentsNeedingAudio.isNotEmpty) {
-          // Re-fetch audio for segments that were cleared
+          final versionSignal = _fetchVersionChanged.future;
           for (var i = 0; i < segmentsNeedingAudio.length; i += _batchSize) {
             if (_shouldStop) break;
             final batch =
                 segmentsNeedingAudio.skip(i).take(_batchSize).toList();
-            final futures =
-                batch.map((segment) => _fetchAudioForSegment(segment));
-            await Future.wait(futures);
+            final futures = batch.map(_fetchAudioForSegment).toList();
+            for (final f in futures) {
+              unawaited(f);
+            }
+            await Future.any([Future.wait(futures), versionSignal]);
           }
+          continue;
         }
 
         final neededCount = _bufferCapacity - _buffer.length;
-
-        if (neededCount <= 0) {
-          await Future.delayed(const Duration(milliseconds: 50));
+        if (neededCount <= 0 || _prefetchExhausted) {
+          await Future.delayed(_bufferPollInterval);
           continue;
         }
 
-        // Collect sentences from the reader
-        final sentences = await _collectSentences(neededCount);
+        final units = await _collectUnits(coordinator, neededCount);
+        if (_shouldStop) break;
 
-        if (sentences.isEmpty) {
-          await Future.delayed(const Duration(milliseconds: 100));
+        if (units == null) {
+          // Transient or fatal collection error; avoid marking exhausted.
+          await Future.delayed(_bufferPollInterval * 2);
+          continue;
+        }
+        if (units.isEmpty) {
+          _prefetchExhausted = true;
+          await Future.delayed(_bufferPollInterval * 2);
           continue;
         }
 
-        // Create placeholder segments in ORDER first
+        // Enqueue placeholder segments in strict order with current version.
         final newSegments = <TtsSegment>[];
-        for (final sentence in sentences) {
+        for (final unit in units) {
           if (_shouldStop) break;
-          final key = _segmentKey(sentence);
+          final key = _segmentKey(unit);
           if (_bufferKeys.contains(key)) continue;
 
           _bufferKeys.add(key);
-          final segment = TtsSegment(sentence: sentence);
+          final segment = TtsSegment(
+            unit: unit,
+            fetchVersion: _audioFetchVersion,
+          );
           newSegments.add(segment);
-          _buffer.add(segment); // Add in order!
+          _buffer.add(segment);
         }
 
-        // Now fetch audio in batches to limit concurrency
+        final versionSignal = _fetchVersionChanged.future;
         for (var i = 0; i < newSegments.length; i += _batchSize) {
           if (_shouldStop) break;
           final batch = newSegments.skip(i).take(_batchSize).toList();
-          final futures =
-              batch.map((segment) => _fetchAudioForSegment(segment));
-          await Future.wait(futures);
+          final futures = batch.map(_fetchAudioForSegment).toList();
+          for (final f in futures) {
+            unawaited(f);
+          }
+          await Future.any([Future.wait(futures), versionSignal]);
         }
       }
     } catch (e) {
-      AnxLog.severe('Prefetcher error: $e');
+      AnxLog.severe('Prefetcher error: ${e.runtimeType}');
     } finally {
       _isPrefetcherRunning = false;
       _prefetcherCompleter?.complete();
       _prefetcherCompleter = null;
     }
   }
-
-  int _readerCollectionFailures = 0;
 
   Future<void> _abortReaderPlayback() async {
     _shouldStop = true;
@@ -265,92 +403,95 @@ class OnlineTts extends BaseTts {
     } catch (_) {}
   }
 
-  Future<List<TtsSentence>> _collectSentences(int count) async {
-    final state = epubPlayerKey.currentState;
-    if (state == null) return [];
+  Future<List<TtsSentenceUnit>?> _collectUnits(
+    TtsPlaybackCoordinator coordinator,
+    int count,
+  ) async {
+    final prefetchCursor = _prefetchCursor;
+    if (prefetchCursor == null) return const [];
 
     try {
-      final sentences = await state.ttsCollectDetails(
-        count: count,
-        includeCurrent: _buffer.isEmpty && _currentSegment == null,
+      final includeCurrent = _prefetchNeedsCurrent;
+      final units = await coordinator.peekNextFrom(
+        prefetchCursor,
+        count,
+        includeCurrent: includeCurrent,
       );
-
       _readerCollectionFailures = 0;
-      // Filter out already buffered sentences
-      final newSentences = <TtsSentence>[];
-      for (final s in sentences) {
-        final key = _segmentKey(s);
-        if (!_bufferKeys.contains(key)) {
-          newSentences.add(s);
-        }
+      _prefetchSourceGeneration = coordinator.sourceGeneration;
+      if (units.isNotEmpty) {
+        _prefetchNeedsCurrent = false;
       }
-
-      // Note: We do NOT call getNextTextFunction here.
-      // Advancing the reader position should only happen in the player loop
-      // after playback completes, to avoid interfering with highlighting.
-
-      return newSentences;
+      return units;
     } catch (e) {
       AnxLog.severe('Collect sentences error: ${e.runtimeType}');
       if (e is ReaderBridgeDisposedException ||
           ++_readerCollectionFailures >= 3) {
         await _abortReaderPlayback();
       }
-      return [];
+      return null;
     }
   }
 
+  Future<Uint8List> _synthesize(String text, {String? voice}) {
+    final override = _synthesizerOverride;
+    if (override != null) {
+      return override(text, voice, rate, pitch);
+    }
+    return backend.speak(text, voice, rate, pitch);
+  }
+
   Future<void> _fetchAudioForSegment(TtsSegment segment) async {
-    if (_shouldStop) return;
-    if (segment.isReady) return;
+    if (_shouldStop || segment.isReady) return;
 
-    // Capture the version at the start of fetching
     final targetVersion = segment.fetchVersion;
+    if (_inFlightVersions[segment] == targetVersion) return;
+    _inFlightVersions[segment] = targetVersion;
 
-    for (var attempt = 0; attempt <= _maxRetries; attempt++) {
-      if (_shouldStop) return;
-      if (segment.isReady) return;
+    try {
+      for (var attempt = 0; attempt <= _maxRetries; attempt++) {
+        if (_shouldStop || segment.isReady) return;
+        if (segment.fetchVersion != targetVersion) return;
 
-      try {
-        final bytes = await backend
-            .speak(
-              segment.sentence.text,
-              null,
-              rate,
-              pitch,
-            )
-            .timeout(Duration(seconds: _fetchTimeoutSeconds));
+        try {
+          final bytes = await _synthesize(segment.unit.text)
+              .timeout(Duration(seconds: _fetchTimeoutSeconds));
 
-        // Check if version is still valid (settings haven't changed during fetch)
-        if (segment.fetchVersion != targetVersion) {
-          AnxLog.info(
-              'Audio fetch completed but version changed - discarding (segment version: ${segment.fetchVersion}, target: $targetVersion)');
+          if (segment.fetchVersion != targetVersion) {
+            AnxLog.info(
+              'Audio fetch completed but version changed - discarding '
+              '(segment version: ${segment.fetchVersion}, target: $targetVersion)',
+            );
+            return;
+          }
+
+          if (bytes.isEmpty) {
+            segment.isSilent = true;
+          } else {
+            segment.audio = bytes;
+          }
           return;
-        }
-
-        if (bytes.isEmpty) {
-          segment.isSilent = true;
-        } else {
-          segment.audio = bytes;
-        }
-        return; // Success, exit retry loop
-      } on TimeoutException {
-        AnxLog.severe(
-            'Fetch timeout (attempt ${attempt + 1}/$_maxRetries): "${segment.sentence.text.substring(0, segment.sentence.text.length.clamp(0, 20))}..."');
-        if (attempt == _maxRetries) {
-          // Check version before marking as silent
-          if (segment.fetchVersion == targetVersion) {
+        } on TimeoutException {
+          if (segment.fetchVersion != targetVersion) return;
+          AnxLog.severe(
+            'Fetch timeout (attempt ${attempt + 1}/${_maxRetries + 1})',
+          );
+          if (attempt == _maxRetries && segment.fetchVersion == targetVersion) {
+            segment.isSilent = true;
+          }
+        } catch (e) {
+          if (segment.fetchVersion != targetVersion) return;
+          AnxLog.severe(
+            'Fetch error (attempt ${attempt + 1}): ${e.runtimeType}',
+          );
+          if (attempt == _maxRetries && segment.fetchVersion == targetVersion) {
             segment.isSilent = true;
           }
         }
-      } catch (e) {
-        AnxLog.severe('Fetch error (attempt ${attempt + 1}): $e');
-        if (attempt == _maxRetries) {
-          // Check version before marking as silent
-          if (segment.fetchVersion == targetVersion) {
-            segment.isSilent = true;
-          }
-        }
+      }
+    } finally {
+      if (_inFlightVersions[segment] == targetVersion) {
+        _inFlightVersions[segment] = null;
       }
     }
   }
@@ -365,55 +506,62 @@ class OnlineTts extends BaseTts {
 
     try {
       while (!_shouldStop) {
-        // Wait for buffer to have a segment
         while (_buffer.isEmpty && !_shouldStop) {
-          await Future.delayed(const Duration(milliseconds: 50));
+          if (_prefetchExhausted) {
+            _shouldStop = true;
+            updateTtsState(TtsStateEnum.stopped);
+            unawaited(_coordinator?.persistCurrentPosition());
+            return;
+          }
+          await Future.delayed(_bufferPollInterval);
         }
         if (_shouldStop) break;
 
-        // Get the FIRST segment (preserving order)
         final segment = _buffer.first;
-
-        // Wait for this segment's audio to be ready
         while (!segment.isReady && !_shouldStop) {
-          await Future.delayed(const Duration(milliseconds: 30));
+          await Future.delayed(_readyPollInterval);
         }
         if (_shouldStop) break;
+        if (!segment.isReady) continue;
 
-        // Now remove it from buffer
-        _buffer.removeAt(0);
-        _currentSegment = segment;
-        _currentVoiceText = segment.sentence.text;
-
-        // Highlight current sentence
-        await _highlightSegment(segment);
-        if (_shouldStop) break;
-
-        // Handle silent segment
-        if (segment.isSilent) {
-          await Future.delayed(const Duration(milliseconds: 100));
-          await getNextTextFunction();
-          _currentSegment = null;
+        final audioBytes = segment.audio;
+        if (!segment.isSilent && (audioBytes == null || audioBytes.isEmpty)) {
           continue;
         }
 
-        // Play audio
-        _playbackCompleter = Completer<void>();
-        final source = plugins.bytesAudioSource(segment.audio!);
+        _buffer.removeAt(0);
+        _currentSegment = segment;
+        _currentVoiceText = segment.unit.text;
 
-        try {
-          await audioPlayer.play(source);
-          await _playbackCompleter!.future;
-        } catch (e) {
-          AnxLog.severe('Playback error: $e');
+        final coordinator = _coordinator;
+        final sessionGen = coordinator?.sessionGeneration;
+        if (coordinator != null) {
+          await coordinator.onUnitStarted(segment.unit);
+        }
+        if (_shouldStop) break;
+
+        if (segment.isSilent) {
+          if (_silentDelay > Duration.zero) {
+            await Future.delayed(_silentDelay);
+          }
+        } else {
+          _playbackCompleter = Completer<void>();
+          try {
+            await audioPlayer.playBytes(audioBytes!);
+            await _playbackCompleter!.future;
+          } catch (e) {
+            AnxLog.severe('Playback error: ${e.runtimeType}');
+          }
+          _playbackCompleter = null;
         }
 
-        _playbackCompleter = null;
         _currentSegment = null;
 
-        // Advance reader position
-        if (!_shouldStop) {
-          await getNextTextFunction();
+        // Advance playback cursor ONLY after this unit finishes speaking.
+        if (!_shouldStop &&
+            coordinator != null &&
+            coordinator.sessionGeneration == sessionGen) {
+          await coordinator.advance(notifyUnitStarted: false);
         }
       }
     } catch (e) {
@@ -426,18 +574,36 @@ class OnlineTts extends BaseTts {
     }
   }
 
-  Future<void> _highlightSegment(TtsSegment segment) async {
-    final state = epubPlayerKey.currentState;
-    final cfi = segment.sentence.cfi;
-    if (state == null || cfi == null || cfi.isEmpty) return;
-    try {
-      await state.ttsHighlightByCfi(cfi);
-    } catch (_) {}
+  Future<void> _speakLegacy() async {
+    final getHere = getHereFunction;
+    final getNext = getNextTextFunction;
+    if (getHere == null || getNext == null) {
+      updateTtsState(TtsStateEnum.stopped);
+      return;
+    }
+    await getHere();
+    final audioPlayer = await _ensurePlayer();
+    while (!_shouldStop) {
+      final raw = await getNext();
+      final text = raw?.toString() ?? '';
+      if (text.isEmpty || _shouldStop) break;
+      _currentVoiceText = text;
+      final bytes = await _synthesize(text);
+      if (_shouldStop) break;
+      if (bytes.isEmpty) continue;
+      _playbackCompleter = Completer<void>();
+      await audioPlayer.playBytes(bytes);
+      await _playbackCompleter!.future;
+      _playbackCompleter = null;
+    }
+    if (!_shouldStop) {
+      updateTtsState(TtsStateEnum.stopped);
+    }
   }
 
   // ============ Public API ============
   @override
-  Future<void> speak({String? content}) async {
+  Future<void> speak({String? content, bool syncToCurrent = true}) async {
     if (_shouldStop && (_isPlayerRunning || _isPrefetcherRunning)) {
       await stop();
     }
@@ -445,19 +611,39 @@ class OnlineTts extends BaseTts {
     _readerCollectionFailures = 0;
     updateTtsState(TtsStateEnum.playing);
 
-    // Sync to current location first
+    final coordinator = _coordinator;
+    if (coordinator == null) {
+      await _speakLegacy();
+      return;
+    }
+
     try {
-      await getHereFunction();
+      if (syncToCurrent || coordinator.playbackCursor == null) {
+        final initial = await coordinator.start();
+        if (initial == null) {
+          updateTtsState(TtsStateEnum.stopped);
+          return;
+        }
+      }
     } on ReaderBridgeDisposedException {
       await _abortReaderPlayback();
       return;
     } on ReaderBridgeTimeoutException {
       await _abortReaderPlayback();
       return;
-    } catch (_) {}
+    } catch (e) {
+      AnxLog.severe('Online TTS start failed: ${e.runtimeType}');
+      await _abortReaderPlayback();
+      return;
+    }
 
     if (_shouldStop) return;
-    // Start both loops
+    _prefetchCursor = coordinator.createPrefetchCursor();
+    _prefetchNeedsCurrent = true;
+    _prefetchExhausted = false;
+    _prefetchSessionGeneration = coordinator.sessionGeneration;
+    _prefetchSourceGeneration = coordinator.sourceGeneration;
+
     unawaited(_startPrefetcher());
     await _startPlayer();
   }
@@ -467,15 +653,12 @@ class OnlineTts extends BaseTts {
     _shouldStop = true;
     updateTtsState(TtsStateEnum.stopped);
 
-    // Complete any pending playback
     final playing = _playbackCompleter;
     if (playing != null && !playing.isCompleted) playing.complete();
 
-    // Wait for loops to finish
     await _prefetcherCompleter?.future;
     await _playerCompleter?.future;
 
-    // Cleanup
     await _disposePlayer();
     _resetBuffer();
   }
@@ -488,39 +671,62 @@ class OnlineTts extends BaseTts {
 
   @override
   Future<void> resume() async {
+    if (_player == null) {
+      await speak(syncToCurrent: false);
+      return;
+    }
     await _player?.resume();
     updateTtsState(TtsStateEnum.playing);
   }
 
-  @override
-  Future<void> prev() async {
+  Future<void> _moveAndRestart(
+    Future<TtsSentenceUnit?> Function(TtsPlaybackCoordinator c) move,
+    Function? legacyMove,
+  ) async {
     await stop();
-    await getPrevTextFunction();
-    await speak();
+    final coordinator = _coordinator;
+    if (coordinator != null) {
+      final moved = await move(coordinator);
+      if (moved == null) return;
+      await speak(syncToCurrent: false);
+      return;
+    }
+    if (legacyMove != null) {
+      await legacyMove();
+      await speak(syncToCurrent: false);
+    }
   }
 
   @override
-  Future<void> next() async {
-    await stop();
-    await getNextTextFunction();
-    await speak();
-  }
+  Future<void> prev() =>
+      _moveAndRestart((c) => c.retreat(), getPrevTextFunction);
+
+  @override
+  Future<void> next() =>
+      _moveAndRestart((c) => c.advance(), getNextTextFunction);
+
+  @override
+  Future<void> prevSection() =>
+      _moveAndRestart((c) => c.jumpToSection(-1), getPrevTextFunction);
+
+  @override
+  Future<void> nextSection() =>
+      _moveAndRestart((c) => c.jumpToSection(1), getNextTextFunction);
 
   @override
   Future<void> restart() async {
     await stop();
-    await speak();
+    await speak(syncToCurrent: false);
   }
 
-  /// For testing a specific voice in settings
+  /// For testing a specific voice in settings.
   Future<void> speakWithVoice(String content, String voice) async {
     await stop();
     final audioPlayer = await _ensurePlayer();
 
-    final bytes = await backend.speak(content, voice, rate, pitch);
+    final bytes = await _synthesize(content, voice: voice);
     if (bytes.isNotEmpty) {
-      final source = plugins.bytesAudioSource(bytes);
-      await audioPlayer.play(source);
+      await audioPlayer.playBytes(bytes);
     }
   }
 

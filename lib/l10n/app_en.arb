@@ -425,6 +425,7 @@
   "ttsType": "TTS Type",
   "ttsTypeInternal": "Internal TTS",
   "ttsTypeSystem": "System TTS",
+  "ttsLocate": "Locate reading position",
   "statisticJustNow": "just now",
   "statisticMinutesAgo": "{count, plural, one{1 minute ago} other{{count} minutes ago}}",
   "statisticHoursAgo": "{count, plural, one{1 hour ago} other{{count} hours ago}}",

@@ -33,6 +33,7 @@ import 'package:anx_reader/widgets/reading_page/reader_image_overlay_layer.dart'
 import 'package:anx_reader/widgets/reading_page/widgets/bgimg_selector.dart';
 import 'package:anx_reader/models/reading_time.dart';
 import 'package:anx_reader/widgets/reading_page/progress_widget.dart';
+import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/widgets/reading_page/tts_fab.dart';
 import 'package:anx_reader/widgets/reading_page/tts_widget.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
@@ -387,6 +388,9 @@ class ReadingPageState extends ConsumerState<ReadingPage>
           _readTimeWatch.start();
         }
         _sessionStart ??= DateTime.now();
+        if (TtsHandler().isPlaying) {
+          unawaited(TtsHandler().syncCurrentPositionIfFollowing());
+        }
         break;
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:

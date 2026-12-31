@@ -471,11 +471,15 @@ class ExcerptMenuState extends State<ExcerptMenu> {
               // Stop existing TTS playback if any
               await audioHandler.stop();
 
-              // Now initialize TTS - it will use the current (updated) position
-              await TtsHandler().init(
-                () => playerState.initTts(fromCfi: widget.annoCfi),
-                playerState.ttsNext,
-                playerState.ttsPrev,
+              // Initialize coordinator-backed TTS starting at the selected CFI.
+              await TtsHandler().initForBook(
+                book: playerState.buildTtsBookContext(
+                  initialCfiOverride: widget.annoCfi,
+                ),
+                bridgeProvider: () =>
+                    playerState.mounted ? playerState.readerBridge : null,
+                chapterTitleProvider: () =>
+                    playerState.mounted ? playerState.chapterTitle : '',
               );
 
               // Start TTS - audioHandler.play() will call TTS speak

@@ -32,6 +32,9 @@ import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/models/tts_sentence.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
+import 'package:anx_reader/service/tts/tts_playback_coordinator.dart';
+import 'package:anx_reader/service/tts/tts_text_source.dart';
+import 'package:anx_reader/service/tts/webview_tts_text_source.dart';
 import 'package:anx_reader/utils/coordinates_to_part.dart';
 import 'package:anx_reader/utils/js/convert_dart_color_to_js.dart';
 import 'package:anx_reader/utils/log/common.dart';
@@ -106,6 +109,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   String? _lastSelectionContextText;
   bool _selectionClearLocked = false;
   bool _selectionClearPending = false;
+  Object? _ttsHighlightSinkToken;
 
   // Scroll wheel debounce
   Timer? _scrollDebounceTimer;
@@ -131,19 +135,30 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     );
   }
 
+  void _pauseTtsFollowingIfActive() {
+    final state = TtsHandler().ttsStateNotifier.value;
+    if (state == TtsStateEnum.playing || state == TtsStateEnum.paused) {
+      TtsPlaybackCoordinator.instance.pauseFollowing();
+    }
+  }
+
   void prevPage() {
+    _pauseTtsFollowingIfActive();
     _send(_bridge?.prevPage());
   }
 
   void nextPage() {
+    _pauseTtsFollowingIfActive();
     _send(_bridge?.nextPage());
   }
 
   void prevChapter() {
+    _pauseTtsFollowingIfActive();
     _send(_bridge?.prevSection());
   }
 
   void nextChapter() {
+    _pauseTtsFollowingIfActive();
     _send(_bridge?.nextSection());
   }
 
@@ -152,6 +167,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   }
 
   Future<void> goToPercentage(double value) async {
+    _pauseTtsFollowingIfActive();
     await _bridge?.goToPercentage(value);
   }
 
@@ -259,9 +275,15 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     _send(_bridge?.changeStyle({'pageTurnStyle': pageTurnStyle.name}));
   }
 
-  void goToHref(String href) => _send(_bridge?.goToHref(href));
+  void goToHref(String href) {
+    _pauseTtsFollowingIfActive();
+    _send(_bridge?.goToHref(href));
+  }
 
-  void goToCfi(String cfi) => _send(_bridge?.goToCfi(cfi));
+  void goToCfi(String cfi) {
+    _pauseTtsFollowingIfActive();
+    _send(_bridge?.goToCfi(cfi));
+  }
 
   void addAnnotation(BookNote bookNote) {
     _send(
@@ -340,6 +362,23 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     await _bridge?.initTts(fromCfi: fromCfi);
   }
 
+  TtsBookContext buildTtsBookContext({String? initialCfiOverride}) {
+    final override = initialCfiOverride?.trim();
+    final effectiveCfi = (override != null && override.isNotEmpty)
+        ? override
+        : (cfi.isNotEmpty ? cfi : widget.book.lastReadPosition);
+    return TtsBookContext(
+      bookId: widget.book.id,
+      title: widget.book.title,
+      author: widget.book.author,
+      coverFullPath: widget.book.coverFullPath,
+      filePath: widget.book.fileFullPath,
+      initialCfi: effectiveCfi,
+      initialChapterTitle: chapterTitle,
+      persistProgress: widget.cfi == null,
+    );
+  }
+
   void ttsStop() => _send(_bridge?.ttsStop());
 
   Future<String> ttsNext() async => await _bridge?.ttsNext() ?? '';
@@ -377,10 +416,12 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       await _bridge?.isFootNoteOpen() ?? false;
 
   void backHistory() {
+    _pauseTtsFollowingIfActive();
     _send(_bridge?.backHistory());
   }
 
   void forwardHistory() {
+    _pauseTtsFollowingIfActive();
     _send(_bridge?.forwardHistory());
   }
 
@@ -603,6 +644,9 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       callback: (args) {
         Map<String, dynamic> location = args[0];
         if (cfi == location['cfi']) return;
+        if (!TtsPlaybackCoordinator.instance.isAutoNavigating) {
+          _pauseTtsFollowingIfActive();
+        }
         // if (chapterHref != location['chapterHref']) {
         //   refreshToc();
         // }
@@ -892,11 +936,20 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     final bridge = TypedReaderBridge(controller);
     _translationTimer?.cancel();
     styleTimer?.cancel();
+    if (_ttsHighlightSinkToken != null) {
+      TtsPlaybackCoordinator.instance
+          .detachHighlightSink(_ttsHighlightSinkToken!);
+      _ttsHighlightSinkToken = null;
+    }
     _bridge?.dispose();
     webViewController = controller;
     _bridge = bridge;
     setHandler(bridge);
     _registerChapterContentBridge(bridge);
+    _ttsHighlightSinkToken = TtsPlaybackCoordinator.instance.attachHighlightSink(
+      BridgeTtsHighlightSink(() => _isCurrentBridge(bridge) ? bridge : null),
+      bookId: widget.book.id,
+    );
 
     // Avoid letting debugging configuration delay bridge registration and race
     // a replacement WebView. Debug exposure behaviour is unchanged.
@@ -1017,6 +1070,11 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     _translationTimer?.cancel();
     _scrollDebounceTimer?.cancel();
     _animationController?.dispose();
+    if (_ttsHighlightSinkToken != null) {
+      TtsPlaybackCoordinator.instance
+          .detachHighlightSink(_ttsHighlightSinkToken!);
+      _ttsHighlightSinkToken = null;
+    }
     _bridge?.dispose();
     saveReadingProgress();
     removeOverlay();
