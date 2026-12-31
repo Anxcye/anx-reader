@@ -448,6 +448,63 @@ class TypedReaderBridge {
     return value is String ? value : '';
   }
 
+  // Read an unmodified spine document both at import and when resolving a
+  // selection. Rendered pages can include translations and injected markup.
+  // Prefix and full text must use exactly the same whitespace convention.
+  static const _readText = '''
+    function plainText(range) {
+      const fragment = range.cloneContents();
+      fragment.querySelectorAll('script,style,noscript').forEach(el => el.remove());
+      fragment.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6,br').forEach(el =>
+        el.before('\\n'));
+      return fragment.textContent;
+    }
+    const view = globalThis.reader.view;
+  ''';
+
+  Future<List<String>> readSpine({required bool Function() cancelled}) async {
+    final count = await _evaluateSafe(
+        'globalThis.reader.view.book.sections.length',
+        operation: 'spineLength');
+    if (count is! num || count <= 0) throw StateError('Missing book spine');
+    final sections = <String>[];
+    for (var index = 0; index < count; index++) {
+      if (cancelled()) throw StateError('Stopped reading spine');
+      final result = await _callAsyncSafe('''
+        $_readText
+        const section = view.book.sections[$index];
+        if (!section.createDocument) return '';
+        const doc = await section.createDocument();
+        if (!doc || !doc.body) return '';
+        const range = doc.createRange();
+        range.selectNodeContents(doc.body);
+        return plainText(range);
+      ''', operation: 'readSpineSection');
+      if (result.value is! String) throw StateError('Missing section text');
+      sections.add(result.value as String);
+    }
+    return sections;
+  }
+
+  Future<({int section, String prefix})> textPosition(String cfi) async {
+    final result = await _callAsyncSafe('''
+      $_readText
+      const { index, anchor } = view.resolveCFI(${jsonEncode(cfi)});
+      const doc = await view.book.sections[index].createDocument();
+      const selection = anchor(doc);
+      if (!selection || !doc.body.contains(selection.endContainer)) return null;
+      const prefix = doc.createRange();
+      prefix.selectNodeContents(doc.body);
+      prefix.setEnd(selection.endContainer, selection.endOffset);
+      return [index, plainText(prefix)];
+    ''', operation: 'textPosition');
+    if (result.value case [int section, String prefix]
+        when section >= 0 && prefix.isNotEmpty) {
+      return (section: section, prefix: prefix);
+    }
+    throw StateError('Unresolved text position');
+  }
+
   TtsSentence? _parseTtsSentence(dynamic value) {
     if (value is Map<dynamic, dynamic>) {
       try {

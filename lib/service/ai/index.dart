@@ -68,6 +68,39 @@ void cancelActiveAiRequest() {
   _runner.cancel();
 }
 
+/// A private, tool-free request pinned to the chosen provider. Structured
+/// consumers need actual failures, never error strings in the answer or a
+/// retry against another provider. Stopping one must not cancel normal chat.
+Stream<String> aiProviderStream(
+  AiProvider provider,
+  String instructions,
+  String input, {
+  required bool Function() cancelled,
+}) async* {
+  final key = AiKeyRotator.getNextKey(provider);
+  if (!provider.enabled || key == null) throw StateError('No AI provider');
+  final config = LangchainAiConfig.fromProvider(
+    providerId: provider.id,
+    model: provider.model,
+    apiKey: key,
+    url: provider.url,
+    reasoningEffort: provider.reasoningEffort,
+  );
+  await _throttleIfNeeded();
+  if (cancelled()) return;
+  final model = const LangchainAiRegistry(null)
+      .resolveByProtocol(provider.protocol, config)
+      .model;
+  final prompt = PromptValue.chat([
+    ChatMessage.system(instructions),
+    ChatMessage.humanText(input),
+  ]);
+  final runner = CancelableLangchainRunner();
+  yield* runner.stream(model: model, prompt: prompt).map(
+        (chunk) => splitReasoningEnvelope(chunk).answerContent,
+      );
+}
+
 Stream<String> _generateStream({
   required List<ChatMessage> messages,
   String? identifier,

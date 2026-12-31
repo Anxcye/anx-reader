@@ -71,6 +71,40 @@ void main() {
       );
     });
 
+    test('reads the original spine in order and preserves empty sections',
+        () async {
+      fake.onEvaluate = (_) async => 3;
+      final texts = ['Scene one', '', 'Scene three'];
+      fake.onCallAsync = (body) async {
+        final i = fake.asyncBodies.length - 1;
+        expect(body, contains('sections[$i]'));
+        return EpubJavaScriptResult(value: texts[i]);
+      };
+      expect(await bridge.readSpine(cancelled: () => false), texts);
+    });
+
+    test('stopping a spine read does not request the next section', () async {
+      fake.onEvaluate = (_) async => 5;
+      fake.onCallAsync = (_) async => const EpubJavaScriptResult(value: 'One');
+      await expectLater(
+          bridge.readSpine(cancelled: () => fake.asyncBodies.isNotEmpty),
+          throwsStateError);
+      expect(fake.asyncBodies, hasLength(1));
+    });
+
+    test('selection uses an escaped CFI and requires a resolved prefix',
+        () async {
+      const cfi = "epubcfi(/6/4[ch'1]!/4/2:0)";
+      fake.onCallAsync =
+          (_) async => const EpubJavaScriptResult(value: [3, 'The train 🚂']);
+      expect(
+          await bridge.textPosition(cfi), (section: 3, prefix: 'The train 🚂'));
+      expect(
+          fake.asyncBodies.single, contains('resolveCFI(${jsonEncode(cfi)})'));
+      fake.onCallAsync = (_) async => const EpubJavaScriptResult(value: null);
+      await expectLater(bridge.textPosition(cfi), throwsStateError);
+    });
+
     test('JSON-encodes tricky characters safely in navigation and search',
         () async {
       const trickyHref = "chapter'1\"/a\\b\n#frag";
