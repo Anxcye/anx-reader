@@ -15,8 +15,6 @@ final List<ChapterSplitRule> builtinChapterSplitRules = [
       'Chapter 12: The Journey',
       '第1話 異世界へ',
       '12화 재회',
-      '第一封信。',
-      '第四本书记载着锤法',
     ],
     isBuiltin: true,
     isSmartStrategy: true,

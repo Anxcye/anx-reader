@@ -412,8 +412,17 @@ The end.
       expect(bySample['Chapter 12: The Journey'], isTrue);
       expect(bySample['第1話 異世界へ'], isTrue);
       expect(bySample['12화 재회'], isTrue);
-      expect(bySample['第一封信。'], isFalse);
-      expect(bySample['第四本书记载着锤法'], isFalse);
+      expect(eval.sampleMatches.every((item) => item.isMatch), isTrue);
+
+      final proseEval = smartRule.evaluateSamples(
+        overrideSamples: ['第一封信。', '第四本书记载着锤法'],
+      );
+      expect(proseEval.isValid, isTrue);
+      final proseBySample = {
+        for (final item in proseEval.sampleMatches) item.sample: item.isMatch,
+      };
+      expect(proseBySample['第一封信。'], isFalse);
+      expect(proseBySample['第四本书记载着锤法'], isFalse);
     });
 
     test('smart strategy is first and active by default, and convertFromTxt writes nested NCX TOC', () async {
