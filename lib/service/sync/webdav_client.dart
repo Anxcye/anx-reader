@@ -509,7 +509,10 @@ class WebdavClient extends SyncClientBase {
       Future<RemoteFile?> appliedSnapshot() async {
         try {
           final now = await readProps(remotePath);
-          if (now != null && now.size == length && now.eTag != tag) {
+          // If the remote bytes already equal this snapshot, the upload is
+          // committed even when the server emits the same ETag or connection
+          // was lost before the response.
+          if (now != null && now.size == length) {
             if (await readBackDigest() == localDigest) return now;
           }
         } catch (e) {
