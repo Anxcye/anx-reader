@@ -1,11 +1,31 @@
 import 'package:anx_reader/models/chapter_split_rule.dart';
 
 const String kDefaultChapterSplitRuleId = 'default_chapter_rule';
+const String kSmartChapterSplitRuleId = 'smart_auto_chapter_rule';
 
 final List<ChapterSplitRule> builtinChapterSplitRules = [
   ChapterSplitRule(
+    id: kSmartChapterSplitRuleId,
+    name: 'Smart (Default)',
+    pattern: '',
+    samples: [
+      '第两百一十八章 破晓',
+      '第一卷 风起云涌',
+      '番外 岁末絮语',
+      'Chapter 12: The Journey',
+      '第1話 異世界へ',
+      '12화 재회',
+      '第一封信。',
+      '第四本书记载着锤法',
+    ],
+    isBuiltin: true,
+    isSmartStrategy: true,
+    caseSensitive: false,
+    multiLine: true,
+  ),
+  ChapterSplitRule(
     id: kDefaultChapterSplitRuleId,
-    name: 'Default (mixed languages)',
+    name: 'Mixed languages (RegExp)',
     pattern:
         // "chap" also occurs in prose. Require a heading at the start of
         // the line and a number, unlike the full "Chapter" form.
@@ -70,7 +90,7 @@ final List<ChapterSplitRule> builtinChapterSplitRules = [
 
 ChapterSplitRule getDefaultChapterSplitRule() {
   return builtinChapterSplitRules.firstWhere(
-    (rule) => rule.id == kDefaultChapterSplitRuleId,
+    (rule) => rule.id == kSmartChapterSplitRuleId,
   );
 }
 

@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
-import 'package:anx_reader/models/chapter_split_presets.dart';
 import 'package:anx_reader/service/convert_to_epub/create_epub.dart';
 import 'package:anx_reader/service/convert_to_epub/section.dart';
+import 'package:anx_reader/service/convert_to_epub/txt/smart_chapter_splitter.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:charset/charset.dart';
 import 'package:path/path.dart' as path;
@@ -204,31 +204,48 @@ Future<File> convertFromTxt(File file) async {
   AnxLog.info('convert from txt. content: ${content.length}');
 
   final rule = Prefs().activeChapterSplitRule;
-  RegExp patternStr;
-  try {
-    patternStr = rule.buildRegExp();
-  } catch (error) {
-    AnxLog.warning(
-        'Convert: Invalid chapter split rule ${rule.name}, using default. $error');
-    patternStr = getDefaultChapterSplitRule().buildRegExp();
-  }
-
-  final matches = patternStr.allMatches(content).toList();
-  AnxLog.info('matches: ${matches.length}');
-
   List<Section> sections;
-  if (matches.isEmpty) {
-    AnxLog.info('Convert: No chapters matched, using fallback chunking');
-    sections = _fallbackChunking(filename, content);
-    AnxLog.info('Convert: Created ${sections.length} sections via fallback');
-  } else {
-    AnxLog.info('Convert: Building ${matches.length} sections from matches');
-    sections = _buildSectionsFromMatches(
-      content: content,
-      matches: matches,
+  if (rule.isSmartStrategy) {
+    AnxLog.info('Convert: Using smart multi-language chapter splitter');
+    sections = const SmartChapterSplitter().split(
+      content,
       fallbackTitle: filename,
     );
-    AnxLog.info('Convert: Created ${sections.length} sections');
+    AnxLog.info('Convert: Created ${sections.length} sections via smart split');
+  } else {
+    RegExp? patternStr;
+    try {
+      patternStr = rule.buildRegExp();
+    } catch (error) {
+      AnxLog.warning(
+          'Convert: Invalid chapter split rule ${rule.name}, falling back to smart split. $error');
+    }
+
+    if (patternStr == null) {
+      sections = const SmartChapterSplitter().split(
+        content,
+        fallbackTitle: filename,
+      );
+      AnxLog.info(
+          'Convert: Created ${sections.length} sections via smart fallback');
+    } else {
+      final matches = patternStr.allMatches(content).toList();
+      AnxLog.info('matches: ${matches.length}');
+
+      if (matches.isEmpty) {
+        AnxLog.info('Convert: No chapters matched, using fallback chunking');
+        sections = _fallbackChunking(filename, content);
+        AnxLog.info('Convert: Created ${sections.length} sections via fallback');
+      } else {
+        AnxLog.info('Convert: Building ${matches.length} sections from matches');
+        sections = _buildSectionsFromMatches(
+          content: content,
+          matches: matches,
+          fallbackTitle: filename,
+        );
+        AnxLog.info('Convert: Created ${sections.length} sections');
+      }
+    }
   }
 
   AnxLog.info('Convert: Starting EPUB creation...');

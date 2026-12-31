@@ -683,6 +683,8 @@
   "notes": "Notes",
   "eBookProcess": "E-book conversion",
   "chapterSplitting": "Chapter splitting",
+  "smartChapterSplitTitle": "Smart (Default)",
+  "smartChapterSplitDesc": "Auto-detects Chinese, English, Japanese, and Korean chapters with volume nesting, measure-word filtering, sequence verification, and oversized-chapter fallback.",
   "deleteCustomRule": "Delete custom rule",
   "removeRule": "Remove \"{name}\"?",
   "invalidPattern": "Invalid pattern",

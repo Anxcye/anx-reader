@@ -683,6 +683,8 @@
   "notes": "笔记",
   "eBookProcess": "电子书转换",
   "chapterSplitting": "分章设置",
+  "smartChapterSplitTitle": "智能分章（默认）",
+  "smartChapterSplitDesc": "自动识别中/英/日/韩章节与卷级嵌套目录，区分量词防正文误切，支持序号连续性过滤、分隔线合并与超长章节二次切分。",
   "deleteCustomRule": "删除自定义规则",
   "removeRule": "删除“{name}”？",
   "invalidPattern": "正则表达式无效",

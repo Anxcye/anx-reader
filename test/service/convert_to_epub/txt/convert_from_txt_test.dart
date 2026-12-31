@@ -38,7 +38,8 @@ List<int> _utf16Fixture(String text,
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('default chapter split pattern', () {
-    final pattern = getDefaultChapterSplitRule().buildRegExp();
+    final pattern = findBuiltinChapterSplitRuleById(kDefaultChapterSplitRuleId)!
+        .buildRegExp();
 
     test('matches headings with trailing ASCII whitespace', () {
       expect(pattern.hasMatch('第一章 '), isTrue);

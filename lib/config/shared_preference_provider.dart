@@ -864,6 +864,9 @@ class Prefs extends ChangeNotifier {
     if (selectedId != null) {
       final builtin = findBuiltinChapterSplitRuleById(selectedId);
       if (builtin != null) {
+        if (builtin.isSmartStrategy) {
+          return builtin;
+        }
         try {
           builtin.buildRegExp();
           return builtin;
@@ -916,7 +919,7 @@ class Prefs extends ChangeNotifier {
     chapterSplitCustomRules = rules;
 
     if (_storedChapterSplitRuleId == id) {
-      _storedChapterSplitRuleId = kDefaultChapterSplitRuleId;
+      _storedChapterSplitRuleId = kSmartChapterSplitRuleId;
     }
   }
 

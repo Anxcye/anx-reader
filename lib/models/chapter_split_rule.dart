@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:anx_reader/service/convert_to_epub/txt/smart_chapter_splitter.dart';
+
 class ChapterSplitSampleMatch {
   const ChapterSplitSampleMatch({
     required this.sample,
@@ -31,6 +33,7 @@ class ChapterSplitRule {
     this.caseSensitive = false,
     this.multiLine = true,
     this.isBuiltin = false,
+    this.isSmartStrategy = false,
   });
 
   final String id;
@@ -40,6 +43,7 @@ class ChapterSplitRule {
   final bool caseSensitive;
   final bool multiLine;
   final bool isBuiltin;
+  final bool isSmartStrategy;
 
   factory ChapterSplitRule.fromJson(String json) {
     final Map<String, dynamic> data = jsonDecode(json) as Map<String, dynamic>;
@@ -55,6 +59,7 @@ class ChapterSplitRule {
       caseSensitive: map['caseSensitive'] as bool? ?? false,
       multiLine: map['multiLine'] as bool? ?? true,
       isBuiltin: map['isBuiltin'] as bool? ?? false,
+      isSmartStrategy: map['isSmartStrategy'] as bool? ?? false,
     );
   }
 
@@ -67,6 +72,7 @@ class ChapterSplitRule {
       'caseSensitive': caseSensitive,
       'multiLine': multiLine,
       'isBuiltin': isBuiltin,
+      'isSmartStrategy': isSmartStrategy,
     };
   }
 
@@ -80,6 +86,7 @@ class ChapterSplitRule {
     bool? caseSensitive,
     bool? multiLine,
     bool? isBuiltin,
+    bool? isSmartStrategy,
   }) {
     return ChapterSplitRule(
       id: id ?? this.id,
@@ -89,6 +96,7 @@ class ChapterSplitRule {
       caseSensitive: caseSensitive ?? this.caseSensitive,
       multiLine: multiLine ?? this.multiLine,
       isBuiltin: isBuiltin ?? this.isBuiltin,
+      isSmartStrategy: isSmartStrategy ?? this.isSmartStrategy,
     );
   }
 
@@ -102,6 +110,19 @@ class ChapterSplitRule {
 
   ChapterSplitRuleEvaluation evaluateSamples({List<String>? overrideSamples}) {
     final List<String> targetSamples = overrideSamples ?? samples;
+    if (isSmartStrategy) {
+      final matches = targetSamples
+          .map((sample) => ChapterSplitSampleMatch(
+                sample: sample,
+                isMatch: SmartChapterSplitter.matchesHeadingSample(sample),
+              ))
+          .toList();
+      return ChapterSplitRuleEvaluation(
+        isValid: true,
+        errorMessage: null,
+        sampleMatches: matches,
+      );
+    }
     try {
       final regExp = buildRegExp();
       final matches = targetSamples
