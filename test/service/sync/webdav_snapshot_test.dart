@@ -27,6 +27,11 @@ void main() {
   late List<String?> liveIfMatch;
   late bool conditionalFallback;
   late bool bareEtag;
+  late bool closeAfterCommit;
+  late bool closeBeforeCommit;
+  late bool readbackFlaky;
+  late int livePutAttempts;
+  late int liveGetFailures;
   String stageTag() => bareEtag ? 'stage' : '"stage"';
 
   setUp(() async {
@@ -46,6 +51,11 @@ void main() {
     liveIfMatch = [];
     conditionalFallback = false;
     bareEtag = false;
+    closeAfterCommit = false;
+    closeBeforeCommit = false;
+    readbackFlaky = false;
+    livePutAttempts = 0;
+    liveGetFailures = 0;
     final dir = await Directory.systemTemp.createTemp('anx-snapshot-');
     addTearDown(() => dir.delete(recursive: true));
     snapshot = await File('${dir.path}/test.db').writeAsBytes(next);
@@ -73,7 +83,25 @@ void main() {
         case 'PUT':
           final ifMatch = request.headers.value('if-match');
           if (ifMatch != null) {
-            if (key == live) liveIfMatch.add(ifMatch);
+            if (key == live) {
+              liveIfMatch.add(ifMatch);
+              livePutAttempts++;
+              if (ifMatch == tag && closeBeforeCommit && livePutAttempts == 1) {
+                // The server drops the connection before committing anything.
+                final socket = await response.detachSocket(writeHeaders: false);
+                socket.destroy();
+                return;
+              }
+              if (ifMatch == tag && closeAfterCommit) {
+                // The server commits the snapshot but closes the connection
+                // before the response arrives (observed with Jianguoyun).
+                files[live] = body;
+                tag = '"v2"';
+                final socket = await response.detachSocket(writeHeaders: false);
+                socket.destroy();
+                return;
+              }
+            }
             final expectedTag = key == live ? tag : stageTag();
             if (failure == 'if-match-ignored') {
               final existed = files.containsKey(key);
@@ -103,11 +131,18 @@ void main() {
             response.statusCode = 201;
           }
         case 'GET':
+          if (readbackFlaky && key == live && liveGetFailures == 0) {
+            liveGetFailures++;
+            final socket = await response.detachSocket(writeHeaders: false);
+            socket.destroy();
+            return;
+          }
           if (failure == 'keep-unexpected-child') {
             files['${key.substring(0, key.lastIndexOf('/'))}/foreign'] = [88];
           }
-          final bytes =
-              failure == 'keep-unexpected-child' ? [0, 0, 0, 0] : files[key];
+          final bytes = failure == 'keep-unexpected-child'
+              ? [0, 0, 0, 0]
+              : files[key];
           response.statusCode = bytes == null ? 404 : 200;
           if (bytes != null) response.add(bytes);
         case 'PROPFIND':
@@ -160,8 +195,10 @@ void main() {
             final token = '<opaquelocktoken:${++lockId}>';
             locks[key] = token;
             response.headers.set('lock-token', token);
-            response.headers.set('timeout',
-                failure == 'unbounded-lock' ? 'Infinite' : 'Second-120');
+            response.headers.set(
+              'timeout',
+              failure == 'unbounded-lock' ? 'Infinite' : 'Second-120',
+            );
             response.statusCode = 200;
             if (key == parent && failure == 'newer-under-lock') {
               tag = '"v2"';
@@ -261,17 +298,19 @@ void main() {
     },
   );
 
-  test('first upload continues when MOVE reports 409 for an existing probe',
-      () async {
-    files.remove(live);
-    failure = 'move-existing-conflict';
-    await client.uploadDatabase(snapshot.path, path, expected: null);
-    expect(files, {
-      live: next,
-      sentinel: [99],
-    });
-    expect(liveConditions, [null]);
-  });
+  test(
+    'first upload continues when MOVE reports 409 for an existing probe',
+    () async {
+      files.remove(live);
+      failure = 'move-existing-conflict';
+      await client.uploadDatabase(snapshot.path, path, expected: null);
+      expect(files, {
+        live: next,
+        sentinel: [99],
+      });
+      expect(liveConditions, [null]);
+    },
+  );
 
   test('existing snapshot uses parent lock token on both MOVE URLs', () async {
     final old = await client.readProps(path);
@@ -282,9 +321,8 @@ void main() {
     });
     expect(dirs, {parent});
     final condition = liveConditions.single;
-    final token = RegExp(
-      r'<opaquelocktoken:[0-9]+>',
-    ).firstMatch(condition ?? '');
+    final token = RegExp(r'<opaquelocktoken:[0-9]+>')
+        .firstMatch(condition ?? '');
     expect(token, isNotNull);
     expect(
       condition,
@@ -385,21 +423,23 @@ void main() {
     expect(requests, isNot(contains('DELETE $live')));
   });
 
-  test('bare ETag is sent verbatim in If-Match instead of quoting it',
-      () async {
-    tag = 'v1';
-    bareEtag = true;
-    final old = await client.readProps(path);
-    failure = 'no-lock';
-    conditionalFallback = true;
-    await client.uploadDatabase(snapshot.path, path, expected: old);
-    expect(files, {
-      live: next,
-      sentinel: [99],
-    });
-    expect(liveIfMatch, ['v1']);
-    expect(requests, isNot(contains('DELETE $live')));
-  });
+  test(
+    'bare ETag is sent verbatim in If-Match instead of quoting it',
+    () async {
+      tag = 'v1';
+      bareEtag = true;
+      final old = await client.readProps(path);
+      failure = 'no-lock';
+      conditionalFallback = true;
+      await client.uploadDatabase(snapshot.path, path, expected: old);
+      expect(files, {
+        live: next,
+        sentinel: [99],
+      });
+      expect(liveIfMatch, ['v1']);
+      expect(requests, isNot(contains('DELETE $live')));
+    },
+  );
 
   for (final mode in ['if-match-ignored', 'conditional-race']) {
     test('conditional fallback never overwrites on $mode', () async {
@@ -415,6 +455,53 @@ void main() {
       expect(requests, isNot(contains('DELETE $live')));
     });
   }
+
+  test(
+    'treats a committed upload as success when the connection drops',
+    () async {
+      final old = await client.readProps(path);
+      final originalTag = tag;
+      failure = 'no-lock';
+      conditionalFallback = true;
+      closeAfterCommit = true;
+      final result = await client.uploadDatabase(
+        snapshot.path,
+        path,
+        expected: old,
+      );
+      expect(files[live], next);
+      expect(result.size, next.length);
+      expect(result.eTag, '"v2"');
+      expect(liveIfMatch, [originalTag]);
+      expect(files[sentinel], [99]);
+    },
+  );
+
+  test(
+    'retries a conditional PUT when the connection drops before commit',
+    () async {
+      final old = await client.readProps(path);
+      failure = 'no-lock';
+      conditionalFallback = true;
+      closeBeforeCommit = true;
+      await client.uploadDatabase(snapshot.path, path, expected: old);
+      expect(files[live], next);
+      expect(livePutAttempts, 2);
+      expect(liveIfMatch, hasLength(2));
+      expect(files[sentinel], [99]);
+    },
+  );
+
+  test('readback verification tolerates a transient GET failure', () async {
+    final old = await client.readProps(path);
+    failure = 'no-lock';
+    conditionalFallback = true;
+    readbackFlaky = true;
+    await client.uploadDatabase(snapshot.path, path, expected: old);
+    expect(files[live], next);
+    expect(liveGetFailures, 1);
+    expect(files[sentinel], [99]);
+  });
 
   test('unowned staging directory is not cleaned or modified', () async {
     failure = 'collection-collision';

@@ -30,11 +30,7 @@ class WebdavClient extends SyncClientBase {
     required String username,
     required String password,
   }) {
-    _config = {
-      'url': url,
-      'username': username,
-      'password': password,
-    };
+    _config = {'url': url, 'username': username, 'password': password};
     _initClient();
   }
 
@@ -47,7 +43,7 @@ class WebdavClient extends SyncClientBase {
     )
       ..setHeaders({
         'accept-charset': 'utf-8',
-        'Content-Type': 'application/octet-stream'
+        'Content-Type': 'application/octet-stream',
       })
       ..setConnectTimeout(8000);
 
@@ -57,8 +53,12 @@ class WebdavClient extends SyncClientBase {
       _client.c.httpClientAdapter = IOHttpClientAdapter(
         createHttpClient: () {
           final client = io.HttpClient();
-          client.badCertificateCallback =
-              (io.X509Certificate cert, String host, int port) => true;
+          client.badCertificateCallback = (
+            io.X509Certificate cert,
+            String host,
+            int port,
+          ) =>
+              true;
           return client;
         },
       );
@@ -136,7 +136,8 @@ class WebdavClient extends SyncClientBase {
       }
       if (downloadedContent != testContent) {
         AnxLog.severe(
-            'WebDAV full test: Downloaded test content did not match');
+          'WebDAV full test: Downloaded test content did not match',
+        );
         throw Exception('Test file content mismatch, data integrity issue');
       }
 
@@ -148,7 +149,8 @@ class WebdavClient extends SyncClientBase {
             await remove(testFile);
           } catch (e) {
             AnxLog.warning(
-                'WebDAV full test: Could not clean up test file: $e');
+              'WebDAV full test: Could not clean up test file: $e',
+            );
           }
         }
         try {
@@ -157,7 +159,8 @@ class WebdavClient extends SyncClientBase {
           if ((await readDir(testDir)).isEmpty) await remove(testDir);
         } catch (e) {
           AnxLog.warning(
-              'WebDAV full test: Could not clean up test directory: $e');
+            'WebDAV full test: Could not clean up test directory: $e',
+          );
         }
       }
       try {
@@ -388,16 +391,19 @@ class WebdavClient extends SyncClientBase {
       }
       final body = response.data ?? '';
       final timeout = response.headers.value('timeout') ??
-          RegExp(r'<(?:[\w.-]+:)?timeout>\s*(Second-[0-9]+)\s*</',
-                  caseSensitive: false)
-              .firstMatch(body)
-              ?.group(1);
+          RegExp(
+            r'<(?:[\w.-]+:)?timeout>\s*(Second-[0-9]+)\s*</',
+            caseSensitive: false,
+          ).firstMatch(body)?.group(1);
       final bounded = timeout == null
           ? null
-          : int.tryParse(RegExp(r'^Second-([0-9]+)$', caseSensitive: false)
-                  .firstMatch(timeout)
-                  ?.group(1) ??
-              '');
+          : int.tryParse(
+              RegExp(
+                    r'^Second-([0-9]+)$',
+                    caseSensitive: false,
+                  ).firstMatch(timeout)?.group(1) ??
+                  '',
+            );
       if (response.statusCode != 200) {
         await unlock(name, token);
         throw StateError(
@@ -466,34 +472,93 @@ class WebdavClient extends SyncClientBase {
           current.mTime != expected.mTime) {
         throw StateError('Remote database changed; retry after syncing');
       }
-      final status = await put(
-        path,
-        file.openRead(),
-        length,
-        sendProgress: true,
-        ifMatch: tag,
-      );
-      if (status == 412) {
-        throw StateError('Remote database changed; retry after syncing');
+
+      // A conditional PUT may lose its response after the server committed the
+      // upload (Jianguoyun closes the connection during the response). Recheck
+      // the remote revision before retrying, so a committed snapshot is not
+      // reported as a failure and a concurrent change is never overwritten.
+      final localDigest = await sha256.bind(file.openRead()).first;
+      Future<Digest> readBackDigest() async {
+        Object? lastError;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          try {
+            final downloaded = await client.c.req<ResponseBody>(
+              client,
+              'GET',
+              path,
+              optionsHandler: (options) =>
+                  options.responseType = ResponseType.stream,
+            );
+            final body = downloaded.data;
+            if (downloaded.statusCode != 200 || body == null) {
+              await body?.stream.drain<void>();
+              throw StateError('Could not read back the WebDAV database');
+            }
+            return await sha256.bind(body.stream).first;
+          } catch (e) {
+            lastError = e;
+            if (e is DioException && e.response?.statusCode == 404) rethrow;
+            if (attempt < 2) {
+              await Future<void>.delayed(const Duration(milliseconds: 800));
+            }
+          }
+        }
+        throw lastError!;
+      }
+
+      Future<RemoteFile?> appliedSnapshot() async {
+        try {
+          final now = await readProps(remotePath);
+          if (now != null && now.size == length && now.eTag != tag) {
+            if (await readBackDigest() == localDigest) return now;
+          }
+        } catch (e) {
+          AnxLog.warning('WebDAV: could not recheck database after upload: $e');
+        }
+        return null;
+      }
+
+      int? status;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          status = await put(
+            path,
+            file.openRead(),
+            length,
+            sendProgress: true,
+            ifMatch: tag,
+          );
+        } on DioException catch (e) {
+          // The server can commit the database and then close the connection
+          // before the response is read (observed with Jianguoyun). Check the
+          // actual remote snapshot before reporting a failure or retrying.
+          final applied = await appliedSnapshot();
+          if (applied != null) return applied;
+          if (attempt == 2) {
+            throw StateError(
+              'WebDAV conditional database replacement failed: ${e.message}',
+            );
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 800));
+          continue;
+        }
+        if (status == 200 || status == 204) break;
+        if (status == 412) {
+          final applied = await appliedSnapshot();
+          if (applied != null) return applied;
+          throw StateError('Remote database changed; retry after syncing');
+        }
+        throw StateError(
+          'WebDAV conditional database replacement failed (HTTP $status)',
+        );
       }
       if (status != 200 && status != 204) {
         throw StateError(
           'WebDAV conditional database replacement failed (HTTP $status)',
         );
       }
-      final downloaded = await client.c.req<ResponseBody>(
-        client,
-        'GET',
-        path,
-        optionsHandler: (options) => options.responseType = ResponseType.stream,
-      );
-      final body = downloaded.data;
-      if (downloaded.statusCode != 200 || body == null) {
-        await body?.stream.drain<void>();
-        throw StateError('Could not read back the WebDAV database');
-      }
-      final remoteDigest = await sha256.bind(body.stream).first;
-      if (remoteDigest != await sha256.bind(file.openRead()).first) {
+      final remoteDigest = await readBackDigest();
+      if (remoteDigest != localDigest) {
         throw StateError('WebDAV database did not match the snapshot');
       }
       final result = await client.readProps(path);
@@ -612,15 +677,11 @@ class WebdavClient extends SyncClientBase {
           );
         }
         if (status != 204) {
-          throw StateError(
-            'WebDAV database replacement failed (HTTP $status)',
-          );
+          throw StateError('WebDAV database replacement failed (HTTP $status)');
         }
         final result = await client.readProps(path);
         if (result.size != length) {
-          throw StateError(
-            'WebDAV database replacement could not be verified',
-          );
+          throw StateError('WebDAV database replacement could not be verified');
         }
         return result.toRemoteFile();
       } finally {
@@ -681,9 +742,7 @@ class WebdavClient extends SyncClientBase {
         sendProgress: true,
       );
       if (stagedStatus != io.HttpStatus.created) {
-        throw StateError(
-          'WebDAV snapshot upload failed (HTTP $stagedStatus)',
-        );
+        throw StateError('WebDAV snapshot upload failed (HTTP $stagedStatus)');
       }
       if ((await client.readProps(stagedFile)).size != length) {
         throw StateError('Incomplete WebDAV database snapshot');
