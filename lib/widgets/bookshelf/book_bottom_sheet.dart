@@ -15,6 +15,7 @@ import 'package:anx_reader/service/book.dart';
 import 'package:anx_reader/service/convert_to_epub/txt/convert_from_txt.dart';
 import 'package:anx_reader/service/md5_service.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
+import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/share_file.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
@@ -79,8 +80,14 @@ class BookBottomSheet extends ConsumerWidget {
         updateTime: DateTime.now(),
       ));
       list.refresh();
-      File(book.fileFullPath).delete();
-      File(book.coverFullPath).delete();
+      try {
+        final bookFile = File(book.fileFullPath);
+        if (await bookFile.exists()) await bookFile.delete();
+        final coverFile = File(book.coverFullPath);
+        if (await coverFile.exists()) await coverFile.delete();
+      } catch (e) {
+        AnxLog.warning('Could not remove deleted book files: $e');
+      }
     }
 
     void handleDetail(BuildContext context) {

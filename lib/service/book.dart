@@ -114,6 +114,14 @@ void _checkDuplicatesAndShowDialog(
   }
 }
 
+void _deletePickerFile(File file) {
+  try {
+    if (file.existsSync()) file.deleteSync();
+  } catch (e) {
+    AnxLog.warning('Could not remove temporary picker file: $e');
+  }
+}
+
 void _showImportDialog(
   List<File> uniqueFiles,
   List<File> duplicateFiles,
@@ -124,7 +132,7 @@ void _showImportDialog(
 ) {
   // delete unsupported files
   for (var file in unsupportedFiles) {
-    file.deleteSync();
+    _deletePickerFile(file);
   }
 
   BuildContext context = navigatorKey.currentContext!;
@@ -208,14 +216,18 @@ void _showImportDialog(
   final supportedFiles = [...uniqueFiles, ...duplicateFiles];
   bool skipDuplicates = true;
 
+  // Keep dialog state outside the builder callback: the builder can run again
+  // on a rebuild (keyboard insets, theme, parent update), which would
+  // otherwise reset importing/finished and defeat the re-entry guard.
+  String currentHandlingFile = '';
+  List<String> errorFiles = [];
+  bool finished = false;
+  bool importing = false;
+  Map<String, String> errorMessages = {};
+
   showReaderDialog(
       context: context,
       builder: (BuildContext context) {
-        String currentHandlingFile = '';
-        List<String> errorFiles = [];
-        bool finished = false;
-        Map<String, String> errorMessages = {};
-
         return StatefulBuilder(builder: (context, setState) {
           return ReaderDialog(
             title: Text(L10n.of(context).importNBooksSelected(fileList.length)),
@@ -323,9 +335,10 @@ void _showImportDialog(
             actions: [
               ReaderDialogAction(
                 onPressed: () {
+                  if (importing) return;
                   Navigator.pop(context);
                   for (var file in supportedFiles) {
-                    file.deleteSync();
+                    _deletePickerFile(file);
                   }
                 },
                 label: L10n.of(context).commonCancel,
@@ -338,47 +351,59 @@ void _showImportDialog(
                         Navigator.of(context).pop('dialog');
                         return;
                       }
+                      // A second tap while the first import is still running
+                      // would start a second metadata extraction for the same
+                      // picker file and race on its deletion.
+                      if (importing) return;
+                      importing = true;
+                      try {
+                        List<File> filesToImport = [...uniqueFiles];
+                        if (!skipDuplicates) {
+                          filesToImport.addAll(duplicateFiles);
+                        }
 
-                      List<File> filesToImport = [...uniqueFiles];
-                      if (!skipDuplicates) {
-                        filesToImport.addAll(duplicateFiles);
-                      }
+                        for (var file in filesToImport) {
+                          if (!context.mounted) return;
+                          AnxToast.show(path.basename(file.path));
+                          setState(() {
+                            currentHandlingFile = file.path;
+                          });
+                          try {
+                            await importBook(file, ref);
+                            if (!context.mounted) return;
+                            setState(() {
+                              currentHandlingFile = '';
+                            });
+                          } catch (e, stackTrace) {
+                            AnxLog.severe('Failed to import ${file.path}: $e');
+                            AnxLog.severe('Stack trace: $stackTrace');
+                            if (!context.mounted) return;
+                            setState(() {
+                              errorFiles.add(file.path);
+                              errorMessages[file.path] = e.toString();
+                            });
+                          }
+                        }
 
-                      for (var file in filesToImport) {
-                        AnxToast.show(path.basename(file.path));
+                        // dumplicateFiles will be deleted if skipDuplicates is true
+                        // if skipDuplicates is false, they will be imported
+                        // and then deleted in the importBook function
+                        if (skipDuplicates) {
+                          for (var file in duplicateFiles) {
+                            _deletePickerFile(file);
+                          }
+                        }
+
+                        if (!context.mounted) return;
                         setState(() {
-                          currentHandlingFile = file.path;
+                          finished = true;
                         });
-                        try {
-                          await importBook(file, ref);
-                          setState(() {
-                            currentHandlingFile = '';
-                          });
-                        } catch (e, stackTrace) {
-                          AnxLog.severe('Failed to import ${file.path}: $e');
-                          AnxLog.severe('Stack trace: $stackTrace');
-                          setState(() {
-                            errorFiles.add(file.path);
-                            errorMessages[file.path] = e.toString();
-                          });
-                        }
+                        ref.read(syncProvider.notifier).syncData(
+                            SyncDirection.upload, ref,
+                            trigger: SyncTrigger.auto);
+                      } finally {
+                        importing = false;
                       }
-
-                      // dumplicateFiles will be deleted if skipDuplicates is true
-                      // if skipDuplicates is false, they will be imported
-                      // and then deleted in the importBook function
-                      if (skipDuplicates) {
-                        for (var file in duplicateFiles) {
-                          file.deleteSync();
-                        }
-                      }
-
-                      setState(() {
-                        finished = true;
-                      });
-                      ref.read(syncProvider.notifier).syncData(
-                          SyncDirection.upload, ref,
-                          trigger: SyncTrigger.auto);
                     },
                     child: Text(finished
                         ? L10n.of(context).commonOk
@@ -397,7 +422,7 @@ Future<void> importBook(File file, WidgetRef ref) async {
 
   if (file.path.split('.').last == 'txt') {
     final tempFile = await convertFromTxt(file);
-    file.deleteSync();
+    _deletePickerFile(file);
     file = tempFile;
   }
 
@@ -514,9 +539,18 @@ Future<void> saveBook(
   String? dbCoverPath = 'cover/$newBookName';
   // final coverPath = getBasePath(dbCoverPath);
 
+  if (!await file.exists()) {
+    throw StateError(
+      'Import source file is no longer available: ${file.path}',
+    );
+  }
   await file.copy(filePath);
   // remove cached file
-  file.delete();
+  try {
+    if (await file.exists()) await file.delete();
+  } catch (e) {
+    AnxLog.warning('Could not remove imported picker file: $e');
+  }
 
   dbCoverPath = await saveImageToLocal(cover, dbCoverPath);
   if (md5 != null) {
@@ -563,6 +597,8 @@ Future<void> getBookMetadata(
     importing: true,
   );
 
+  Object? saveError;
+
   AnxHeadlessWebView webview = AnxHeadlessWebView(
     webViewEnvironment: webViewEnvironment,
     initialUrl: importUrl,
@@ -584,16 +620,24 @@ Future<void> getBookMetadata(
             // base64 cover
             String cover = metadata['cover'] ?? '';
             String description = metadata['description'] ?? '';
-            saveBook(
-              file,
-              title,
-              author,
-              description,
-              md5,
-              cover,
-              provideBook: book,
-            );
-            ref?.read(bookListProvider.notifier).refresh();
+            try {
+              await saveBook(
+                file,
+                title,
+                author,
+                description,
+                md5,
+                cover,
+                provideBook: book,
+              );
+              ref?.read(bookListProvider.notifier).refresh();
+            } catch (e, stackTrace) {
+              AnxLog.severe('Failed to save imported book: $e');
+              AnxLog.severe('Stack trace: $stackTrace');
+              saveError = e;
+              await headlessInAppWebView?.dispose();
+              headlessInAppWebView = null;
+            }
           });
     },
     onConsoleMessage: (controller, message, {required isError}) {
@@ -612,6 +656,7 @@ Future<void> getBookMetadata(
   int count = 0;
   while (count < 300) {
     if (headlessInAppWebView == null) {
+      if (saveError != null) throw saveError!;
       return;
     }
     await Future.delayed(const Duration(milliseconds: 100));

@@ -416,7 +416,8 @@ class Sync extends _$Sync {
     // Remove local files not in database
     for (var file in totalLocalFiles) {
       if (!totalCurrentFiles.contains(file)) {
-        await io.File(getBasePath(file)).delete();
+        final local = io.File(getBasePath(file));
+        if (await local.exists()) await local.delete();
       }
     }
     ref.read(syncStatusProvider.notifier).refresh();
@@ -642,7 +643,8 @@ class Sync extends _$Sync {
     final syncStatus = await ref.read(syncStatusProvider.future);
 
     Future<void> deleteLocalBook() async {
-      await io.File(getBasePath(book.filePath)).delete();
+      final local = io.File(getBasePath(book.filePath));
+      if (await local.exists()) await local.delete();
     }
 
     Future<void> uploadBook() async {
