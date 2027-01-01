@@ -40,6 +40,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="eudic-es" />
         </intent>
+        <package android:name="com.eusoft.eudic" />
+        <package android:name="com.eusoft.frhelper" />
+        <package android:name="com.eusoft.dehelper" />
+        <package android:name="com.eusoft.eshelper" />
     </queries>
 
     <application

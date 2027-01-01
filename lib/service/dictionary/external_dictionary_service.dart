@@ -27,7 +27,14 @@ class ExternalDictionaryService {
         trimmed,
         peek: AnxPlatform.isAndroid,
       );
-      if (uri != null && await canLaunchUrl(uri)) {
+      if (uri != null) {
+        // Launch directly instead of asking canLaunchUrl() first.
+        // canLaunchUrl() depends on PackageManager.resolveActivity(), which
+        // returns null for custom schemes on some Android-based ROMs (for
+        // example HarmonyOS) even when the scheme is declared in <queries>.
+        // launchUrl() is the actual user action and reports a missing
+        // handler by returning false or throwing PlatformException, so it is
+        // the reliable check.
         final launched = await launchUrl(
           uri,
           mode: LaunchMode.externalApplication,
