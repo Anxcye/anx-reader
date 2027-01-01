@@ -33,6 +33,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Function? _getCurrentText;
   Function? _getNextText;
   Function? _getPrevText;
+  int _initGeneration = 0;
 
   Future<void> _persistLastReadPosition(
     TtsBookContext book,
@@ -77,6 +78,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     String Function()? chapterTitleProvider,
     BookContentEngine? engine,
   }) async {
+    final initGen = ++_initGeneration;
     final sources = TtsPlaybackCoordinator.createTextSources(
       book: book,
       bridgeProvider: bridgeProvider,
@@ -88,6 +90,7 @@ class TtsHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       primarySource: sources.primary,
       fallbackSource: sources.fallback,
     );
+    if (initGen != _initGeneration) return;
     await tts.initCoordinator(coordinator);
   }
 

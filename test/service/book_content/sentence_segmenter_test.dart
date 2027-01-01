@@ -246,6 +246,75 @@ void main() {
       // are decoded after EOL normalization and therefore preserved.
       final charRefDoc = XmlDoc.parse('<root>A\r\n&#13;B</root>');
       expect(charRefDoc.documentElement.textContent, 'A\n\rB');
+
+      // CRLF mixed with XML comments, entities, inline elements, and emoji
+      // surrogate pairs resolves identically against an LF-normalized DOM.
+      const complexLf = '<?xml version="1.0" encoding="utf-8"?>\n'
+          '<html xmlns="http://www.w3.org/1999/xhtml"><head/><body>\n'
+          '  <p>A &amp; B.\n<!-- split\ncomment -->&#x1F600; Two.\n<em>Three.</em></p>\n'
+          '</body></html>';
+      final complexCrlf = complexLf.replaceAll('\n', '\r\n');
+      final complexLfUnits = segmenter.segmentMarkup(
+        complexLf,
+        spineIndex: 0,
+        chapterTitle: 'Complex',
+      );
+      final complexCrlfUnits = segmenter.segmentMarkup(
+        complexCrlf,
+        spineIndex: 0,
+        chapterTitle: 'Complex',
+      );
+      expect(complexCrlfUnits, complexLfUnits);
+      expect(
+        complexCrlfUnits.map((u) => u.text).toList(),
+        ['A & B.', '😀 Two.', 'Three.'],
+      );
+      final complexDom = XmlDoc.parse(complexLf);
+      String extractRangeText(XmlEl root, ResolvedCfiNode start, ResolvedCfiNode end) {
+        final buf = StringBuffer();
+        var inside = false;
+        void walk(XmlNode node) {
+          if (node is XmlText || node is XmlCdata) {
+            final text = node.textContent;
+            if (identical(node, start.node) && identical(node, end.node)) {
+              buf.write(text.substring(start.offset!, end.offset!));
+              return;
+            }
+            if (identical(node, start.node)) {
+              inside = true;
+              buf.write(text.substring(start.offset!));
+            } else if (identical(node, end.node)) {
+              buf.write(text.substring(0, end.offset!));
+              inside = false;
+            } else if (inside) {
+              buf.write(text);
+            }
+          } else if (node is XmlEl) {
+            for (final child in node.children) {
+              walk(child);
+            }
+          }
+        }
+
+        walk(root);
+        return buf.toString();
+      }
+
+      for (final unit in complexCrlfUnits) {
+        final s = EpubCfiBuilder.resolveNode(
+          complexDom.documentElement,
+          EpubCfiBuilder.parse(EpubCfiBuilder.collapse(unit.cfi!)).segments!.last,
+        );
+        final e = EpubCfiBuilder.resolveNode(
+          complexDom.documentElement,
+          EpubCfiBuilder.parse(EpubCfiBuilder.collapse(unit.cfi!, toEnd: true))
+              .segments!
+              .last,
+        );
+        expect(s.node, isA<XmlText>());
+        expect(e.node, isA<XmlText>());
+        expect(extractRangeText(complexDom.documentElement, s, e), unit.text);
+      }
     });
   });
 }

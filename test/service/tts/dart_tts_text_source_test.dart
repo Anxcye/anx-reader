@@ -306,4 +306,46 @@ void main() {
       contains('Footnote explanation that is non-linear.'),
     );
   });
+
+  test(
+      'handles consecutive and trailing linear="no" items and all-non-linear fallback',
+      () async {
+    final trailingNonLinear = File('${tempDir.path}/trailing_nl.epub');
+    _createTestEpub(trailingNonLinear, [
+      (title: 'Chapter A', htmlBody: '<p>A one.</p>', linear: true),
+      (title: 'Note 1', htmlBody: '<p>Skip note 1.</p>', linear: false),
+      (title: 'Note 2', htmlBody: '<p>Skip note 2.</p>', linear: false),
+      (title: 'Empty', htmlBody: '<p>   </p>', linear: true),
+      (title: 'Chapter B', htmlBody: '<p>B one.</p>', linear: true),
+      (title: 'Endnotes', htmlBody: '<p>Skip endnotes.</p>', linear: false),
+    ]);
+    final localEngine = DefaultBookContentEngine(useIsolate: false);
+    final ref = BookRef(path: trailingNonLinear.path, format: BookFormat.epub);
+    final nlSource = DartTtsTextSource(bookRef: ref, engine: localEngine);
+    addTearDown(nlSource.dispose);
+
+    final cursor = await nlSource.seekToCfi(null);
+    final preloaded = await nlSource.peekNext(cursor, 10, includeCurrent: true);
+    expect(
+      preloaded.map((u) => (u.spineIndex, u.text)).toList(),
+      [(0, 'A one.'), (4, 'B one.')],
+    );
+    expect((await nlSource.advance(cursor))?.text, 'B one.');
+    // Trailing linear="no" endnotes are NOT entered at end of book.
+    expect(await nlSource.advance(cursor), isNull);
+    expect(await nlSource.jumpToSection(cursor, 1), isNull);
+
+    // Degenerate all-non-linear EPUB degrades gracefully instead of returning empty.
+    final allNonLinear = File('${tempDir.path}/all_nl.epub');
+    _createTestEpub(allNonLinear, [
+      (title: 'Only', htmlBody: '<p>Still readable.</p>', linear: false),
+    ]);
+    final allNlSource = DartTtsTextSource(
+      bookRef: BookRef(path: allNonLinear.path, format: BookFormat.epub),
+      engine: localEngine,
+    );
+    addTearDown(allNlSource.dispose);
+    final c = await allNlSource.seekToCfi(null);
+    expect((await allNlSource.current(c))?.text, 'Still readable.');
+  });
 }

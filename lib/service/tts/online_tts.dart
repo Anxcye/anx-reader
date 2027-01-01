@@ -753,6 +753,13 @@ class OnlineTts extends BaseTts {
         await _abortReaderPlayback();
       }
     } finally {
+      if (_speakEpoch == epoch &&
+          (!identical(_coordinator, coordinator) ||
+              coordinator.bookGeneration != bookGen)) {
+        _currentVoiceText = null;
+        _currentSegment = null;
+        updateTtsState(TtsStateEnum.stopped);
+      }
       _isPlayerRunning = false;
       _playerCompleter?.complete();
       _playerCompleter = null;
@@ -812,6 +819,12 @@ class OnlineTts extends BaseTts {
             _speakEpoch != epoch ||
             !identical(_coordinator, coordinator) ||
             coordinator.bookGeneration != bookGen) {
+          if (_speakEpoch == epoch &&
+              (!identical(_coordinator, coordinator) ||
+                  coordinator.bookGeneration != bookGen)) {
+            _currentVoiceText = null;
+            updateTtsState(TtsStateEnum.stopped);
+          }
           return;
         }
         if (initial == null) {

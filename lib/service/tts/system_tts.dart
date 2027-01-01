@@ -395,7 +395,11 @@ class SystemTts extends BaseTts {
     if (syncToCurrent || coordinator.playbackCursor == null) {
       return await coordinator.start();
     }
-    if (_currentUnit != null) return _currentUnit;
+    if (_currentUnit != null &&
+        _activeBookGeneration == coordinator.bookGeneration &&
+        _activeSessionGeneration == coordinator.sessionGeneration) {
+      return _currentUnit;
+    }
     return await coordinator.ensureCurrent();
   }
 

@@ -889,6 +889,30 @@ void main() {
 
       await tts.stop();
       await speakB.timeout(const Duration(seconds: 2));
+
+      // 3. Switching books via coordinator.configureSession WITHOUT calling
+      //    tts.initCoordinator while Book A is pending cleanly resets state
+      //    and never leaks Book A text or CFI to Book B.
+      final gate3 = Completer<void>();
+      final delayedA3 = _DelayedSeekTextSource(bookAChapters, seekGate: gate3);
+      await coordinator.configureSession(book: bookA, primarySource: delayedA3);
+      await tts.initCoordinator(coordinator);
+      final speakA3 = tts.speak();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      await coordinator.configureSession(
+        book: bookB,
+        primarySource: _FakeTtsTextSource(bookBChapters),
+      );
+      gate3.complete();
+      await speakA3.timeout(const Duration(seconds: 2));
+      expect(tts.currentVoiceText, isNull);
+      expect(tts.ttsStateNotifier.value, TtsStateEnum.stopped);
+      expect(coordinator.currentUnit, isNull);
+      persisted.clear();
+      await coordinator.onPaused();
+      expect(persisted, isEmpty);
+
       await coordinator.dispose();
     });
 
@@ -1064,6 +1088,126 @@ void main() {
           ],
         ],
       );
+
+      // Case 3: Adversarial timing race — a slow page-1 ttsCollectDetails call
+      // resolves with [] AFTER advance() has already turned the bridge to page 2.
+      // _prefetchEpoch must discard that stale [] so page 2 still plays completely.
+      var racePage = 0;
+      var raceSent = 0;
+      final racePages = [
+        [
+          (text: 'Race P1 S1.', cfi: 'epubcfi(/6/2!/4/2/1:0)'),
+          (text: 'Race P1 S2.', cfi: 'epubcfi(/6/2!/4/2/1:12)'),
+        ],
+        [
+          (text: 'Race P2 S1.', cfi: 'epubcfi(/6/4!/4/2/1:0)'),
+          (text: 'Race P2 S2.', cfi: 'epubcfi(/6/4!/4/2/1:12)'),
+        ],
+      ];
+      final delayedEmptyPage1Peek = Completer<void>();
+      var delayedPeekStarted = false;
+      final raceController = _FakeWebViewController()
+        ..onCallAsync = (body) async {
+          if (body.contains('ttsCurrentDetail')) {
+            final item = racePages[racePage][raceSent];
+            return EpubJavaScriptResult(
+              value: {'text': item.text, 'cfi': item.cfi},
+            );
+          }
+          if (body.contains('ttsCollectDetails')) {
+            final match = RegExp(
+              r'ttsCollectDetails\((\d+),\s*(true|false),\s*(\d+)\)',
+            ).firstMatch(body)!;
+            final count = int.parse(match.group(1)!);
+            final includeCurrent = match.group(2) == 'true';
+            final offset = int.parse(match.group(3)!);
+
+            // Hold the second page-1 peek (which would return []) until AFTER
+            // playback has already advanced onto page 2!
+            if (racePage == 0 && !includeCurrent && !delayedPeekStarted) {
+              delayedPeekStarted = true;
+              await delayedEmptyPage1Peek.future;
+              return const EpubJavaScriptResult(value: []);
+            }
+
+            final page = racePages[racePage];
+            final out = <Map<String, Object?>>[];
+            if (includeCurrent && raceSent < page.length) {
+              out.add({'text': page[raceSent].text, 'cfi': page[raceSent].cfi});
+            }
+            for (var idx = raceSent + offset;
+                idx < page.length && out.length < count;
+                idx++) {
+              out.add({'text': page[idx].text, 'cfi': page[idx].cfi});
+            }
+            return EpubJavaScriptResult(value: out);
+          }
+          if (body.contains('ttsNext()')) {
+            if (raceSent + 1 < racePages[racePage].length) {
+              raceSent++;
+              return EpubJavaScriptResult(value: racePages[racePage][raceSent].text);
+            }
+            if (racePage + 1 < racePages.length) {
+              racePage++;
+              raceSent = 0;
+              return EpubJavaScriptResult(value: racePages[racePage][raceSent].text);
+            }
+            return const EpubJavaScriptResult(value: '');
+          }
+          return const EpubJavaScriptResult();
+        };
+
+      final raceBridge = TypedReaderBridge(raceController);
+      final raceCoord = TtsPlaybackCoordinator();
+      await raceCoord.configureSession(
+        book: _sampleBook(bookId: 503, filePath: '/tmp/race.pdf'),
+        primarySource: WebViewTtsTextSource(bridgeProvider: () => raceBridge),
+      );
+      final raceAudio = _FakeAudioOutput();
+      final raceTts = OnlineTts.forTesting(
+        audioOutputFactory: (_) async => raceAudio,
+        synthesizer: (text, _, __, ___) async => Uint8List.fromList(text.codeUnits),
+      );
+      await raceTts.initCoordinator(raceCoord);
+      final raceSpeak = raceTts.speak();
+
+      // Wait until page 1 S1 starts playing and the delayed page-1 peek is in flight.
+      for (var i = 0;
+          i < 80 && (raceAudio.playedBytes.isEmpty || !delayedPeekStarted);
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(delayedPeekStarted, isTrue);
+
+      // Finish P1 S1 -> P1 S2 plays -> finish P1 S2 -> bridge advances to P2 S1!
+      raceAudio.completeCurrent();
+      for (var i = 0; i < 80 && raceAudio.playedBytes.length < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      raceAudio.completeCurrent();
+      for (var i = 0; i < 80 && racePage < 1; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(racePage, 1);
+
+      // NOW release the stale page-1 [] peek while on page 2!
+      delayedEmptyPage1Peek.complete();
+
+      // Both page 2 sentences MUST still play continuously.
+      for (var step = 2; step < 4; step++) {
+        for (var i = 0; i < 100 && raceAudio.playedBytes.length <= step; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(raceAudio.playedBytes.length, greaterThan(step));
+        raceAudio.completeCurrent();
+      }
+      await raceSpeak.timeout(const Duration(seconds: 2));
+      expect(
+        raceAudio.playedBytes.map(String.fromCharCodes).toList(),
+        ['Race P1 S1.', 'Race P1 S2.', 'Race P2 S1.', 'Race P2 S2.'],
+      );
+      raceBridge.dispose();
+      await raceCoord.dispose();
     });
   });
 }
