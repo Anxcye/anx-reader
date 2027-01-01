@@ -323,36 +323,6 @@ class WebdavClient extends SyncClientBase {
       return status;
     }
 
-    Future<RemoteFile> verifiedProps(String remotePath, int size) async {
-      Object? lastError;
-      for (var attempt = 0; attempt < 3; attempt++) {
-        try {
-          final result = await client.readProps(remotePath);
-          if (result.size != size) {
-            throw StateError('WebDAV database could not be verified');
-          }
-          return result.toRemoteFile();
-        } catch (e) {
-          lastError = e;
-          if (attempt < 2) {
-            await Future<void>.delayed(const Duration(milliseconds: 800));
-          }
-        }
-      }
-      AnxLog.warning(
-        'WebDAV: uploaded database metadata could not be read: $lastError',
-      );
-      final now = DateTime.now();
-      return RemoteFile(
-        path: remotePath,
-        isDir: false,
-        name: remotePath.split('/').last,
-        size: size,
-        mTime: now,
-        cTime: now,
-      );
-    }
-
     Future<int?> move(
       String source,
       String target, {
@@ -493,8 +463,19 @@ class WebdavClient extends SyncClientBase {
           'WebDAV conditional replacement is not usable (HTTP $currentStatus)',
         );
       }
-      if ((await client.readProps(directConditionalProbe)).size != 3) {
+      final probeAfter = await client.readProps(directConditionalProbe);
+      if (probeAfter.size != 3) {
         throw StateError('WebDAV conditional write could not be verified');
+      }
+      // A server that keeps the validator unchanged after the representation
+      // changed cannot distinguish concurrent revisions, so If-Match gives no
+      // safety guarantee. Refuse to replace the remote database on such a
+      // server rather than trusting the conditional write.
+      if (!_isUsableETag(probeAfter.eTag) || probeAfter.eTag == probeTag) {
+        throw StateError(
+          'WebDAV server kept the same revision after a conditional write; '
+          'refused to replace the remote database',
+        );
       }
 
       final current = await readProps(remotePath);
@@ -538,15 +519,45 @@ class WebdavClient extends SyncClientBase {
         throw lastError!;
       }
 
+      // Verify that the remote bytes equal this snapshot and return a
+      // revision that is bound to those verified bytes. The metadata is read
+      // before and after the download so a concurrent writer replacing the
+      // database during verification cannot be reported as our upload.
+      Future<RemoteFile?> verifiedUploadedSnapshot() async {
+        Object? lastError;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          try {
+            final before = await readProps(remotePath);
+            if (before == null ||
+                before.size != length ||
+                !_isUsableETag(before.eTag) ||
+                before.eTag == tag) {
+              return null;
+            }
+            if (await readBackDigest() != localDigest) return null;
+            final after = await readProps(remotePath);
+            if (after == null ||
+                after.size != length ||
+                after.eTag != before.eTag ||
+                !_isUsableETag(after.eTag) ||
+                after.eTag == tag) {
+              continue;
+            }
+            return after;
+          } catch (e) {
+            lastError = e;
+            if (attempt < 2) {
+              await Future<void>.delayed(const Duration(milliseconds: 800));
+            }
+          }
+        }
+        if (lastError != null) throw lastError;
+        return null;
+      }
+
       Future<RemoteFile?> appliedSnapshot() async {
         try {
-          final now = await readProps(remotePath);
-          // If the remote bytes already equal this snapshot, the upload is
-          // committed even when the server emits the same ETag or connection
-          // was lost before the response.
-          if (now != null && now.size == length) {
-            if (await readBackDigest() == localDigest) return now;
-          }
+          return await verifiedUploadedSnapshot();
         } catch (e) {
           AnxLog.warning('WebDAV: could not recheck database after upload: $e');
         }
@@ -592,15 +603,19 @@ class WebdavClient extends SyncClientBase {
           'WebDAV conditional database replacement failed (HTTP $status)',
         );
       }
-      final remoteDigest = await readBackDigest();
-      if (remoteDigest != localDigest) {
-        throw StateError('WebDAV database did not match the snapshot');
+      // The upload is only successful when the remote bytes still match this
+      // snapshot and the returned revision is the one observed for those
+      // bytes. If another writer replaced the database after our upload
+      // (even with the same length), report a conflict instead of returning
+      // its revision as ours and letting the caller clean up attachments
+      // from the wrong database.
+      final verified = await verifiedUploadedSnapshot();
+      if (verified == null) {
+        throw StateError(
+          'Remote database changed after upload; retry after syncing',
+        );
       }
-      // The server can also drop the connection during the final PROPFIND.
-      // The upload itself is already verified by the digest above, so retry
-      // the metadata read and fall back to a synthetic revision rather than
-      // reporting a committed sync as failed.
-      return await verifiedProps(remotePath, length);
+      return verified;
     }
 
     // First publication on servers (for example Jianguoyun) where MOVE reports
