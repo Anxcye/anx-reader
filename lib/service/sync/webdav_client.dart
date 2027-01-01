@@ -428,10 +428,35 @@ class WebdavClient extends SyncClientBase {
     // fall back to an unconditional write, and do not upload the large
     // snapshot a second time.
     Future<RemoteFile> publishConditional() async {
+      // PROPFIND is often the request that loses the connection on Jianguoyun
+      // (the upload itself can succeed). Retry transient metadata reads within
+      // the bound the rest of the conditional flow uses, so a committed sync
+      // is not reported as failed just because a read was dropped.
+      Future<T> readWithRetry<T>(Future<T> Function() read) async {
+        Object? lastError;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          try {
+            return await read();
+          } catch (e) {
+            lastError = e;
+            if (e is DioException && e.response?.statusCode == 404) rethrow;
+            if (attempt < 2) {
+              await Future<void>.delayed(const Duration(milliseconds: 800));
+            }
+          }
+        }
+        throw lastError!;
+      }
+
+      Future<RemoteFile?> readRemoteProps() =>
+          readWithRetry(() => readProps(remotePath));
+
       if (await put(directConditionalProbe, Stream.value([0]), 1) != 201) {
         throw StateError('WebDAV could not verify conditional replacement');
       }
-      final before = await client.readProps(directConditionalProbe);
+      final before = await readWithRetry(
+        () => client.readProps(directConditionalProbe),
+      );
       final probeTag = before.eTag;
       if (before.size != 1 || !_isUsableETag(probeTag)) {
         throw StateError(
@@ -446,7 +471,9 @@ class WebdavClient extends SyncClientBase {
         2,
         ifMatch: staleTag,
       );
-      final unchanged = await client.readProps(directConditionalProbe);
+      final unchanged = await readWithRetry(
+        () => client.readProps(directConditionalProbe),
+      );
       if (stale != 412 || unchanged.size != 1) {
         throw StateError(
           'WebDAV server did not enforce If-Match; kept the remote database',
@@ -463,7 +490,9 @@ class WebdavClient extends SyncClientBase {
           'WebDAV conditional replacement is not usable (HTTP $currentStatus)',
         );
       }
-      final probeAfter = await client.readProps(directConditionalProbe);
+      final probeAfter = await readWithRetry(
+        () => client.readProps(directConditionalProbe),
+      );
       if (probeAfter.size != 3) {
         throw StateError('WebDAV conditional write could not be verified');
       }
@@ -478,7 +507,7 @@ class WebdavClient extends SyncClientBase {
         );
       }
 
-      final current = await readProps(remotePath);
+      final current = await readRemoteProps();
       if (current == null ||
           current.eTag != tag ||
           current.size != expected!.size ||
@@ -527,7 +556,7 @@ class WebdavClient extends SyncClientBase {
         Object? lastError;
         for (var attempt = 0; attempt < 3; attempt++) {
           try {
-            final before = await readProps(remotePath);
+            final before = await readRemoteProps();
             if (before == null ||
                 before.size != length ||
                 !_isUsableETag(before.eTag) ||
@@ -535,7 +564,7 @@ class WebdavClient extends SyncClientBase {
               return null;
             }
             if (await readBackDigest() != localDigest) return null;
-            final after = await readProps(remotePath);
+            final after = await readRemoteProps();
             if (after == null ||
                 after.size != length ||
                 after.eTag != before.eTag ||

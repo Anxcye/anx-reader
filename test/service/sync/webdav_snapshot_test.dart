@@ -35,6 +35,8 @@ void main() {
   late int stageSeq;
   late int liveSeq;
   late bool replaceAfterReadback;
+  late bool propfindFlaky;
+  late int livePropfindFailures;
   late Map<String, String> fileTags;
   String stageTag() => bareEtag ? 'stage' : '"stage"';
   String nextStageTag() => bareEtag
@@ -66,6 +68,8 @@ void main() {
     stageSeq = 0;
     liveSeq = 1;
     replaceAfterReadback = false;
+    propfindFlaky = false;
+    livePropfindFailures = 0;
     fileTags = {};
     final dir = await Directory.systemTemp.createTemp('anx-snapshot-');
     addTearDown(() => dir.delete(recursive: true));
@@ -173,6 +177,12 @@ void main() {
             tag = '"other"';
           }
         case 'PROPFIND':
+          if (propfindFlaky && key == live && livePropfindFailures == 0) {
+            livePropfindFailures++;
+            final socket = await response.detachSocket(writeHeaders: false);
+            socket.destroy();
+            return;
+          }
           if (failure == 'forbidden' ||
               (!files.containsKey(key) && !dirs.contains(key))) {
             response.statusCode = failure == 'forbidden' ? 403 : 404;
@@ -530,6 +540,20 @@ void main() {
     expect(liveGetFailures, 1);
     expect(files[sentinel], [99]);
   });
+
+  test(
+    'conditional replacement tolerates a PROPFIND dropped before the upload',
+    () async {
+      final old = await client.readProps(path);
+      failure = 'no-lock';
+      conditionalFallback = true;
+      propfindFlaky = true;
+      await client.uploadDatabase(snapshot.path, path, expected: old);
+      expect(files[live], next);
+      expect(livePropfindFailures, 1);
+      expect(files[sentinel], [99]);
+    },
+  );
 
   test(
     'conditional fallback rejects a server whose ETag stays the same after a write',
