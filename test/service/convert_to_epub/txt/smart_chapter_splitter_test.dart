@@ -7,6 +7,7 @@ import 'package:anx_reader/service/convert_to_epub/txt/convert_from_txt.dart';
 import 'package:anx_reader/service/convert_to_epub/txt/smart_chapter_splitter.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -199,6 +200,7 @@ $bigBody
       expect(
         sections.map((s) => (s.title, s.level)).toList(),
         [
+          ('', 2),
           ('坟', 1),
           ('题记①', 2),
           ('科学史教篇', 2),
@@ -208,8 +210,10 @@ $bigBody
           ('随感录二十五', 2),
         ],
       );
-      expect(sections[1].content, contains('将这些体式上截然不同的东西'));
-      expect(sections[5].content, contains('我从《学灯》上看见'));
+      expect(sections[0].content, contains('书名：鲁迅选集'));
+      expect(sections[0].content, contains('作者：鲁迅'));
+      expect(sections[2].content, contains('将这些体式上截然不同的东西'));
+      expect(sections[6].content, contains('我从《学灯》上看见'));
     });
 
     test('supports decorative ☆ prefix, JJWXC sentence-summary chapters, multi-char CJK bare numerals, and dotted N.M parts', () {
@@ -461,6 +465,461 @@ The end.
             .hasMatch(ncx),
         isTrue,
       );
+    });
+  });
+
+  group('convertFromTxt end-to-end regressions (smart default strategy)', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = Directory.systemTemp.createTempSync('anx-smart-e2e-');
+      final previousPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPaths(tempDir.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPaths;
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      });
+      SharedPreferences.setMockInitialValues({});
+      await Prefs().initPrefs();
+    });
+
+    Future<({List<({String? heading, List<String> paragraphs, String rawXhtml})> chapters, String ncx})>
+        convertAndInspect(String filename, String text) async {
+      final txt = File('${tempDir.path}/$filename')..writeAsStringSync(text);
+      final epub = await convertFromTxt(txt);
+      final archive = ZipDecoder().decodeBytes(await epub.readAsBytes());
+      final xhtmlCount =
+          archive.files.where((f) => f.name.endsWith('.xhtml')).length;
+      final chapters = List.generate(xhtmlCount, (index) {
+        final entry = archive.findFile('OEBPS/xhtml/$index.xhtml')!;
+        final rawXhtml = utf8.decode(entry.content);
+        final doc = html_parser.parse(rawXhtml);
+        final headingEl = doc.querySelector('h1, h2, h3, h4, h5, h6');
+        final paragraphs =
+            doc.querySelectorAll('p').map((p) => p.text).toList();
+        return (
+          heading: headingEl?.text,
+          paragraphs: paragraphs,
+          rawXhtml: rawXhtml,
+        );
+      });
+      final ncx = utf8.decode(archive.findFile('OEBPS/toc.ncx')!.content);
+      return (chapters: chapters, ncx: ncx);
+    }
+
+    bool hasLoneSurrogate(String s) {
+      for (var i = 0; i < s.length; i++) {
+        final unit = s.codeUnitAt(i);
+        if (unit >= 0xD800 && unit <= 0xDBFF) {
+          if (i + 1 >= s.length) return true;
+          final next = s.codeUnitAt(i + 1);
+          if (next < 0xDC00 || next > 0xDFFF) return true;
+          i++;
+        } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    test('preserves headinged and unheaded prefaces before a table of contents',
+        () async {
+      // Case 1: Headinged Preface before Table of Contents
+      const enWithPreface = '''
+Preface
+This preface appears before the table of contents and must survive conversion.
+Second paragraph of the preface.
+
+Table of Contents
+First Essay
+Second Essay
+
+First Essay
+Body of the first essay.
+
+Second Essay
+Body of the second essay.
+''';
+      final enOut = await convertAndInspect('preface-en.txt', enWithPreface);
+      final enAllText = enOut.chapters
+          .expand((c) => [if (c.heading != null) c.heading!, ...c.paragraphs])
+          .join('\n');
+      expect(enAllText, contains('Preface'));
+      expect(
+        enAllText,
+        contains(
+            'This preface appears before the table of contents and must survive conversion.'),
+      );
+      expect(enAllText, contains('Second paragraph of the preface.'));
+      expect(enAllText, contains('Body of the first essay.'));
+      expect(enAllText, contains('Body of the second essay.'));
+      expect(enOut.ncx, contains('<text>Preface</text>'));
+      expect(enOut.ncx, contains('<text>First Essay</text>'));
+      expect(enOut.ncx, contains('<text>Second Essay</text>'));
+
+      // Case 2: Unheaded Chinese preface before 目录
+      const zhUnheadedPreface = '''
+这是一段写在目录之前的无标题序言。
+无论目录启发式如何工作，这段文字都必须保留在生成的电子书中。
+
+目录
+第一篇
+第二篇
+
+第一篇
+第一篇正文。
+
+第二篇
+第二篇正文。
+''';
+      final zhOut =
+          await convertAndInspect('preface-zh.txt', zhUnheadedPreface);
+      final zhAllText = zhOut.chapters
+          .expand((c) => [if (c.heading != null) c.heading!, ...c.paragraphs])
+          .join('\n');
+      expect(zhAllText, contains('这是一段写在目录之前的无标题序言。'));
+      expect(zhAllText, contains('无论目录启发式如何工作，这段文字都必须保留在生成的电子书中。'));
+      expect(zhAllText, contains('第一篇正文。'));
+      expect(zhAllText, contains('第二篇正文。'));
+    });
+
+    test(
+        'preserves later volumes when TOC entries include page numbers or differ from body headings',
+        () async {
+      // Case 1: Later volume TOC has dotted/spaced page numbers
+      const pageNumBook = '''
+第一卷 启程
+
+目录
+第一篇
+第二篇
+
+第一篇
+卷一第一篇正文。
+
+第二篇
+卷一第二篇正文。
+
+第二卷 归途
+
+目录
+第三篇 ...... 10
+第四篇    25
+第五篇 第38页
+
+第三篇
+卷二第三篇正文。
+
+第四篇
+卷二第四篇正文。
+
+第五篇
+卷二第五篇正文。
+''';
+      final pageNumOut =
+          await convertAndInspect('toc-page-numbers.txt', pageNumBook);
+      expect(pageNumOut.ncx, contains('<text>第一卷 启程</text>'));
+      expect(pageNumOut.ncx, contains('<text>第二卷 归途</text>'));
+      expect(pageNumOut.ncx, contains('<text>第三篇</text>'));
+      expect(pageNumOut.ncx, contains('<text>第四篇</text>'));
+      expect(pageNumOut.ncx, contains('<text>第五篇</text>'));
+      final pageNumBody =
+          pageNumOut.chapters.expand((c) => c.paragraphs).join('\n');
+      expect(pageNumBody, contains('卷一第一篇正文。'));
+      expect(pageNumBody, contains('卷二第三篇正文。'));
+      expect(pageNumBody, contains('卷二第四篇正文。'));
+      expect(pageNumBody, contains('卷二第五篇正文。'));
+
+      // Case 2: Later volume TOC headings differ completely from body headings
+      const differingHeadingsBook = '''
+坟
+
+目录
+题记
+科学史教篇
+
+题记
+第一卷第一篇正文。
+
+科学史教篇
+第一卷第二篇正文。
+
+热风
+
+目录
+一、随感录（节选） ...... 12
+二、估《学衡》（旧版） ...... 28
+
+随感录二十五
+第二卷第一篇正文，这里写了一段较长的文字，用来确保即使目录标题与正文标题不一致，也不会丢失第二卷任何内容。
+
+估《学衡》新注
+第二卷第二篇正文，同样必须完整保留在最终的 EPUB 中。
+''';
+      final diffOut = await convertAndInspect(
+          'toc-differing-headings.txt', differingHeadingsBook);
+      final diffAllText = diffOut.chapters
+          .expand((c) => [if (c.heading != null) c.heading!, ...c.paragraphs])
+          .join('\n');
+      expect(diffOut.ncx, contains('<text>坟</text>'));
+      expect(diffOut.ncx, contains('<text>热风</text>'));
+      expect(diffAllText, contains('第一卷第一篇正文。'));
+      expect(diffAllText, contains('随感录二十五'));
+      expect(
+        diffAllText,
+        contains('第二卷第一篇正文，这里写了一段较长的文字，用来确保即使目录标题与正文标题不一致，也不会丢失第二卷任何内容。'),
+      );
+      expect(diffAllText, contains('估《学衡》新注'));
+      expect(diffAllText, contains('第二卷第二篇正文，同样必须完整保留在最终的 EPUB 中。'));
+
+      // Case 3: Partial TOC mismatch where first essay differs from TOC entry
+      const partialMismatchBook = '''
+Volume I
+
+Contents
+Essay A (Revised Edition)
+Essay B
+Essay C
+
+Essay A
+Body of essay A must not be lost even though its heading differs from the TOC.
+
+Essay B
+Body of essay B.
+
+Essay C
+Body of essay C.
+''';
+      final partialOut = await convertAndInspect(
+          'toc-partial-mismatch.txt', partialMismatchBook);
+      final partialAllText = partialOut.chapters
+          .expand((c) => [if (c.heading != null) c.heading!, ...c.paragraphs])
+          .join('\n');
+      expect(
+        partialAllText,
+        contains(
+            'Body of essay A must not be lost even though its heading differs from the TOC.'),
+      );
+      expect(partialAllText, contains('Body of essay B.'));
+      expect(partialAllText, contains('Body of essay C.'));
+
+      // Case 4: Later volume TOC differs from body, while body has standard
+      // Chapter I / Chapter II headings — volume survives AND chapters split!
+      const fallbackStandardChaptersBook = '''
+Volume I
+
+Contents
+Story One
+Story Two
+
+Story One
+Body of story one.
+
+Story Two
+Body of story two.
+
+Volume II
+
+Contents
+1. The Dawn (p. 10)
+2. The Dusk (p. 20)
+
+Chapter I: The Dawn
+Body of volume two chapter one.
+
+Chapter II: The Dusk
+Body of volume two chapter two.
+''';
+      final fallbackStdOut = await convertAndInspect(
+          'toc-fallback-std-chapters.txt', fallbackStandardChaptersBook);
+      final fallbackStdText = fallbackStdOut.chapters
+          .expand((c) => [if (c.heading != null) c.heading!, ...c.paragraphs])
+          .join('\n');
+      expect(fallbackStdOut.ncx, contains('<text>Volume I</text>'));
+      expect(fallbackStdOut.ncx, contains('<text>Volume II</text>'));
+      expect(fallbackStdOut.ncx, contains('<text>Chapter I: The Dawn</text>'));
+      expect(fallbackStdOut.ncx, contains('<text>Chapter II: The Dusk</text>'));
+      expect(fallbackStdText, contains('Body of volume two chapter one.'));
+      expect(fallbackStdText, contains('Body of volume two chapter two.'));
+    });
+
+    test(
+        'splits long sections at the 25,000 UTF-16 boundary without corrupting surrogate pairs or emoji clusters',
+        () async {
+      // Place an emoji (2 UTF-16 code units) directly across index 24999..25000,
+      // a supplementary CJK Extension B ideograph across the next boundary, and
+      // a ZWJ family emoji across another boundary.
+      final prefix = 'a' * 24999;
+      final middle = 'b' * 24998;
+      final tail = 'c' * 100;
+      const emoji = '😀'; // U+1F600 (D83D DE00)
+      const extB = '𠀀'; // U+20000 (D840 DC00)
+      const family = '👨‍👩‍👧‍👦';
+      const flag = '🇨🇳';
+      final longParagraph =
+          '$prefix$emoji$middle$extB${'d' * 24998}$flag$family$tail';
+
+      final out =
+          await convertAndInspect('unicode-boundary.txt', longParagraph);
+      expect(out.chapters.length, greaterThan(2));
+
+      for (final ch in out.chapters) {
+        expect(ch.rawXhtml, isNot(contains('\uFFFD')));
+        expect(hasLoneSurrogate(ch.rawXhtml), isFalse);
+      }
+
+      final reconstructed = out.chapters.expand((c) => c.paragraphs).join();
+      expect(reconstructed, longParagraph);
+      expect(reconstructed, contains(emoji));
+      expect(reconstructed, contains(extB));
+      expect(reconstructed, contains(family));
+      expect(reconstructed, contains(flag));
+      // Ensure the flag emoji was not split across adjacent chapters.
+      expect(
+        out.chapters.any((ch) => ch.paragraphs.any((p) => p.contains(flag))),
+        isTrue,
+      );
+
+      // Extreme edge case: tiny maxFallbackChunkChars still makes progress
+      // without splitting surrogate pairs or looping infinitely.
+      const tinySplitter = SmartChapterSplitter(maxFallbackChunkChars: 1);
+      final tinySections = tinySplitter.split('😀𠀀a', fallbackTitle: 'Tiny');
+      expect(tinySections.map((s) => s.content).join(), '😀𠀀a');
+      for (final s in tinySections) {
+        expect(hasLoneSurrogate(s.content), isFalse);
+      }
+    });
+
+    test('recognizes Chapter I and Roman-numeral headings across languages',
+        () async {
+      const romanBook = '''
+Part I: Beginnings
+
+Chapter I
+It was the best of times.
+
+Chapter II: The Journey
+They set off at dawn.
+
+Chapter IV — A Storm
+Thunder rolled across the valley.
+
+Chapter IX.
+The calm returned.
+''';
+      final out = await convertAndInspect('roman-chapters.txt', romanBook);
+      expect(
+        out.chapters.map((c) => c.heading).toList(),
+        [
+          'Part I: Beginnings',
+          'Chapter I',
+          'Chapter II: The Journey',
+          'Chapter IV — A Storm',
+          'Chapter IX.',
+        ],
+      );
+      expect(out.ncx, contains('<text>Part I: Beginnings</text>'));
+      expect(out.ncx, contains('<text>Chapter I</text>'));
+      expect(out.ncx, contains('<text>Chapter II: The Journey</text>'));
+      expect(out.ncx, contains('<text>Chapter IV — A Storm</text>'));
+      expect(out.ncx, contains('<text>Chapter IX.</text>'));
+      expect(
+        out.chapters[1].paragraphs.join('\n'),
+        contains('It was the best of times.'),
+      );
+
+      // Verify Roman numerals also work when embedded in Chinese-dominant text
+      // and do not falsely match ordinary words composed of Roman letters.
+      const mixedBook = '''
+第一章 引言
+这是一段中文导读文字，用于让语言检测判定为中文环境。
+
+Chapter I
+First English chapter inside a bilingual text.
+Chapter In which prose should not split.
+Book did not match either.
+
+Chapter II
+Second English chapter inside a bilingual text.
+''';
+      final mixedOut = await convertAndInspect('mixed-roman.txt', mixedBook);
+      expect(
+        mixedOut.chapters.map((c) => c.heading).toList(),
+        ['第一章 引言', 'Chapter I', 'Chapter II'],
+      );
+      expect(
+        mixedOut.chapters[1].paragraphs.join('\n'),
+        contains('Chapter In which prose should not split.'),
+      );
+      expect(
+        mixedOut.chapters[1].paragraphs.join('\n'),
+        contains('Book did not match either.'),
+      );
+
+      // Settings preview sample helper recognizes Chapter I and rejects false positives.
+      expect(SmartChapterSplitter.matchesHeadingSample('Chapter I'), isTrue);
+      expect(SmartChapterSplitter.matchesHeadingSample('CHAPTER I.'), isTrue);
+      expect(SmartChapterSplitter.matchesHeadingSample('Chapter I:Dawn'), isTrue);
+      expect(SmartChapterSplitter.matchesHeadingSample('Chapter One'), isTrue);
+      expect(SmartChapterSplitter.matchesHeadingSample('Part I'), isTrue);
+      expect(SmartChapterSplitter.matchesHeadingSample('Book I'), isTrue);
+      expect(SmartChapterSplitter.matchesHeadingSample('Vol. I'), isTrue);
+      expect(SmartChapterSplitter.matchesHeadingSample('Chap. I'), isTrue);
+      expect(
+        SmartChapterSplitter.matchesHeadingSample('Chapter In which it rains'),
+        isFalse,
+      );
+      expect(
+        SmartChapterSplitter.matchesHeadingSample('Book did not arrive'),
+        isFalse,
+      );
+      expect(
+        SmartChapterSplitter.matchesHeadingSample('Chap. 4th edition'),
+        isFalse,
+      );
+    });
+
+    test('preserves literal <!-- ... --> text in plain TXT as visible XHTML text',
+        () async {
+      const commentBook = '''
+<!-- leading comment before chapter -->
+
+Chapter 1: HTML Notes
+Here is an inline <!-- keep me --> comment in plain text.
+<!-- standalone comment line -->
+<!--
+multi-line
+comment block
+-->
+After the comment block.
+''';
+      final out =
+          await convertAndInspect('literal-comments.txt', commentBook);
+      final allRawXhtml = out.chapters.map((c) => c.rawXhtml).join('\n');
+      final allVisibleText = out.chapters
+          .expand((c) => [if (c.heading != null) c.heading!, ...c.paragraphs])
+          .join('\n');
+
+      // Comments must be XML-escaped, never stripped or left as invisible XML comments.
+      expect(allRawXhtml, contains('&lt;!-- leading comment before chapter --&gt;'));
+      expect(allRawXhtml, contains('&lt;!-- keep me --&gt;'));
+      expect(allRawXhtml, contains('&lt;!-- standalone comment line --&gt;'));
+      expect(allRawXhtml, isNot(contains('<!--')));
+
+      // Visible paragraph text retains every literal comment intact.
+      expect(allVisibleText, contains('<!-- leading comment before chapter -->'));
+      expect(
+        allVisibleText,
+        contains('Here is an inline <!-- keep me --> comment in plain text.'),
+      );
+      expect(allVisibleText, contains('<!-- standalone comment line -->'));
+      expect(allVisibleText, contains('<!--'));
+      expect(allVisibleText, contains('multi-line'));
+      expect(allVisibleText, contains('comment block'));
+      expect(allVisibleText, contains('-->'));
+      expect(allVisibleText, contains('After the comment block.'));
     });
   });
 }

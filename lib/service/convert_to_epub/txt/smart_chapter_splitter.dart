@@ -93,6 +93,18 @@ class SmartChapterSplitter {
   static const String _koPrefaceKeywords =
       r'프롤로그|에필로그|(?:외전|번외)편?|작가[ \t　]*후기';
 
+  // Valid Roman numerals (I..MMMCMXCIX, plus clock-style IIII). The positive
+  // lookahead ensures at least one numeral letter is matched while rejecting
+  // ordinary words made of Roman letters such as "did", "ill", or "mild".
+  static const String _romanNumeral =
+      r'(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,4})';
+
+  static const String _enWordNumeral =
+      r'(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|'
+      r'Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|'
+      r'(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)'
+      r'(?:[\- ](?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine))?)';
+
   // Volume detection patterns for 2-level TOC hierarchy.
   static final RegExp _zhVolumeRegex = RegExp(
     '^第[ 　]*[$_cjkNumberChars]+[ 　$_cjkNumberChars]*(?:卷|本|册|冊|部|集)'
@@ -100,7 +112,9 @@ class SmartChapterSplitter {
     '|^卷[ 　]*[$_cjkNumberChars]+(?:[$_zhSeparators].*)?\$',
   );
   static final RegExp _enVolumeRegex = RegExp(
-    r'^(?:Part|Volume|Vol\.?|Book)\s+(?:\d+|[IVXLCDM]+)\b',
+    r'^(?:(?:Part|Volume|Book|Vol)[ \t　]+|Vol\.[ \t　]*)'
+    '(?:\\d+|$_romanNumeral)'
+    r'(?:$|[:.\-–— \t　])',
     caseSensitive: false,
   );
   static final RegExp _jaVolumeRegex = RegExp(
@@ -125,8 +139,10 @@ class SmartChapterSplitter {
     // Preface / epilogue / extra keywords
     '(?:$_zhPrefaceKeywords)(?:[$_zhSeparators][^\\n]{0,50})?'
     '|'
-    // English chapter headings embedded in Chinese texts
-    r'(?:chapter|chap\.?)[ \t　.]*\d{1,5}(?:[:：.\-–— \t　]+[^\n]{0,50})?'
+    // English chapter/volume headings embedded in Chinese texts
+    '(?:(?:chapter|chap|vol)\\.[ \\t　]*|(?:chapter|chap|part|volume|vol|book)[ \\t　]+)'
+    '(?:\\d{1,5}(?:\\.\\d{1,4})?|$_romanNumeral)'
+    r'(?:[:：.\-–—][ \t　]*[^\n]{0,50}|[ \t　]+[^\n]{0,50})?'
     r')$',
     caseSensitive: false,
   );
@@ -157,7 +173,9 @@ class SmartChapterSplitter {
     '|'
     '(?:$_jaPrefaceKeywords)(?:[$_jaNumeral]{1,6})?(?:$_jaTitleSep[^\\n]{0,48})?'
     '|'
-    r'(?:chapter|part|volume|book|episode)[ \t　.]*(?:\d{1,5}|[IVXLCDM]{1,7})(?:[:.\-–— \t　]+[^\n]{0,50})?'
+    '(?:(?:chapter|chap|vol)\\.[ \\t　]*|(?:chapter|chap|part|volume|vol|book|episode)[ \\t　]+)'
+    '(?:\\d{1,5}(?:\\.\\d{1,4})?|$_romanNumeral)'
+    r'(?:[:：.\-–—][ \t　]*[^\n]{0,50}|[ \t　]+[^\n]{0,50})?'
     '|'
     '(?:$_enPrefaceKeywords)(?:[:.\\-–— \\t　]+[^\\n]{0,50})?'
     r')$',
@@ -185,7 +203,8 @@ class SmartChapterSplitter {
     r'#?(?:제[ \t　]*)?\d{1,4}[ \t　]*(?:회차|화|장|회|편)'
     '$_koTitleSuffix'
     '|'
-    r'(?:episode|chapter|part|volume|book)[ \t　.]*(?:\d{1,5}|[IVXLCDM]{1,7})'
+    '(?:(?:chapter|chap|vol)\\.[ \\t　]*|(?:episode|chapter|chap|part|volume|vol|book)[ \\t　]+)'
+    '(?:\\d{1,5}(?:\\.\\d{1,4})?|$_romanNumeral)'
     '$_koTitleSuffix'
     '|'
     '(?:$_koPrefaceKeywords|$_enPrefaceKeywords)$_koTitleSuffix'
@@ -208,11 +227,13 @@ class SmartChapterSplitter {
   // ---- English / other heading tiers ----
   static final RegExp _enTier1 = RegExp(
     '^('
-    r'(?:Chapter|Chap\.?|Part|Section|Book|Volume|Vol\.?|Act)'
-    r'[ \t]+(?:\d{1,5}|(?:[IVXLCDM]{2,}|V|X|L|C|D|M)\b|\.\d{1,4})'
-    r'(?:[:.\-–—]?[ \t]+[^\n]{0,60}|[:.\-–—])?'
+    r'(?:(?:Chapter|Chap|Vol)\.[ \t　]*|(?:Chapter|Chap|Part|Section|Book|Volume|Vol|Act)[ \t　]+)'
+    '(?:\\d{1,5}(?:\\.\\d{1,4})?|$_romanNumeral|\\.[0-9]{1,4})'
+    r'(?:[:.\-–—][ \t　]*[^\n]{0,60}|[ \t　]+[^\n]{0,60})?'
     '|'
-    '(?:$_enPrefaceKeywords)(?:[:.\\-–—]?[ \\t]+[^\\n]{0,60})?'
+    '(?:Chapter|Part|Book|Volume)[ \\t　]+$_enWordNumeral(?:[:.\\-–—][ \\t　]*[^\\n]{0,60})?'
+    '|'
+    '(?:$_enPrefaceKeywords)(?:[:.\\-–—]?[ \\t　]+[^\\n]{0,60})?'
     '|'
     '第[ 　$_cjkDigits][ 　$_cjkNumberChars]*[$_zhStrongUnits](?:[$_zhSeparators 0-9]*[^\\n]{0,40})?'
     r')$',
@@ -258,7 +279,6 @@ class SmartChapterSplitter {
   }
   static final RegExp _sentenceEndingLine = RegExp(r'(?:[^.\n]\.|。)[ \t　]*$');
   static final RegExp _horizontalDivider = RegExp(r'^[ \t　]*(?:-{8,}|={8,}|\*{8,}|_{8,})[ \t　]*$');
-  static final RegExp _htmlComment = RegExp(r'<!--[\s\S]*?-->');
   static final RegExp _explicitTocHeader = RegExp(
     r'^(?:目录|目錄|目次|contents|table of contents)$',
     caseSensitive: false,
@@ -270,6 +290,38 @@ class SmartChapterSplitter {
     r'^(?:书名|書名|作者|简介|簡介|标签|標籤|状态|狀態|网址|網址|来源|來源|http|www\.)',
     caseSensitive: false,
   );
+  static final RegExp _tocVolumeForbiddenEnding =
+      RegExp(r'(?:[^.\n]\.|[。！？!?，,；;])[ \t　]*$');
+  static final RegExp _tocVolumeForbiddenStart = RegExp(r'^[-–—•·]');
+  static final RegExp _tocLeaderPageNumber = RegExp(
+    r'(?:(?:\.[ \t　]*){2,}|…+|·{2,}|-{2,}|—{2,}|–{2,}|_{2,})[ \t　]*(?:(?:p|pp)\.?\s*|第\s*)?(?:\d+|[ivxlcdm]+)\s*(?:页|頁)?$',
+    caseSensitive: false,
+  );
+  static final RegExp _tocSpacedPageNumber = RegExp(
+    r'(?:\t|[ 　]{2,})(?:(?:p|pp)\.?\s*|第\s*)?(?:\d+|[ivxlcdm]+)\s*(?:页|頁)?$',
+    caseSensitive: false,
+  );
+  static final RegExp _tocBracketedPageNumber = RegExp(
+    r'[ \t　]*[\(（\[【][ \t　]*(?:(?:p|pp)\.?\s*|第\s*)?\d+[ \t　]*(?:页|頁)?[\)）\]】]$',
+    caseSensitive: false,
+  );
+  static final RegExp _tocExplicitPageSuffix = RegExp(
+    r'[ \t　]+(?:(?:p|pp)\.[ \t　]*\d+|第[ \t　]*\d+[ \t　]*[页頁]|\d+[ \t　]*[页頁])$',
+    caseSensitive: false,
+  );
+  static final RegExp _tocDashPageNumber = RegExp(
+    r'[ \t　]+[-–—][ \t　]*(?:(?:p|pp)\.?\s*)?\d+$',
+    caseSensitive: false,
+  );
+  static final RegExp _tocSingleSpaceTrailingDigits = RegExp(r'[ \t　]+\d+$');
+  static final RegExp _tocHeadingNumberPrefix = RegExp(
+    r'(?:^|[ \t　])(?:chapter\.?|chap\.?|part|volume|vol\.?|book|section|act|episode|no\.?|第|卷)$',
+    caseSensitive: false,
+  );
+  static final RegExp _tocProseSentenceLine =
+      RegExp(r'。[ \t　]*$|。.+|[，,；;][ \t　]*$');
+  static final RegExp _tocLongEnglishSentence =
+      RegExp(r'[^.\s]\.[ \t　]*$');
 
   /// Detects the primary script of [text] using a bounded leading sample.
   static DetectedTxtLanguage detectLanguage(String text) {
@@ -331,7 +383,7 @@ class SmartChapterSplitter {
 
   /// Splits normalized [content] into structured [Section]s.
   List<Section> split(String content, {required String fallbackTitle}) {
-    final sanitized = _stripHtmlComments(content).trim();
+    final sanitized = content.trim();
     if (sanitized.isEmpty) {
       return [Section(fallbackTitle, '', 1)];
     }
@@ -340,21 +392,11 @@ class SmartChapterSplitter {
 
     // First check for explicit inline TOC blocks (common in anthologies and
     // collected works such as "坟 / 目录 / 题记 / ...").
-    var chapters = _splitByExplicitTocBlocks(sanitized);
+    var chapters = _splitByExplicitTocBlocks(sanitized, language);
 
     // Otherwise run coarse segment splitting on long blank-line runs (8->7->6)
     // or horizontal rule dividers with multi-tier heading detection.
-    if (chapters == null) {
-      chapters = _splitWithBlankLineThreshold(sanitized, language, 8);
-      if (chapters.length <= 1) {
-        final relaxed7 = _splitWithBlankLineThreshold(sanitized, language, 7);
-        if (relaxed7.length > 1) {
-          chapters = relaxed7;
-        } else {
-          chapters = _splitWithBlankLineThreshold(sanitized, language, 6);
-        }
-      }
-    }
+    chapters ??= _splitWithFallbackThresholds(sanitized, language);
 
     // Refine any individually oversized chapter without discarding the rest
     // of the book's detected headings.
@@ -371,18 +413,120 @@ class SmartChapterSplitter {
     }).toList(growable: false);
   }
 
-  static String _normalizeTocKey(String line) {
+  List<_SmartChapter> _splitWithFallbackThresholds(
+    String content,
+    DetectedTxtLanguage language,
+  ) {
+    var chapters = _splitWithBlankLineThreshold(content, language, 8);
+    if (chapters.length <= 1) {
+      final relaxed7 = _splitWithBlankLineThreshold(content, language, 7);
+      if (relaxed7.length > 1) {
+        chapters = relaxed7;
+      } else {
+        chapters = _splitWithBlankLineThreshold(content, language, 6);
+      }
+    }
+    return chapters;
+  }
+
+  /// Splits an auxiliary region (preface before TOC, text between TOC and the
+  /// first matched heading, or a volume whose TOC heuristic is uncertain)
+  /// without dropping any content.
+  List<_SmartChapter> _splitRegionPreservingAll(
+    String text,
+    DetectedTxtLanguage language,
+  ) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return const [];
+    final chapters = _splitWithFallbackThresholds(trimmed, language);
+    if (chapters.any((c) => c.detected)) {
+      return chapters;
+    }
+    return [
+      _SmartChapter(
+        title: '',
+        content: trimmed,
+        isVolume: false,
+        detected: false,
+      ),
+    ];
+  }
+
+  static String _normalizeTocBase(String line) {
     return line
         .trim()
         .replaceAll(_trailingFootnoteMarker, '')
         .replaceAll(RegExp(r'[ \t　]+'), ' ')
-        .trim();
+        .trim()
+        .toLowerCase();
+  }
+
+  static String _stripTocPageNumber(String raw) {
+    var s = raw.trim();
+    s = s.replaceAll(_tocLeaderPageNumber, '').trim();
+    s = s.replaceAll(_tocBracketedPageNumber, '').trim();
+    s = s.replaceAll(_tocExplicitPageSuffix, '').trim();
+    s = s.replaceAll(_tocDashPageNumber, '').trim();
+
+    final spacedMatch = _tocSpacedPageNumber.firstMatch(s);
+    if (spacedMatch != null) {
+      final prefix = s.substring(0, spacedMatch.start).trim();
+      if (prefix.isNotEmpty && !_tocHeadingNumberPrefix.hasMatch(prefix)) {
+        s = prefix;
+      }
+    }
+
+    final singleSpaceMatch = _tocSingleSpaceTrailingDigits.firstMatch(s);
+    if (singleSpaceMatch != null) {
+      final prefix = s.substring(0, singleSpaceMatch.start).trim();
+      if (prefix.isNotEmpty && !_tocHeadingNumberPrefix.hasMatch(prefix)) {
+        s = prefix;
+      }
+    }
+    return s;
+  }
+
+  static Set<String> _normalizeTocEntryKeys(String line) {
+    final keys = <String>{};
+    final base = _normalizeTocBase(line);
+    if (base.isNotEmpty) keys.add(base);
+    final stripped = _normalizeTocBase(_stripTocPageNumber(line));
+    if (stripped.isNotEmpty) keys.add(stripped);
+    return keys;
+  }
+
+  static bool _looksLikeProseLine(String trimmed) {
+    if (_tocProseSentenceLine.hasMatch(trimmed)) return true;
+    if (trimmed.length > 35 && _tocLongEnglishSentence.hasMatch(trimmed)) {
+      return true;
+    }
+    return false;
+  }
+
+  static String? _nextNonEmptyLine(List<String> lines, int start, int end) {
+    for (var i = start; i < end; i++) {
+      final trimmed = lines[i].trim();
+      if (trimmed.isNotEmpty) return trimmed;
+    }
+    return null;
   }
 
   /// Detects books/anthologies that include explicit inline `目录` / `Contents`
-  /// blocks listing their essay or chapter titles, then matches those exact
-  /// titles as standalone lines in the following body.
-  List<_SmartChapter>? _splitByExplicitTocBlocks(String content) {
+  /// blocks listing their essay or chapter titles, then matches those titles
+  /// as standalone lines in the following body.
+  ///
+  /// Preserves all content outside or within uncertain TOC blocks:
+  /// - Any leading preface/frontmatter before the first TOC block is preserved.
+  /// - Each candidate TOC block owns a contiguous slice `[startLine, endLine)`.
+  /// - If a block's TOC fails to match reliably (e.g. page numbers or wording
+  ///   differences), that block falls back to standard multi-tier splitting over
+  ///   its entire slice rather than being dropped.
+  /// - Inline TOC lines are only omitted when 100% of scanned TOC entries
+  ///   matched body headings, ensuring body lines can never be discarded.
+  List<_SmartChapter>? _splitByExplicitTocBlocks(
+    String content,
+    DetectedTxtLanguage language,
+  ) {
     final lines = content.split('\n');
     final tocIndices = <int>[];
     for (var i = 0; i < lines.length; i++) {
@@ -392,103 +536,281 @@ class SmartChapterSplitter {
     }
     if (tocIndices.isEmpty) return null;
 
-    // Locate optional volume titles immediately preceding each `目录` line.
-    final blocks = <({
+    // Step 1: Identify optional volume title lines preceding each TOC header so
+    // we can partition [0, lines.length) cleanly with no gaps or overlaps.
+    final rawHeaders = <({
       int tocLine,
       int? volumeLine,
       String? volumeTitle,
-      int bodyStart,
-      Set<String> entries,
+      int startLine,
     })>[];
 
     for (var b = 0; b < tocIndices.length; b++) {
       final tocLine = tocIndices[b];
-      final nextBoundary =
-          b + 1 < tocIndices.length ? tocIndices[b + 1] : lines.length;
+      final prevMinLine = b > 0 ? tocIndices[b - 1] + 1 : 0;
 
       int? volumeLine;
       String? volumeTitle;
-      for (var back = tocLine - 1; back >= 0 && back >= tocLine - 6; back--) {
+      for (var back = tocLine - 1;
+          back >= prevMinLine && back >= tocLine - 6;
+          back--) {
         final candidate = lines[back].trim();
         if (candidate.isEmpty) continue;
-        if (candidate.length <= 30 &&
+
+        final isStandalone =
+            back == prevMinLine || lines[back - 1].trim().isEmpty;
+        if (isStandalone &&
             !_metadataLine.hasMatch(candidate) &&
-            !_zhSentenceEnding.hasMatch(candidate) &&
+            !_tocVolumeForbiddenEnding.hasMatch(candidate) &&
+            !_tocVolumeForbiddenStart.hasMatch(candidate) &&
+            !_keywordHeadingCheck.hasMatch(candidate) &&
             !candidate.contains('http')) {
-          volumeLine = back;
-          volumeTitle = candidate;
+          final explicitVolume =
+              candidate.length <= 50 && _isVolumeHeading(candidate, language);
+          final anthologyVolume =
+              tocIndices.length >= 2 && candidate.length <= 30;
+          if (explicitVolume || anthologyVolume) {
+            volumeLine = back;
+            volumeTitle = candidate;
+          }
+        } else if (!isStandalone &&
+            back - 1 >= prevMinLine &&
+            (back - 1 == prevMinLine || lines[back - 2].trim().isEmpty)) {
+          // Handle a volume heading followed directly by a short subtitle line.
+          final above = lines[back - 1].trim();
+          if (above.length <= 50 && _isVolumeHeading(above, language)) {
+            volumeLine = back - 1;
+            volumeTitle = above;
+          }
         }
         break;
       }
 
-      final entries = <String>{};
-      var bodyStart = nextBoundary;
-      for (var i = tocLine + 1; i < nextBoundary; i++) {
-        final trimmed = lines[i].trim();
-        if (trimmed.isEmpty) continue;
-        final norm = _normalizeTocKey(trimmed);
-        if (entries.isNotEmpty && entries.contains(norm)) {
-          bodyStart = i;
-          break;
-        }
-        if (trimmed.length > 60 || entries.length >= 250) {
-          bodyStart = i;
-          break;
-        }
-        if (norm.isNotEmpty) {
-          entries.add(norm);
-        }
-      }
-
-      if (entries.length < 2 || bodyStart >= nextBoundary) continue;
-      blocks.add((
+      rawHeaders.add((
         tocLine: tocLine,
         volumeLine: volumeLine,
         volumeTitle: volumeTitle,
-        bodyStart: bodyStart,
-        entries: entries,
+        startLine: volumeLine ?? tocLine,
       ));
     }
 
-    if (blocks.isEmpty) return null;
+    // Step 2: Scan TOC entries and body matches for each partitioned block.
+    final parsedBlocks = <({
+      int tocLine,
+      int? volumeLine,
+      String? volumeTitle,
+      int startLine,
+      int endLine,
+      int bodyStart,
+      List<Set<String>> tocEntryKeys,
+      List<({int lineIndex, String title, String key})> matchedLines,
+      int matchedDistinctEntries,
+      bool isValidToc,
+    })>[];
 
-    final result = <_SmartChapter>[];
-    var totalMatchedHeadings = 0;
+    var validBlockCount = 0;
 
-    for (var b = 0; b < blocks.length; b++) {
-      final block = blocks[b];
-      final endLine = b + 1 < blocks.length
-          ? (blocks[b + 1].volumeLine ?? blocks[b + 1].tocLine)
-          : lines.length;
+    for (var b = 0; b < rawHeaders.length; b++) {
+      final header = rawHeaders[b];
+      final endLine =
+          b + 1 < rawHeaders.length ? rawHeaders[b + 1].startLine : lines.length;
 
-      final matchedLines = <({int lineIndex, String title})>[];
-      for (var i = block.bodyStart; i < endLine; i++) {
+      final tocEntryKeys = <Set<String>>[];
+      final allEntryKeys = <String>{};
+      var bodyStart = endLine;
+      var sawBlankAfterEntries = false;
+      var blankBetweenEntries = false;
+
+      for (var i = header.tocLine + 1; i < endLine; i++) {
         final trimmed = lines[i].trim();
-        if (trimmed.isEmpty || trimmed.length > 65) continue;
-        final norm = _normalizeTocKey(trimmed);
-        if (block.entries.contains(norm)) {
-          matchedLines.add((lineIndex: i, title: trimmed));
+        if (trimmed.isEmpty) {
+          if (tocEntryKeys.isNotEmpty) {
+            sawBlankAfterEntries = true;
+          }
+          continue;
+        }
+
+        final bodyKey = _normalizeTocBase(trimmed);
+        if (allEntryKeys.isNotEmpty && allEntryKeys.contains(bodyKey)) {
+          bodyStart = i;
+          break;
+        }
+
+        if (trimmed.length > 65 ||
+            tocEntryKeys.length >= 250 ||
+            _looksLikeProseLine(trimmed)) {
+          bodyStart = i;
+          break;
+        }
+
+        if (sawBlankAfterEntries &&
+            !blankBetweenEntries &&
+            tocEntryKeys.length >= 2) {
+          final nextNonEmpty = _nextNonEmptyLine(lines, i + 1, endLine);
+          if (nextNonEmpty != null &&
+              (nextNonEmpty.length > 65 || _looksLikeProseLine(nextNonEmpty))) {
+            bodyStart = i;
+            break;
+          }
+        }
+
+        if (sawBlankAfterEntries) {
+          blankBetweenEntries = true;
+          sawBlankAfterEntries = false;
+        }
+
+        final keys = _normalizeTocEntryKeys(trimmed);
+        if (keys.isNotEmpty) {
+          tocEntryKeys.add(keys);
+          allEntryKeys.addAll(keys);
         }
       }
 
-      // Require at least 2 real body matches for this TOC block to be valid.
-      if (matchedLines.length < 2) continue;
-      totalMatchedHeadings += matchedLines.length;
+      final matchedLines = <({int lineIndex, String title, String key})>[];
+      final matchedKeySet = <String>{};
+      if (tocEntryKeys.length >= 2 && bodyStart < endLine) {
+        for (var i = bodyStart; i < endLine; i++) {
+          final trimmed = lines[i].trim();
+          if (trimmed.isEmpty || trimmed.length > 65) continue;
+          final key = _normalizeTocBase(trimmed);
+          if (allEntryKeys.contains(key)) {
+            matchedLines.add((lineIndex: i, title: trimmed, key: key));
+            matchedKeySet.add(key);
+          }
+        }
+      }
 
-      if (block.volumeTitle != null) {
+      var matchedDistinctEntries = 0;
+      for (final entryKeys in tocEntryKeys) {
+        if (entryKeys.any(matchedKeySet.contains)) {
+          matchedDistinctEntries++;
+        }
+      }
+
+      final isValidToc = tocEntryKeys.length >= 2 &&
+          matchedLines.length >= 2 &&
+          matchedDistinctEntries * 2 >= tocEntryKeys.length;
+      if (isValidToc) {
+        validBlockCount++;
+      }
+
+      parsedBlocks.add((
+        tocLine: header.tocLine,
+        volumeLine: header.volumeLine,
+        volumeTitle: header.volumeTitle,
+        startLine: header.startLine,
+        endLine: endLine,
+        bodyStart: bodyStart,
+        tocEntryKeys: tocEntryKeys,
+        matchedLines: matchedLines,
+        matchedDistinctEntries: matchedDistinctEntries,
+        isValidToc: isValidToc,
+      ));
+    }
+
+    if (validBlockCount == 0) return null;
+
+    // Step 3: Emit the entire document [0, lines.length) without dropping any
+    // leading preface, pre-first-match body text, or uncertain later volume.
+    final result = <_SmartChapter>[];
+
+    if (parsedBlocks.first.startLine > 0) {
+      final leadingText =
+          lines.sublist(0, parsedBlocks.first.startLine).join('\n').trim();
+      if (leadingText.isNotEmpty) {
+        result.addAll(_splitRegionPreservingAll(leadingText, language));
+      }
+    }
+
+    for (final block in parsedBlocks) {
+      if (!block.isValidToc) {
+        // Uncertain TOC block: fall back to normal splitting over the entire
+        // slice so no volume or chapter text is ever discarded.
+        if (block.volumeTitle != null && block.volumeLine != null) {
+          final rest =
+              lines.sublist(block.volumeLine! + 1, block.endLine).join('\n').trim();
+          final subChapters = _splitRegionPreservingAll(rest, language);
+          if (subChapters.any((c) => c.detected)) {
+            if (subChapters.isNotEmpty && !subChapters.first.detected) {
+              result.add(_SmartChapter(
+                title: block.volumeTitle!,
+                content: subChapters.first.content,
+                isVolume: true,
+                detected: true,
+              ));
+              result.addAll(subChapters.sublist(1));
+            } else {
+              result.add(_SmartChapter(
+                title: block.volumeTitle!,
+                content: '',
+                isVolume: true,
+                detected: true,
+              ));
+              result.addAll(subChapters);
+            }
+          } else {
+            result.add(_SmartChapter(
+              title: block.volumeTitle!,
+              content: rest,
+              isVolume: true,
+              detected: true,
+            ));
+          }
+        } else {
+          final sliceText =
+              lines.sublist(block.startLine, block.endLine).join('\n').trim();
+          result.addAll(_splitRegionPreservingAll(sliceText, language));
+        }
+        continue;
+      }
+
+      // Only omit the inline TOC lines when every single scanned TOC entry
+      // matched a heading in the body.
+      final canOmitInlineToc =
+          block.matchedDistinctEntries == block.tocEntryKeys.length;
+
+      if (block.volumeTitle != null && block.volumeLine != null) {
+        final introEnd = canOmitInlineToc ? block.tocLine : block.bodyStart;
+        final volumeIntro = block.volumeLine! + 1 < introEnd
+            ? lines.sublist(block.volumeLine! + 1, introEnd).join('\n').trim()
+            : '';
         result.add(_SmartChapter(
           title: block.volumeTitle!,
-          content: '',
+          content: volumeIntro,
           isVolume: true,
           detected: true,
         ));
+      } else if (!canOmitInlineToc) {
+        final tocText =
+            lines.sublist(block.tocLine, block.bodyStart).join('\n').trim();
+        if (tocText.isNotEmpty) {
+          result.add(_SmartChapter(
+            title: '',
+            content: tocText,
+            isVolume: false,
+            detected: false,
+          ));
+        }
       }
 
-      for (var m = 0; m < matchedLines.length; m++) {
-        final current = matchedLines[m];
+      // Preserve any body text between bodyStart and the first matched heading.
+      final firstMatchedLine = block.matchedLines.first.lineIndex;
+      if (block.bodyStart < firstMatchedLine) {
+        final preFirstMatch = lines
+            .sublist(block.bodyStart, firstMatchedLine)
+            .join('\n')
+            .trim();
+        if (preFirstMatch.isNotEmpty) {
+          result.addAll(_splitRegionPreservingAll(preFirstMatch, language));
+        }
+      }
+
+      for (var m = 0; m < block.matchedLines.length; m++) {
+        final current = block.matchedLines[m];
         final bodyStart = current.lineIndex + 1;
-        final bodyEnd =
-            m + 1 < matchedLines.length ? matchedLines[m + 1].lineIndex : endLine;
+        final bodyEnd = m + 1 < block.matchedLines.length
+            ? block.matchedLines[m + 1].lineIndex
+            : block.endLine;
         final body = bodyStart < bodyEnd
             ? lines.sublist(bodyStart, bodyEnd).join('\n').trim()
             : '';
@@ -501,8 +823,7 @@ class SmartChapterSplitter {
       }
     }
 
-    if (totalMatchedHeadings < 2 || result.isEmpty) return null;
-    return result;
+    return result.isEmpty ? null : result;
   }
 
   List<_SmartChapter> _splitWithBlankLineThreshold(
@@ -848,6 +1169,7 @@ class SmartChapterSplitter {
         chapter.content,
         chapterOffset: refined.length,
         baseTitle: chapter.title,
+        firstIsVolume: chapter.isVolume,
       );
       refined.addAll(chunks);
     }
@@ -859,6 +1181,7 @@ class SmartChapterSplitter {
     String text, {
     required int chapterOffset,
     String? baseTitle,
+    bool firstIsVolume = false,
   }) {
     final rawParagraphs = text
         .split(RegExp(r'\n+'))
@@ -884,7 +1207,7 @@ class SmartChapterSplitter {
               ? baseTitle
               : 'No.${chapterOffset + 1}',
           content: '',
-          isVolume: false,
+          isVolume: firstIsVolume,
           detected: false,
         ),
       ];
@@ -903,7 +1226,7 @@ class SmartChapterSplitter {
       result.add(_SmartChapter(
         title: title,
         content: current.join('\n'),
-        isVolume: false,
+        isVolume: part == 1 && firstIsVolume,
         detected: false,
       ));
       current.clear();
@@ -927,12 +1250,119 @@ class SmartChapterSplitter {
     return result;
   }
 
+  static bool _isHighSurrogate(int codeUnit) =>
+      codeUnit >= 0xD800 && codeUnit <= 0xDBFF;
+
+  static bool _isLowSurrogate(int codeUnit) =>
+      codeUnit >= 0xDC00 && codeUnit <= 0xDFFF;
+
+  static bool _isGraphemeExtender(int rune) {
+    return rune == 0x200D || // ZWJ
+        rune == 0x20E3 || // Combining Enclosing Keycap
+        (rune >= 0x0300 && rune <= 0x036F) || // Combining Diacritical Marks
+        (rune >= 0x1AB0 && rune <= 0x1AFF) ||
+        (rune >= 0x1DC0 && rune <= 0x1DFF) ||
+        (rune >= 0x20D0 && rune <= 0x20FF) ||
+        (rune >= 0xFE00 && rune <= 0xFE0F) || // Variation Selectors
+        (rune >= 0xFE20 && rune <= 0xFE2F) ||
+        (rune >= 0x1F3FB && rune <= 0x1F3FF) || // Emoji skin-tone modifiers
+        (rune >= 0xE0100 && rune <= 0xE01EF); // Variation Selectors Supplement
+  }
+
+  static bool _isRegionalIndicator(int rune) =>
+      rune >= 0x1F1E6 && rune <= 0x1F1FF;
+
+  static int _runeAt(String text, int index) {
+    final first = text.codeUnitAt(index);
+    if (_isHighSurrogate(first) && index + 1 < text.length) {
+      final second = text.codeUnitAt(index + 1);
+      if (_isLowSurrogate(second)) {
+        return 0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00);
+      }
+    }
+    return first;
+  }
+
+  static int _prevCodePointIndex(String text, int index) {
+    var prev = index - 1;
+    if (prev > 0 &&
+        _isLowSurrogate(text.codeUnitAt(prev)) &&
+        _isHighSurrogate(text.codeUnitAt(prev - 1))) {
+      prev--;
+    }
+    return prev;
+  }
+
+  static int _nextCodePointIndex(String text, int index) {
+    if (index + 1 < text.length &&
+        _isHighSurrogate(text.codeUnitAt(index)) &&
+        _isLowSurrogate(text.codeUnitAt(index + 1))) {
+      return index + 2;
+    }
+    return index + 1;
+  }
+
+  /// Ensures [cut] never splits a UTF-16 surrogate pair or detaches grapheme
+  /// extenders (ZWJ sequences, combining marks, variation selectors, or emoji
+  /// skin-tone modifiers) from their base character, while guaranteeing forward
+  /// progress past [start].
+  static int _adjustCutForUnicode(String text, int start, int cut) {
+    if (cut <= start || cut >= text.length) return cut;
+
+    var candidate = cut;
+    if (_isHighSurrogate(text.codeUnitAt(candidate - 1)) &&
+        _isLowSurrogate(text.codeUnitAt(candidate))) {
+      candidate--;
+    }
+
+    while (candidate > start) {
+      final nextRune = _runeAt(text, candidate);
+      final prevIdx = _prevCodePointIndex(text, candidate);
+      final prevRune = _runeAt(text, prevIdx);
+      if (_isGraphemeExtender(nextRune) || prevRune == 0x200D) {
+        candidate = prevIdx;
+      } else if (_isRegionalIndicator(nextRune) &&
+          _isRegionalIndicator(prevRune)) {
+        // Keep Regional Indicator flag pairs (e.g. 🇨🇳) together.
+        var riCount = 0;
+        var scan = candidate;
+        while (scan > start) {
+          final p = _prevCodePointIndex(text, scan);
+          if (_isRegionalIndicator(_runeAt(text, p))) {
+            riCount++;
+            scan = p;
+          } else {
+            break;
+          }
+        }
+        if (riCount.isOdd) {
+          candidate = prevIdx;
+        } else {
+          break;
+        }
+      } else {
+        break;
+      }
+    }
+
+    if (candidate <= start) {
+      candidate = _nextCodePointIndex(text, start);
+      while (candidate < text.length &&
+          (_isGraphemeExtender(_runeAt(text, candidate)) ||
+              _runeAt(text, _prevCodePointIndex(text, candidate)) == 0x200D)) {
+        candidate = _nextCodePointIndex(text, candidate);
+      }
+    }
+    return candidate;
+  }
+
   static List<String> _splitLongParagraph(String paragraph, int maxChars) {
     final pieces = <String>[];
     var start = 0;
     while (start < paragraph.length) {
       if (paragraph.length - start <= maxChars) {
-        pieces.add(paragraph.substring(start).trim());
+        final tail = paragraph.substring(start).trim();
+        if (tail.isNotEmpty) pieces.add(tail);
         break;
       }
       final limit = start + maxChars;
@@ -953,6 +1383,7 @@ class SmartChapterSplitter {
         }
       }
       if (cut == -1) cut = limit;
+      cut = _adjustCutForUnicode(paragraph, start, cut);
       final piece = paragraph.substring(start, cut).trim();
       if (piece.isNotEmpty) pieces.add(piece);
       start = cut;
@@ -1016,7 +1447,8 @@ class SmartChapterSplitter {
     if (numValue == null) return null;
 
     final before = heading.substring(0, match.start).trimRight();
-    final beforeChar = before.isEmpty ? '' : before.substring(before.length - 1);
+    final beforeChar =
+        before.isEmpty ? '' : String.fromCharCode(before.runes.last);
     final tail = heading.substring(match.end);
     final afterMatch = RegExp(
       r'^(?:([章节節回讲講篇话話卷本册冊部集封화장회편章話回節部巻幕編篇夜])|[ \t　]+([章节節回讲講篇话話卷本册冊部集封화장회편章話回節部巻幕編篇夜]))',
@@ -1113,14 +1545,5 @@ class SmartChapterSplitter {
       }
     }
     return total + section + digit;
-  }
-
-  static String _stripHtmlComments(String input) {
-    var current = input;
-    while (true) {
-      final next = current.replaceAll(_htmlComment, '');
-      if (next == current) return current;
-      current = next;
-    }
   }
 }
