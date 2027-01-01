@@ -37,6 +37,8 @@ class SystemTts extends BaseTts {
 
   bool restarting = false;
   int _sessionEpoch = 0;
+  int _activeBookGeneration = -1;
+  int _activeSessionGeneration = -1;
   bool _voiceOverridden = false;
   bool _previewing = false;
   bool _handlersRegistered = false;
@@ -121,6 +123,9 @@ class SystemTts extends BaseTts {
     _androidPrefetchCursor = null;
     _currentUnit = null;
     _prevUnit = null;
+    _currentVoiceText = null;
+    _activeBookGeneration = -1;
+    _activeSessionGeneration = -1;
   }
 
   Future<void> _setupPlugin() async {
@@ -156,6 +161,12 @@ class SystemTts extends BaseTts {
       }
 
       try {
+        final bookGen = _activeBookGeneration;
+        final sessionGen = _activeSessionGeneration;
+        if (coordinator.bookGeneration != bookGen ||
+            coordinator.sessionGeneration != sessionGen) {
+          return;
+        }
         if (_queuedAndroidUnits.isNotEmpty) {
           final started = _queuedAndroidUnits.removeFirst();
           _prevUnit = _currentUnit;
@@ -163,14 +174,26 @@ class SystemTts extends BaseTts {
           _currentUnit = started;
           _currentVoiceText = started.text;
           updateTtsState(TtsStateEnum.playing);
-          await coordinator.onUnitStarted(started, syncCursor: true);
+          await coordinator.onUnitStarted(
+            started,
+            syncCursor: true,
+            expectedBookGeneration: bookGen,
+            expectedSessionGeneration: sessionGen,
+          );
         }
 
         if (epoch != _sessionEpoch ||
+            coordinator.bookGeneration != bookGen ||
+            coordinator.sessionGeneration != sessionGen ||
             ttsStateNotifier.value != TtsStateEnum.playing) {
           return;
         }
-        await _queueNextAndroidUnit(coordinator, epoch);
+        await _queueNextAndroidUnit(
+          coordinator,
+          epoch,
+          bookGen: bookGen,
+          sessionGen: sessionGen,
+        );
       } catch (error) {
         await _recoverPlayback(error, epoch);
       }
@@ -186,9 +209,23 @@ class SystemTts extends BaseTts {
       final coordinator = _coordinator;
       try {
         if (coordinator != null) {
+          final bookGen = _activeBookGeneration;
+          final sessionGen = _activeSessionGeneration;
+          if (coordinator.bookGeneration != bookGen ||
+              coordinator.sessionGeneration != sessionGen) {
+            return;
+          }
           if (_queuedAndroidUnits.isEmpty) {
-            final next = await coordinator.advance(notifyUnitStarted: false);
-            if (epoch != _sessionEpoch) return;
+            final next = await coordinator.advance(
+              notifyUnitStarted: false,
+              expectedBookGeneration: bookGen,
+              expectedSessionGeneration: sessionGen,
+            );
+            if (epoch != _sessionEpoch ||
+                coordinator.bookGeneration != bookGen ||
+                coordinator.sessionGeneration != sessionGen) {
+              return;
+            }
             if (next == null || next.text.isEmpty) {
               await stop();
               return;
@@ -224,8 +261,10 @@ class SystemTts extends BaseTts {
 
   Future<void> _queueNextAndroidUnit(
     TtsPlaybackCoordinator coordinator,
-    int epoch,
-  ) async {
+    int epoch, {
+    required int bookGen,
+    required int sessionGen,
+  }) async {
     final prefetchCursor =
         _androidPrefetchCursor ??= coordinator.createPrefetchCursor();
     if (prefetchCursor == null) return;
@@ -234,8 +273,12 @@ class SystemTts extends BaseTts {
       prefetchCursor,
       1,
       includeCurrent: false,
+      expectedBookGeneration: bookGen,
+      expectedSessionGeneration: sessionGen,
     );
     if (epoch != _sessionEpoch ||
+        coordinator.bookGeneration != bookGen ||
+        coordinator.sessionGeneration != sessionGen ||
         ttsStateNotifier.value != TtsStateEnum.playing) {
       return;
     }
@@ -387,15 +430,23 @@ class SystemTts extends BaseTts {
           return;
         }
 
+        final bookGen = coordinator.bookGeneration;
         var unit = await _resolveInitialUnit(
           coordinator,
           syncToCurrent: syncToCurrent,
         );
-        if (epoch != _sessionEpoch) return;
+        if (epoch != _sessionEpoch ||
+            !identical(_coordinator, coordinator) ||
+            coordinator.bookGeneration != bookGen) {
+          return;
+        }
         if (unit == null || unit.text.isEmpty) {
           await stop();
           return;
         }
+        final sessionGen = coordinator.sessionGeneration;
+        _activeBookGeneration = bookGen;
+        _activeSessionGeneration = sessionGen;
 
         if (isAndroid) {
           _queuedAndroidUnits
@@ -413,7 +464,11 @@ class SystemTts extends BaseTts {
           await flutterTts.setSpeechRate(rate);
           await flutterTts.setPitch(pitch);
           await _applyPlaybackVoice();
-          if (epoch != _sessionEpoch) return;
+          if (epoch != _sessionEpoch ||
+              coordinator.bookGeneration != bookGen ||
+              coordinator.sessionGeneration != sessionGen) {
+            return;
+          }
           await flutterTts.speak(unit.text);
           return;
         }
@@ -430,23 +485,43 @@ class SystemTts extends BaseTts {
           _currentUnit = unit;
           _currentVoiceText = unit.text;
 
-          await coordinator.onUnitStarted(unit);
-          if (epoch != _sessionEpoch) return;
+          await coordinator.onUnitStarted(
+            unit,
+            expectedBookGeneration: bookGen,
+            expectedSessionGeneration: sessionGen,
+          );
+          if (epoch != _sessionEpoch ||
+              coordinator.bookGeneration != bookGen ||
+              coordinator.sessionGeneration != sessionGen) {
+            return;
+          }
 
           await flutterTts.setVolume(volume);
           await flutterTts.setSpeechRate(rate);
           await flutterTts.setPitch(pitch);
           await _applyPlaybackVoice();
-          if (epoch != _sessionEpoch) return;
+          if (epoch != _sessionEpoch ||
+              coordinator.bookGeneration != bookGen ||
+              coordinator.sessionGeneration != sessionGen) {
+            return;
+          }
 
           await flutterTts.speak(unit.text);
           if (epoch != _sessionEpoch ||
+              coordinator.bookGeneration != bookGen ||
+              coordinator.sessionGeneration != sessionGen ||
               ttsStateNotifier.value != TtsStateEnum.playing) {
             return;
           }
 
-          unit = await coordinator.advance(notifyUnitStarted: false);
+          unit = await coordinator.advance(
+            notifyUnitStarted: false,
+            expectedBookGeneration: bookGen,
+            expectedSessionGeneration: sessionGen,
+          );
         } while (epoch == _sessionEpoch &&
+            coordinator.bookGeneration == bookGen &&
+            coordinator.sessionGeneration == sessionGen &&
             ttsStateNotifier.value == TtsStateEnum.playing);
         return;
       }
@@ -578,14 +653,21 @@ class SystemTts extends BaseTts {
 
       final coordinator = _coordinator;
       if (coordinator != null) {
+        final bookGen = coordinator.bookGeneration;
         TtsSentenceUnit? target;
         if (move != null) {
           target = await move(coordinator);
-          if (epoch != _sessionEpoch) return;
+          if (epoch != _sessionEpoch || coordinator.bookGeneration != bookGen) {
+            return;
+          }
           if (target == null) return;
         } else {
           target = previousUnit ?? await coordinator.ensureCurrent();
-          if (epoch != _sessionEpoch || target == null) return;
+          if (epoch != _sessionEpoch ||
+              coordinator.bookGeneration != bookGen ||
+              target == null) {
+            return;
+          }
         }
         _currentUnit = target;
         _currentVoiceText = target.text;

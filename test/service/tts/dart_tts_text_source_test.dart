@@ -6,7 +6,10 @@ import 'package:anx_reader/service/tts/dart_tts_text_source.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void _createTestEpub(File file, List<(String title, String htmlBody)> chapters) {
+void _createTestEpub(
+  File file,
+  List<({String title, String htmlBody, bool linear})> chapters,
+) {
   final archive = Archive();
   void add(String name, String text) {
     final bytes = utf8.encode(text);
@@ -28,11 +31,13 @@ void _createTestEpub(File file, List<(String title, String htmlBody)> chapters) 
   ).join();
   final spine = List.generate(
     chapters.length,
-    (i) => '<itemref idref="c$i"/>',
+    (i) => chapters[i].linear
+        ? '<itemref idref="c$i"/>'
+        : '<itemref idref="c$i" linear="no"/>',
   ).join();
   final navLi = List.generate(
     chapters.length,
-    (i) => '<li><a href="ch$i.xhtml">${chapters[i].$1}</a></li>',
+    (i) => '<li><a href="ch$i.xhtml">${chapters[i].title}</a></li>',
   ).join();
 
   add(
@@ -57,8 +62,8 @@ void _createTestEpub(File file, List<(String title, String htmlBody)> chapters) 
     add(
       'OEBPS/ch$i.xhtml',
       '<?xml version="1.0" encoding="utf-8"?>'
-      '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${chapters[i].$1}</title></head>'
-      '<body>${chapters[i].$2}</body></html>',
+      '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${chapters[i].title}</title></head>'
+      '<body>${chapters[i].htmlBody}</body></html>',
     );
   }
   file.writeAsBytesSync(ZipEncoder().encode(archive)!);
@@ -75,16 +80,19 @@ void main() {
     epubFile = File('${tempDir.path}/sample.epub');
     _createTestEpub(epubFile, [
       (
-        'Chapter One',
-        '<p>Alpha one. Beta two.</p>',
+        title: 'Chapter One',
+        htmlBody: '<p>Alpha one. Beta two.</p>',
+        linear: true,
       ),
       (
-        'Empty Chapter',
-        '<div>   </div>',
+        title: 'Empty Chapter',
+        htmlBody: '<div>   </div>',
+        linear: true,
       ),
       (
-        'Chapter Three',
-        '<p>Gamma three. Delta four.</p>',
+        title: 'Chapter Three',
+        htmlBody: '<p>Gamma three. Delta four.</p>',
+        linear: true,
       ),
     ]);
     engine = DefaultBookContentEngine(useIsolate: false);
@@ -204,5 +212,98 @@ void main() {
     final badUnit = await source.current(badCursor);
     expect(badUnit?.spineIndex, 0);
     expect(badUnit?.text, 'Alpha one.');
+  });
+
+  test(
+      'skips EPUB linear="no" auxiliary spine items in linear reading, preload, and navigation',
+      () async {
+    final nonLinearEpub = File('${tempDir.path}/non_linear.epub');
+    _createTestEpub(nonLinearEpub, [
+      (
+        title: 'Auxiliary Cover',
+        htmlBody: '<p>Aux cover note.</p>',
+        linear: false,
+      ),
+      (
+        title: 'Chapter A',
+        htmlBody: '<p>Chapter A sentence one. Chapter A sentence two.</p>',
+        linear: true,
+      ),
+      (
+        title: 'Footnotes',
+        htmlBody: '<p>Footnote explanation that is non-linear.</p>',
+        linear: false,
+      ),
+      (
+        title: 'Chapter B',
+        htmlBody: '<p>Chapter B sentence one. Chapter B sentence two.</p>',
+        linear: true,
+      ),
+    ]);
+
+    final localEngine = DefaultBookContentEngine(useIsolate: false);
+    final bookRef = BookRef(path: nonLinearEpub.path, format: BookFormat.epub);
+    final nlSource = DartTtsTextSource(bookRef: bookRef, engine: localEngine);
+    addTearDown(nlSource.dispose);
+
+    expect(
+      await localEngine.getSpineLinearity(bookRef),
+      [false, true, false, true],
+    );
+
+    // 1. Default start skips leading linear="no" item and opens Chapter A (spine 1).
+    final cursor = await nlSource.seekToCfi(null);
+    final first = await nlSource.current(cursor);
+    expect(first?.spineIndex, 1);
+    expect(first?.chapterTitle, 'Chapter A');
+    expect(first?.text, 'Chapter A sentence one.');
+
+    // 2. Preload (peekNext) skips spine 2 (linear="no") and continues straight to Chapter B (spine 3).
+    final preloaded = await nlSource.peekNext(cursor, 10, includeCurrent: true);
+    expect(
+      preloaded.map((u) => (u.spineIndex, u.text)).toList(),
+      [
+        (1, 'Chapter A sentence one.'),
+        (1, 'Chapter A sentence two.'),
+        (3, 'Chapter B sentence one.'),
+        (3, 'Chapter B sentence two.'),
+      ],
+    );
+
+    // 3. Linear advance transitions directly from Chapter A (1) to Chapter B (3).
+    final a2 = await nlSource.advance(cursor);
+    expect(a2?.spineIndex, 1);
+    expect(a2?.text, 'Chapter A sentence two.');
+
+    final b1 = await nlSource.advance(cursor);
+    expect(b1?.spineIndex, 3);
+    expect(b1?.chapterTitle, 'Chapter B');
+    expect(b1?.text, 'Chapter B sentence one.');
+
+    // 4. Retreat from Chapter B (3) jumps back directly to Chapter A (1).
+    final backToA2 = await nlSource.retreat(cursor);
+    expect(backToA2?.spineIndex, 1);
+    expect(backToA2?.text, 'Chapter A sentence two.');
+
+    // 5. Section navigation (+1 / -1) skips linear="no" footnotes.
+    final jumpedToB = await nlSource.jumpToSection(cursor, 1);
+    expect(jumpedToB?.spineIndex, 3);
+    expect(jumpedToB?.text, 'Chapter B sentence one.');
+
+    final jumpedBackToA = await nlSource.jumpToSection(cursor, -1);
+    expect(jumpedBackToA?.spineIndex, 1);
+    expect(jumpedBackToA?.text, 'Chapter A sentence one.');
+
+    // No linear section before Chapter A (spine 0 is linear="no").
+    expect(await nlSource.jumpToSection(cursor, -1), isNull);
+
+    // Direct random access to the non-linear item by spineIndex / href still works.
+    expect(localEngine.cacheStats.cachedChapters, 2); // Only spine 1 and 3 were read!
+    final footnoteChapter = await localEngine.readChapter(bookRef, 2);
+    expect(footnoteChapter.linear, isFalse);
+    expect(
+      footnoteChapter.plainText,
+      contains('Footnote explanation that is non-linear.'),
+    );
   });
 }

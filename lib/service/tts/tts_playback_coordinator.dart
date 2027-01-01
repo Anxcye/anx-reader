@@ -38,6 +38,7 @@ class TtsPlaybackCoordinator {
   String? _lastMediaChapterTitle;
   String? _lastPersistedCfi;
 
+  int _bookGeneration = 0;
   int _sessionGeneration = 0;
   int _sourceGeneration = 0;
   int _autoNavigatingDepth = 0;
@@ -59,6 +60,7 @@ class TtsPlaybackCoordinator {
   TtsSentenceUnit? get currentUnit => _currentUnit;
   bool get isUsingFallback => _usingFallback;
   bool get hasConfiguredBook => _bookContext != null && _activeSource != null;
+  int get bookGeneration => _bookGeneration;
   int get sessionGeneration => _sessionGeneration;
   int get sourceGeneration => _sourceGeneration;
   bool get isFollowing => isFollowingNotifier.value;
@@ -178,13 +180,22 @@ class TtsPlaybackCoordinator {
   }
 
   /// Configures the coordinator for a book session with explicit sources.
+  ///
+  /// Transitions generations and active book state synchronously BEFORE
+  /// awaiting disposal of previous sources so any in-flight async operations
+  /// belonging to the previous book are immediately invalidated and discarded.
   Future<void> configureSession({
     required TtsBookContext book,
     required TtsTextSource primarySource,
     TtsTextSource? fallbackSource,
     TtsHighlightSink? highlightSink,
   }) async {
-    await _disposeSources();
+    final previousPrimary = _activeSource;
+    final previousFallback = _fallbackSource;
+
+    _bookGeneration++;
+    _sessionGeneration++;
+    _sourceGeneration++;
     _bookContext = book;
     _activeSource = primarySource;
     _fallbackSource = fallbackSource;
@@ -194,19 +205,18 @@ class TtsPlaybackCoordinator {
     _lastObservedSpineIndex = null;
     _lastMediaChapterTitle = null;
     _lastPersistedCfi = null;
-    _sessionGeneration++;
-    _sourceGeneration++;
     isFollowingNotifier.value = true;
     if (highlightSink != null) {
       attachHighlightSink(highlightSink, bookId: book.bookId);
     }
+
+    await _disposeSpecificSources(previousPrimary, previousFallback);
   }
 
-  Future<void> _disposeSources() async {
-    final primary = _activeSource;
-    final fallback = _fallbackSource;
-    _activeSource = null;
-    _fallbackSource = null;
+  Future<void> _disposeSpecificSources(
+    TtsTextSource? primary,
+    TtsTextSource? fallback,
+  ) async {
     try {
       await primary?.dispose();
     } catch (_) {}
@@ -215,6 +225,19 @@ class TtsPlaybackCoordinator {
         await fallback.dispose();
       } catch (_) {}
     }
+  }
+
+  bool _isCurrentGeneration({
+    int? bookGeneration,
+    int? sessionGeneration,
+  }) {
+    if (bookGeneration != null && bookGeneration != _bookGeneration) {
+      return false;
+    }
+    if (sessionGeneration != null && sessionGeneration != _sessionGeneration) {
+      return false;
+    }
+    return true;
   }
 
   void _setCurrentUnit(TtsSentenceUnit? unit) {
@@ -240,18 +263,36 @@ class TtsPlaybackCoordinator {
   /// Does NOT persist progress immediately — persistence happens only on
   /// chapter change and pause/stop.
   Future<TtsSentenceUnit?> start({String? cfi}) async {
+    final bookGen = _bookGeneration;
     final targetCfi = cfi ?? _bookContext?.initialCfi;
-    _sessionGeneration++;
+    final opSessionGen = ++_sessionGeneration;
 
-    final result = await _executeWithFallback<({TtsCursor cursor, TtsSentenceUnit? unit})>(
+    final result = await _executeWithFallback<
+        ({TtsCursor cursor, TtsSentenceUnit? unit})?>(
       'seekToCfi',
+      bookGeneration: bookGen,
+      sessionGeneration: opSessionGen,
       (source) async {
         final cursor = await source.seekToCfi(targetCfi);
+        if (!_isCurrentGeneration(
+          bookGeneration: bookGen,
+          sessionGeneration: opSessionGen,
+        )) {
+          return null;
+        }
         final unit = await source.current(cursor);
         return (cursor: cursor, unit: unit);
       },
       reseekFallback: false,
     );
+
+    if (result == null ||
+        !_isCurrentGeneration(
+          bookGeneration: bookGen,
+          sessionGeneration: opSessionGen,
+        )) {
+      return null;
+    }
 
     _playbackCursor = result.cursor;
     _lastObservedSpineIndex = result.unit?.spineIndex ?? result.cursor.spineIndex;
@@ -259,20 +300,30 @@ class TtsPlaybackCoordinator {
     isFollowingNotifier.value = true;
     _setCurrentUnit(result.unit);
     if (result.unit != null) {
-      _notifyMediaItem(result.unit!);
-      _dispatchHighlightBestEffort(result.unit!);
+      _notifyMediaItem(result.unit!, expectedBookGeneration: bookGen);
+      _dispatchHighlightBestEffort(
+        result.unit!,
+        expectedBookGeneration: bookGen,
+      );
     }
     return result.unit;
   }
 
   /// Returns the current unit at [playbackCursor], initializing if needed.
   Future<TtsSentenceUnit?> ensureCurrent() async {
-    if (_playbackCursor == null) {
+    final cursor = _playbackCursor;
+    if (cursor == null) {
       return start();
     }
-    return _executeWithFallback(
+    final bookGen = _bookGeneration;
+    final sessionGen = _sessionGeneration;
+    final cursorCopy = cursor.copy();
+    return _executeWithFallback<TtsSentenceUnit?>(
       'current',
-      (source) => source.current(_playbackCursor!),
+      bookGeneration: bookGen,
+      sessionGeneration: sessionGen,
+      (source) => source.current(cursorCopy),
+      onFallbackCursor: cursorCopy.copyFrom,
     );
   }
 
@@ -283,17 +334,37 @@ class TtsPlaybackCoordinator {
     TtsCursor prefetchCursor,
     int count, {
     bool includeCurrent = false,
+    int? expectedBookGeneration,
+    int? expectedSessionGeneration,
   }) async {
     if (count <= 0) return const [];
-    final units = await _executeWithFallback(
+    final bookGen = expectedBookGeneration ?? _bookGeneration;
+    final sessionGen = expectedSessionGeneration ?? _sessionGeneration;
+    if (!_isCurrentGeneration(
+      bookGeneration: bookGen,
+      sessionGeneration: sessionGen,
+    )) {
+      return const [];
+    }
+    final cursorCopy = prefetchCursor.copy();
+    final units = await _executeWithFallback<List<TtsSentenceUnit>>(
       'peekNext',
+      bookGeneration: bookGen,
+      sessionGeneration: sessionGen,
       (source) => source.peekNext(
-        prefetchCursor,
+        cursorCopy,
         count,
         includeCurrent: includeCurrent,
       ),
-      onFallbackCursor: prefetchCursor.copyFrom,
+      onFallbackCursor: cursorCopy.copyFrom,
     );
+    if (units == null ||
+        !_isCurrentGeneration(
+          bookGeneration: bookGen,
+          sessionGeneration: sessionGen,
+        )) {
+      return const [];
+    }
     if (units.isNotEmpty) {
       final last = units.last;
       prefetchCursor
@@ -307,51 +378,111 @@ class TtsPlaybackCoordinator {
 
   /// Advances [playbackCursor] and emits chapter change / MediaItem /
   /// persistence / highlight side effects when [notifyUnitStarted] is `true`.
-  Future<TtsSentenceUnit?> advance({bool notifyUnitStarted = true}) async {
-    if (_playbackCursor == null) {
+  Future<TtsSentenceUnit?> advance({
+    bool notifyUnitStarted = true,
+    int? expectedBookGeneration,
+    int? expectedSessionGeneration,
+  }) async {
+    final bookGen = expectedBookGeneration ?? _bookGeneration;
+    final sessionGen = expectedSessionGeneration ?? _sessionGeneration;
+    if (!_isCurrentGeneration(
+      bookGeneration: bookGen,
+      sessionGeneration: sessionGen,
+    )) {
+      return null;
+    }
+    final cursor = _playbackCursor;
+    if (cursor == null) {
       return start();
     }
-    final unit = await _executeWithFallback(
+    final cursorCopy = cursor.copy();
+    final unit = await _executeWithFallback<TtsSentenceUnit?>(
       'advance',
-      (source) => source.advance(_playbackCursor!),
+      bookGeneration: bookGen,
+      sessionGeneration: sessionGen,
+      (source) => source.advance(cursorCopy),
+      onFallbackCursor: cursorCopy.copyFrom,
     );
-    if (unit != null && notifyUnitStarted) {
-      await onUnitStarted(unit);
+    if (!_isCurrentGeneration(
+      bookGeneration: bookGen,
+      sessionGeneration: sessionGen,
+    )) {
+      return null;
+    }
+    if (unit != null) {
+      _playbackCursor = cursorCopy;
+      if (notifyUnitStarted) {
+        await onUnitStarted(
+          unit,
+          expectedBookGeneration: bookGen,
+          expectedSessionGeneration: sessionGen,
+        );
+      }
     }
     return unit;
   }
 
   /// Moves [playbackCursor] backward (crossing chapters if needed).
   Future<TtsSentenceUnit?> retreat() async {
-    _sessionGeneration++;
+    final bookGen = _bookGeneration;
     if (_playbackCursor == null) {
       return start();
     }
-    final unit = await _executeWithFallback(
+    final opSessionGen = ++_sessionGeneration;
+    final cursorCopy = _playbackCursor!.copy();
+    final unit = await _executeWithFallback<TtsSentenceUnit?>(
       'retreat',
-      (source) => source.retreat(_playbackCursor!),
+      bookGeneration: bookGen,
+      sessionGeneration: opSessionGen,
+      (source) => source.retreat(cursorCopy),
+      onFallbackCursor: cursorCopy.copyFrom,
     );
-    if (unit != null) {
-      await onUnitStarted(unit);
+    if (unit == null ||
+        !_isCurrentGeneration(
+          bookGeneration: bookGen,
+          sessionGeneration: opSessionGen,
+        )) {
+      return null;
     }
+    _playbackCursor = cursorCopy;
+    await onUnitStarted(
+      unit,
+      expectedBookGeneration: bookGen,
+      expectedSessionGeneration: opSessionGen,
+    );
     return unit;
   }
 
   /// Jumps [playbackCursor] by [delta] sections (`-1` or `+1`) to the first
   /// non-empty sentence of that section.
   Future<TtsSentenceUnit?> jumpToSection(int delta) async {
-    _sessionGeneration++;
+    final bookGen = _bookGeneration;
     if (_playbackCursor == null) {
       await start();
-      if (_playbackCursor == null) return null;
+      if (_bookGeneration != bookGen || _playbackCursor == null) return null;
     }
-    final unit = await _executeWithFallback(
+    final opSessionGen = ++_sessionGeneration;
+    final cursorCopy = _playbackCursor!.copy();
+    final unit = await _executeWithFallback<TtsSentenceUnit?>(
       'jumpToSection',
-      (source) => source.jumpToSection(_playbackCursor!, delta),
+      bookGeneration: bookGen,
+      sessionGeneration: opSessionGen,
+      (source) => source.jumpToSection(cursorCopy, delta),
+      onFallbackCursor: cursorCopy.copyFrom,
     );
-    if (unit != null) {
-      await onUnitStarted(unit);
+    if (unit == null ||
+        !_isCurrentGeneration(
+          bookGeneration: bookGen,
+          sessionGeneration: opSessionGen,
+        )) {
+      return null;
     }
+    _playbackCursor = cursorCopy;
+    await onUnitStarted(
+      unit,
+      expectedBookGeneration: bookGen,
+      expectedSessionGeneration: opSessionGen,
+    );
     return unit;
   }
 
@@ -364,7 +495,17 @@ class TtsPlaybackCoordinator {
   Future<void> onUnitStarted(
     TtsSentenceUnit unit, {
     bool syncCursor = false,
+    int? expectedBookGeneration,
+    int? expectedSessionGeneration,
   }) async {
+    if (!_isCurrentGeneration(
+      bookGeneration: expectedBookGeneration,
+      sessionGeneration: expectedSessionGeneration,
+    )) {
+      return;
+    }
+    final bookGen = _bookGeneration;
+
     if (syncCursor) {
       _playbackCursor = TtsCursor(
         spineIndex: unit.spineIndex,
@@ -381,12 +522,12 @@ class TtsPlaybackCoordinator {
     _setCurrentUnit(unit);
 
     if (chapterChanged || _lastMediaChapterTitle == null) {
-      _notifyMediaItem(unit);
+      _notifyMediaItem(unit, expectedBookGeneration: bookGen);
     }
     if (chapterChanged) {
-      await _persistPosition(unit);
+      await _persistPosition(unit, expectedBookGeneration: bookGen);
     }
-    _dispatchHighlightBestEffort(unit);
+    _dispatchHighlightBestEffort(unit, expectedBookGeneration: bookGen);
   }
 
   /// Called when playback pauses; persists the current `lastReadPosition`.
@@ -397,8 +538,10 @@ class TtsPlaybackCoordinator {
   /// Called when playback stops; persists `lastReadPosition` and clears
   /// highlight overlay best-effort.
   Future<void> onStopped() async {
+    final bookGen = _bookGeneration;
     _sessionGeneration++;
-    await persistCurrentPosition();
+    await persistCurrentPosition(expectedBookGeneration: bookGen);
+    if (_bookGeneration != bookGen) return;
     final sink = _activeHighlightSink;
     if (sink != null) {
       unawaited(
@@ -411,10 +554,12 @@ class TtsPlaybackCoordinator {
 
   /// Persists the current sentence's CFI if available and changed since the
   /// last write. Never throws into the audio loop.
-  Future<void> persistCurrentPosition() async {
+  Future<void> persistCurrentPosition({int? expectedBookGeneration}) async {
+    if (!_isCurrentGeneration(bookGeneration: expectedBookGeneration)) return;
+    final bookGen = _bookGeneration;
     final unit = _currentUnit;
     if (unit == null) return;
-    await _persistPosition(unit);
+    await _persistPosition(unit, expectedBookGeneration: bookGen);
   }
 
   /// User-initiated jump & highlight to the current TTS reading position.
@@ -446,7 +591,11 @@ class TtsPlaybackCoordinator {
     return locateCurrentPosition(pushHistory: false);
   }
 
-  void _notifyMediaItem(TtsSentenceUnit unit) {
+  void _notifyMediaItem(
+    TtsSentenceUnit unit, {
+    int? expectedBookGeneration,
+  }) {
+    if (!_isCurrentGeneration(bookGeneration: expectedBookGeneration)) return;
     final book = _bookContext;
     if (book == null) return;
     final title = unit.chapterTitle.isNotEmpty
@@ -462,7 +611,12 @@ class TtsPlaybackCoordinator {
     }
   }
 
-  Future<void> _persistPosition(TtsSentenceUnit unit) async {
+  Future<void> _persistPosition(
+    TtsSentenceUnit unit, {
+    int? expectedBookGeneration,
+  }) async {
+    if (!_isCurrentGeneration(bookGeneration: expectedBookGeneration)) return;
+    final bookGen = _bookGeneration;
     final book = _bookContext;
     final persister = _onPersistProgress;
     final cfi = unit.cfi;
@@ -476,13 +630,19 @@ class TtsPlaybackCoordinator {
     }
     try {
       await persister(book, unit);
-      _lastPersistedCfi = cfi;
+      if (_bookGeneration == bookGen) {
+        _lastPersistedCfi = cfi;
+      }
     } catch (error) {
       AnxLog.warning('TTS progress persist failed: ${error.runtimeType}');
     }
   }
 
-  void _dispatchHighlightBestEffort(TtsSentenceUnit unit) {
+  void _dispatchHighlightBestEffort(
+    TtsSentenceUnit unit, {
+    int? expectedBookGeneration,
+  }) {
+    if (!_isCurrentGeneration(bookGeneration: expectedBookGeneration)) return;
     final sink = _activeHighlightSink;
     if (sink == null) return;
     final follow = isFollowing;
@@ -510,18 +670,43 @@ class TtsPlaybackCoordinator {
     );
   }
 
-  Future<T> _executeWithFallback<T>(
+  Future<T?> _executeWithFallback<T>(
     String operation,
     Future<T> Function(TtsTextSource source) action, {
+    required int bookGeneration,
+    required int sessionGeneration,
     bool reseekFallback = true,
     void Function(TtsCursor cursor)? onFallbackCursor,
   }) async {
+    if (!_isCurrentGeneration(
+      bookGeneration: bookGeneration,
+      sessionGeneration: sessionGeneration,
+    )) {
+      return null;
+    }
     final source = _requireSource();
     try {
-      return await action(source);
+      final result = await action(source);
+      if (!_isCurrentGeneration(
+        bookGeneration: bookGeneration,
+        sessionGeneration: sessionGeneration,
+      )) {
+        return null;
+      }
+      return result;
     } catch (error) {
+      // Discard stale failures if the active book or session changed while the
+      // async source call was pending so we never trigger fallback on a new book.
+      if (!_isCurrentGeneration(
+        bookGeneration: bookGeneration,
+        sessionGeneration: sessionGeneration,
+      )) {
+        return null;
+      }
       final fallback = _fallbackSource;
-      if (fallback == null || _usingFallback) {
+      if (fallback == null ||
+          _usingFallback ||
+          !identical(_activeSource, source)) {
         rethrow;
       }
       AnxLog.warning(
@@ -535,19 +720,43 @@ class TtsPlaybackCoordinator {
         final fallbackCursor = await fallback.seekToCfi(
           _currentUnit?.cfi ?? _playbackCursor?.cfi ?? _bookContext?.initialCfi,
         );
+        if (!_isCurrentGeneration(
+          bookGeneration: bookGeneration,
+          sessionGeneration: sessionGeneration,
+        )) {
+          return null;
+        }
         _playbackCursor = fallbackCursor;
         onFallbackCursor?.call(fallbackCursor);
       }
-      return await action(fallback);
+      final fallbackResult = await action(fallback);
+      if (!_isCurrentGeneration(
+        bookGeneration: bookGeneration,
+        sessionGeneration: sessionGeneration,
+      )) {
+        return null;
+      }
+      return fallbackResult;
     }
   }
 
   Future<void> dispose() async {
-    await _disposeSources();
+    final previousPrimary = _activeSource;
+    final previousFallback = _fallbackSource;
+
+    _bookGeneration++;
+    _sessionGeneration++;
+    _sourceGeneration++;
+    _bookContext = null;
+    _activeSource = null;
+    _fallbackSource = null;
+    _usingFallback = false;
     _playbackCursor = null;
     _setCurrentUnit(null);
     _lastObservedSpineIndex = null;
     _lastMediaChapterTitle = null;
     _lastPersistedCfi = null;
+
+    await _disposeSpecificSources(previousPrimary, previousFallback);
   }
 }

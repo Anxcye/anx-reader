@@ -372,6 +372,10 @@ abstract interface class BookContentEngine {
 
   Future<int> getSpineCount(BookRef book);
 
+  /// Returns the `linear` flag for each spine item in reading order (`false`
+  /// for OPF `<itemref linear="no"/>` auxiliary/footnote items).
+  Future<List<bool>> getSpineLinearity(BookRef book);
+
   Future<ChapterContent> readChapter(BookRef book, int spineIndex);
 
   Future<String> readChapterByHref(

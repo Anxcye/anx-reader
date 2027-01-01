@@ -61,6 +61,10 @@ class _FakeSearchEngine implements BookContentEngine {
   Future<int> getSpineCount(BookRef book) => throw UnimplementedError();
 
   @override
+  Future<List<bool>> getSpineLinearity(BookRef book) =>
+      throw UnimplementedError();
+
+  @override
   Future<ChapterContent> readChapter(BookRef book, int spineIndex) =>
       throw UnimplementedError();
 

@@ -166,5 +166,86 @@ void main() {
         'Title\nPara 1.\nLine 2.\nPara 2.',
       );
     });
+
+    test(
+        'CRLF and CR XHTML produce identical CFI offsets that resolve cleanly against an LF DOM (Chromium parity)',
+        () {
+      const lfXhtml = '<?xml version="1.0" encoding="utf-8"?>\n'
+          '<html xmlns="http://www.w3.org/1999/xhtml">\n'
+          '  <head><title>CRLF Test</title></head>\n'
+          '  <body>\n'
+          '    <p>One.\nTwo.\nThree.</p>\n'
+          '    <p>First line\nsecond line. Fourth.</p>\n'
+          '  </body>\n'
+          '</html>\n';
+      final crlfXhtml = lfXhtml.replaceAll('\n', '\r\n');
+      final crXhtml = lfXhtml.replaceAll('\n', '\r');
+
+      final lfUnits = segmenter.segmentMarkup(
+        lfXhtml,
+        spineIndex: 0,
+        chapterTitle: 'CRLF Test',
+      );
+      final crlfUnits = segmenter.segmentMarkup(
+        crlfXhtml,
+        spineIndex: 0,
+        chapterTitle: 'CRLF Test',
+      );
+      final crUnits = segmenter.segmentMarkup(
+        crXhtml,
+        spineIndex: 0,
+        chapterTitle: 'CRLF Test',
+      );
+
+      expect(
+        lfUnits.map((u) => u.text).toList(),
+        ['One.', 'Two.', 'Three.', 'First line', 'second line.', 'Fourth.'],
+      );
+      expect(crlfUnits, lfUnits);
+      expect(crUnits, lfUnits);
+
+      // HTML5 fallback parser (preferHtml: true) must also agree across CRLF/LF.
+      final html5CrlfUnits = segmenter.segmentMarkup(
+        crlfXhtml,
+        spineIndex: 0,
+        chapterTitle: 'CRLF Test',
+        preferHtml: true,
+      );
+      expect(html5CrlfUnits, lfUnits);
+
+      // Verify every CFI produced from CRLF XHTML resolves on an LF-normalized
+      // DOM (matching Chromium's XML/HTML parser) to the exact sentence text
+      // without off-by-one drift ("wo.\n") or out-of-range end offsets.
+      final chromiumLikeDom = XmlDoc.parse(lfXhtml);
+      for (final unit in crlfUnits) {
+        final startCfi = EpubCfiBuilder.parse(EpubCfiBuilder.collapse(unit.cfi!));
+        final endCfi = EpubCfiBuilder.parse(
+          EpubCfiBuilder.collapse(unit.cfi!, toEnd: true),
+        );
+        final startResolved = EpubCfiBuilder.resolveNode(
+          chromiumLikeDom.documentElement,
+          startCfi.segments!.last,
+        );
+        final endResolved = EpubCfiBuilder.resolveNode(
+          chromiumLikeDom.documentElement,
+          endCfi.segments!.last,
+        );
+        expect(startResolved.node, isA<XmlText>());
+        expect(endResolved.node, isA<XmlText>());
+        expect(identical(startResolved.node, endResolved.node), isTrue);
+
+        final nodeText = (startResolved.node as XmlText).value;
+        final startOff = startResolved.offset!;
+        final endOff = endResolved.offset!;
+        expect(startOff, greaterThanOrEqualTo(0));
+        expect(endOff, lessThanOrEqualTo(nodeText.length));
+        expect(nodeText.substring(startOff, endOff), unit.text);
+      }
+
+      // Per XML 1.0 §2.11, explicit numeric character references like &#13;
+      // are decoded after EOL normalization and therefore preserved.
+      final charRefDoc = XmlDoc.parse('<root>A\r\n&#13;B</root>');
+      expect(charRefDoc.documentElement.textContent, 'A\n\rB');
+    });
   });
 }

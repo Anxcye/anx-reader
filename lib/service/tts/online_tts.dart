@@ -127,8 +127,11 @@ class OnlineTts extends BaseTts {
   TtsCursor? _prefetchCursor;
   bool _prefetchNeedsCurrent = true;
   bool _prefetchExhausted = false;
+  int _prefetchBookGeneration = -1;
   int _prefetchSessionGeneration = -1;
   int _prefetchSourceGeneration = -1;
+  int _prefetchEpoch = 0;
+  Completer<void> _prefetchWake = Completer<void>();
   bool _isPrefetcherRunning = false;
   Completer<void>? _prefetcherCompleter;
 
@@ -139,6 +142,7 @@ class OnlineTts extends BaseTts {
 
   // ============ Lifecycle ============
   TtsPlaybackCoordinator? _coordinator;
+  int _speakEpoch = 0;
   Function? getHereFunction;
   Function? getNextTextFunction;
   Function? getPrevTextFunction;
@@ -215,6 +219,16 @@ class OnlineTts extends BaseTts {
   @override
   Future<void> init(Function getCurrentText, Function getNextText,
       Function getPrevText) async {
+    _speakEpoch++;
+    _prefetchEpoch++;
+    _audioFetchVersion++;
+    _signalFetchVersionChanged();
+    _signalPrefetchWake();
+    if (_isPlayerRunning || _isPrefetcherRunning) {
+      await stop();
+    } else {
+      _resetBuffer();
+    }
     _coordinator = null;
     getHereFunction = getCurrentText;
     getNextTextFunction = getNextText;
@@ -224,6 +238,16 @@ class OnlineTts extends BaseTts {
 
   @override
   Future<void> initCoordinator(TtsPlaybackCoordinator coordinator) async {
+    _speakEpoch++;
+    _prefetchEpoch++;
+    _audioFetchVersion++;
+    _signalFetchVersionChanged();
+    _signalPrefetchWake();
+    if (_isPlayerRunning || _isPrefetcherRunning) {
+      await stop();
+    } else {
+      _resetBuffer();
+    }
     _coordinator = coordinator;
     getHereFunction = null;
     getNextTextFunction = null;
@@ -260,6 +284,18 @@ class OnlineTts extends BaseTts {
     return '${unit.spineIndex}:${unit.sentenceIndex}:${unit.charOffset}:${unit.text.hashCode}';
   }
 
+  void _signalFetchVersionChanged() {
+    final signal = _fetchVersionChanged;
+    _fetchVersionChanged = Completer<void>();
+    if (!signal.isCompleted) signal.complete();
+  }
+
+  void _signalPrefetchWake() {
+    final signal = _prefetchWake;
+    _prefetchWake = Completer<void>();
+    if (!signal.isCompleted) signal.complete();
+  }
+
   void _resetBuffer() {
     _buffer.clear();
     _bufferKeys.clear();
@@ -268,6 +304,7 @@ class OnlineTts extends BaseTts {
     _prefetchCursor = null;
     _prefetchNeedsCurrent = true;
     _prefetchExhausted = false;
+    _prefetchBookGeneration = -1;
     _prefetchSessionGeneration = -1;
     _prefetchSourceGeneration = -1;
   }
@@ -281,41 +318,66 @@ class OnlineTts extends BaseTts {
       segment.isSilent = false;
       segment.fetchVersion = _audioFetchVersion;
     }
-    final signal = _fetchVersionChanged;
-    _fetchVersionChanged = Completer<void>();
-    if (!signal.isCompleted) signal.complete();
+    _signalFetchVersionChanged();
+    _signalPrefetchWake();
     AnxLog.info(
       'Cleared pending audio buffer - will re-fetch with new settings (version: $_audioFetchVersion)',
     );
   }
 
-  void _syncPrefetchCursor(TtsPlaybackCoordinator coordinator) {
+  bool _isSessionActive(
+    int epoch,
+    TtsPlaybackCoordinator coordinator,
+    int bookGen,
+    int sessionGen,
+  ) {
+    return !_shouldStop &&
+        _speakEpoch == epoch &&
+        identical(_coordinator, coordinator) &&
+        coordinator.bookGeneration == bookGen &&
+        coordinator.sessionGeneration == sessionGen;
+  }
+
+  void _syncPrefetchCursor(
+    TtsPlaybackCoordinator coordinator, {
+    required int bookGen,
+    required int sessionGen,
+  }) {
     if (_prefetchCursor == null ||
-        _prefetchSessionGeneration != coordinator.sessionGeneration ||
+        _prefetchBookGeneration != bookGen ||
+        _prefetchSessionGeneration != sessionGen ||
         _prefetchSourceGeneration != coordinator.sourceGeneration) {
       _prefetchCursor = coordinator.createPrefetchCursor();
       _prefetchNeedsCurrent = _buffer.isEmpty && _currentSegment == null;
       _prefetchExhausted = false;
-      _prefetchSessionGeneration = coordinator.sessionGeneration;
+      _prefetchBookGeneration = bookGen;
+      _prefetchSessionGeneration = sessionGen;
       _prefetchSourceGeneration = coordinator.sourceGeneration;
+      _prefetchEpoch++;
     }
   }
 
   // ============ Producer: Prefetcher Loop ============
-  Future<void> _startPrefetcher() async {
+  Future<void> _startPrefetcher({
+    required int epoch,
+    required TtsPlaybackCoordinator coordinator,
+    required int bookGen,
+    required int sessionGen,
+  }) async {
     if (_isPrefetcherRunning) return;
     _isPrefetcherRunning = true;
     _prefetcherCompleter = Completer<void>();
 
     try {
-      while (!_shouldStop) {
-        final coordinator = _coordinator;
-        if (coordinator == null) break;
+      while (_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+        _syncPrefetchCursor(
+          coordinator,
+          bookGen: bookGen,
+          sessionGen: sessionGen,
+        );
 
-        _syncPrefetchCursor(coordinator);
-
-        // Re-fetch segments cleared by rate/pitch changes without stalling on
-        // superseded in-flight requests from an earlier fetchVersion.
+        // Re-fetch segments cleared by rate/pitch changes or freshly seeded
+        // after a cross-page advance without stalling on superseded fetches.
         final segmentsNeedingAudio = _buffer
             .where((s) =>
                 !s.isReady &&
@@ -325,10 +387,22 @@ class OnlineTts extends BaseTts {
         if (segmentsNeedingAudio.isNotEmpty) {
           final versionSignal = _fetchVersionChanged.future;
           for (var i = 0; i < segmentsNeedingAudio.length; i += _batchSize) {
-            if (_shouldStop) break;
+            if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+              break;
+            }
             final batch =
                 segmentsNeedingAudio.skip(i).take(_batchSize).toList();
-            final futures = batch.map(_fetchAudioForSegment).toList();
+            final futures = batch
+                .map(
+                  (segment) => _fetchAudioForSegment(
+                    segment,
+                    epoch: epoch,
+                    coordinator: coordinator,
+                    bookGen: bookGen,
+                    sessionGen: sessionGen,
+                  ),
+                )
+                .toList();
             for (final f in futures) {
               unawaited(f);
             }
@@ -339,28 +413,51 @@ class OnlineTts extends BaseTts {
 
         final neededCount = _bufferCapacity - _buffer.length;
         if (neededCount <= 0 || _prefetchExhausted) {
-          await Future.delayed(_bufferPollInterval);
+          await Future.any([
+            Future.delayed(_bufferPollInterval),
+            _prefetchWake.future,
+          ]);
           continue;
         }
 
-        final units = await _collectUnits(coordinator, neededCount);
-        if (_shouldStop) break;
+        final prefetchEpoch = _prefetchEpoch;
+        final units = await _collectUnits(
+          coordinator,
+          neededCount,
+          epoch: epoch,
+          bookGen: bookGen,
+          sessionGen: sessionGen,
+        );
+        if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) break;
+        if (prefetchEpoch != _prefetchEpoch) {
+          // Player re-anchored prefetching (e.g. after crossing a PDF/WebView
+          // page boundary) while this peek was in flight; discard stale result.
+          continue;
+        }
 
         if (units == null) {
           // Transient or fatal collection error; avoid marking exhausted.
-          await Future.delayed(_bufferPollInterval * 2);
+          await Future.any([
+            Future.delayed(_bufferPollInterval * 2),
+            _prefetchWake.future,
+          ]);
           continue;
         }
         if (units.isEmpty) {
           _prefetchExhausted = true;
-          await Future.delayed(_bufferPollInterval * 2);
+          await Future.any([
+            Future.delayed(_bufferPollInterval * 2),
+            _prefetchWake.future,
+          ]);
           continue;
         }
 
         // Enqueue placeholder segments in strict order with current version.
         final newSegments = <TtsSegment>[];
         for (final unit in units) {
-          if (_shouldStop) break;
+          if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+            break;
+          }
           final key = _segmentKey(unit);
           if (_bufferKeys.contains(key)) continue;
 
@@ -375,9 +472,21 @@ class OnlineTts extends BaseTts {
 
         final versionSignal = _fetchVersionChanged.future;
         for (var i = 0; i < newSegments.length; i += _batchSize) {
-          if (_shouldStop) break;
+          if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+            break;
+          }
           final batch = newSegments.skip(i).take(_batchSize).toList();
-          final futures = batch.map(_fetchAudioForSegment).toList();
+          final futures = batch
+              .map(
+                (segment) => _fetchAudioForSegment(
+                  segment,
+                  epoch: epoch,
+                  coordinator: coordinator,
+                  bookGen: bookGen,
+                  sessionGen: sessionGen,
+                ),
+              )
+              .toList();
           for (final f in futures) {
             unawaited(f);
           }
@@ -395,6 +504,8 @@ class OnlineTts extends BaseTts {
 
   Future<void> _abortReaderPlayback() async {
     _shouldStop = true;
+    _signalFetchVersionChanged();
+    _signalPrefetchWake();
     updateTtsState(TtsStateEnum.stopped);
     final playing = _playbackCompleter;
     if (playing != null && !playing.isCompleted) playing.complete();
@@ -405,8 +516,11 @@ class OnlineTts extends BaseTts {
 
   Future<List<TtsSentenceUnit>?> _collectUnits(
     TtsPlaybackCoordinator coordinator,
-    int count,
-  ) async {
+    int count, {
+    required int epoch,
+    required int bookGen,
+    required int sessionGen,
+  }) async {
     final prefetchCursor = _prefetchCursor;
     if (prefetchCursor == null) return const [];
 
@@ -416,7 +530,12 @@ class OnlineTts extends BaseTts {
         prefetchCursor,
         count,
         includeCurrent: includeCurrent,
+        expectedBookGeneration: bookGen,
+        expectedSessionGeneration: sessionGen,
       );
+      if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+        return const [];
+      }
       _readerCollectionFailures = 0;
       _prefetchSourceGeneration = coordinator.sourceGeneration;
       if (units.isNotEmpty) {
@@ -424,6 +543,9 @@ class OnlineTts extends BaseTts {
       }
       return units;
     } catch (e) {
+      if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+        return const [];
+      }
       AnxLog.severe('Collect sentences error: ${e.runtimeType}');
       if (e is ReaderBridgeDisposedException ||
           ++_readerCollectionFailures >= 3) {
@@ -441,8 +563,17 @@ class OnlineTts extends BaseTts {
     return backend.speak(text, voice, rate, pitch);
   }
 
-  Future<void> _fetchAudioForSegment(TtsSegment segment) async {
-    if (_shouldStop || segment.isReady) return;
+  Future<void> _fetchAudioForSegment(
+    TtsSegment segment, {
+    required int epoch,
+    required TtsPlaybackCoordinator coordinator,
+    required int bookGen,
+    required int sessionGen,
+  }) async {
+    if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen) ||
+        segment.isReady) {
+      return;
+    }
 
     final targetVersion = segment.fetchVersion;
     if (_inFlightVersions[segment] == targetVersion) return;
@@ -450,16 +581,20 @@ class OnlineTts extends BaseTts {
 
     try {
       for (var attempt = 0; attempt <= _maxRetries; attempt++) {
-        if (_shouldStop || segment.isReady) return;
+        if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen) ||
+            segment.isReady) {
+          return;
+        }
         if (segment.fetchVersion != targetVersion) return;
 
         try {
           final bytes = await _synthesize(segment.unit.text)
               .timeout(Duration(seconds: _fetchTimeoutSeconds));
 
-          if (segment.fetchVersion != targetVersion) {
+          if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen) ||
+              segment.fetchVersion != targetVersion) {
             AnxLog.info(
-              'Audio fetch completed but version changed - discarding '
+              'Audio fetch completed but session/version changed - discarding '
               '(segment version: ${segment.fetchVersion}, target: $targetVersion)',
             );
             return;
@@ -472,7 +607,10 @@ class OnlineTts extends BaseTts {
           }
           return;
         } on TimeoutException {
-          if (segment.fetchVersion != targetVersion) return;
+          if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen) ||
+              segment.fetchVersion != targetVersion) {
+            return;
+          }
           AnxLog.severe(
             'Fetch timeout (attempt ${attempt + 1}/${_maxRetries + 1})',
           );
@@ -480,7 +618,10 @@ class OnlineTts extends BaseTts {
             segment.isSilent = true;
           }
         } catch (e) {
-          if (segment.fetchVersion != targetVersion) return;
+          if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen) ||
+              segment.fetchVersion != targetVersion) {
+            return;
+          }
           AnxLog.severe(
             'Fetch error (attempt ${attempt + 1}): ${e.runtimeType}',
           );
@@ -497,7 +638,12 @@ class OnlineTts extends BaseTts {
   }
 
   // ============ Consumer: Player Loop ============
-  Future<void> _startPlayer() async {
+  Future<void> _startPlayer({
+    required int epoch,
+    required TtsPlaybackCoordinator coordinator,
+    required int bookGen,
+    required int sessionGen,
+  }) async {
     if (_isPlayerRunning) return;
     _isPlayerRunning = true;
     _playerCompleter = Completer<void>();
@@ -505,23 +651,31 @@ class OnlineTts extends BaseTts {
     final audioPlayer = await _ensurePlayer();
 
     try {
-      while (!_shouldStop) {
-        while (_buffer.isEmpty && !_shouldStop) {
+      while (_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+        while (_buffer.isEmpty &&
+            _isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
           if (_prefetchExhausted) {
-            _shouldStop = true;
-            updateTtsState(TtsStateEnum.stopped);
-            unawaited(_coordinator?.persistCurrentPosition());
+            if (_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+              _shouldStop = true;
+              updateTtsState(TtsStateEnum.stopped);
+              unawaited(
+                coordinator.persistCurrentPosition(
+                  expectedBookGeneration: bookGen,
+                ),
+              );
+            }
             return;
           }
           await Future.delayed(_bufferPollInterval);
         }
-        if (_shouldStop) break;
+        if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) break;
 
         final segment = _buffer.first;
-        while (!segment.isReady && !_shouldStop) {
+        while (!segment.isReady &&
+            _isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
           await Future.delayed(_readyPollInterval);
         }
-        if (_shouldStop) break;
+        if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) break;
         if (!segment.isReady) continue;
 
         final audioBytes = segment.audio;
@@ -533,12 +687,12 @@ class OnlineTts extends BaseTts {
         _currentSegment = segment;
         _currentVoiceText = segment.unit.text;
 
-        final coordinator = _coordinator;
-        final sessionGen = coordinator?.sessionGeneration;
-        if (coordinator != null) {
-          await coordinator.onUnitStarted(segment.unit);
-        }
-        if (_shouldStop) break;
+        await coordinator.onUnitStarted(
+          segment.unit,
+          expectedBookGeneration: bookGen,
+          expectedSessionGeneration: sessionGen,
+        );
+        if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) break;
 
         if (segment.isSilent) {
           if (_silentDelay > Duration.zero) {
@@ -558,15 +712,46 @@ class OnlineTts extends BaseTts {
         _currentSegment = null;
 
         // Advance playback cursor ONLY after this unit finishes speaking.
-        if (!_shouldStop &&
-            coordinator != null &&
-            coordinator.sessionGeneration == sessionGen) {
-          await coordinator.advance(notifyUnitStarted: false);
+        if (_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+          final nextUnit = await coordinator.advance(
+            notifyUnitStarted: false,
+            expectedBookGeneration: bookGen,
+            expectedSessionGeneration: sessionGen,
+          );
+          if (!_isSessionActive(epoch, coordinator, bookGen, sessionGen)) {
+            break;
+          }
+          if (nextUnit == null) {
+            _prefetchExhausted = true;
+          } else if (_buffer.isEmpty) {
+            // Non-background sources (PDF / WebView fallback) can only peek
+            // within the currently loaded page/section. Now that `advance()`
+            // moved the bridge onto the next page and returned its first
+            // sentence, seed the buffer with `nextUnit` and re-anchor
+            // prefetching at the new cursor so the rest of that page plays
+            // continuously instead of stopping after page one.
+            _bufferKeys.clear();
+            final key = _segmentKey(nextUnit);
+            _bufferKeys.add(key);
+            _buffer.add(
+              TtsSegment(
+                unit: nextUnit,
+                fetchVersion: _audioFetchVersion,
+              ),
+            );
+            _prefetchCursor = coordinator.createPrefetchCursor();
+            _prefetchNeedsCurrent = false;
+            _prefetchExhausted = false;
+            _prefetchEpoch++;
+            _signalPrefetchWake();
+          }
         }
       }
     } catch (e) {
       AnxLog.severe('Player loop error: ${e.runtimeType}');
-      await _abortReaderPlayback();
+      if (_speakEpoch == epoch && coordinator.bookGeneration == bookGen) {
+        await _abortReaderPlayback();
+      }
     } finally {
       _isPlayerRunning = false;
       _playerCompleter?.complete();
@@ -604,9 +789,10 @@ class OnlineTts extends BaseTts {
   // ============ Public API ============
   @override
   Future<void> speak({String? content, bool syncToCurrent = true}) async {
-    if (_shouldStop && (_isPlayerRunning || _isPrefetcherRunning)) {
+    if (_isPlayerRunning || _isPrefetcherRunning) {
       await stop();
     }
+    final epoch = ++_speakEpoch;
     _shouldStop = false;
     _readerCollectionFailures = 0;
     updateTtsState(TtsStateEnum.playing);
@@ -617,40 +803,77 @@ class OnlineTts extends BaseTts {
       return;
     }
 
+    final bookGen = coordinator.bookGeneration;
+
     try {
       if (syncToCurrent || coordinator.playbackCursor == null) {
         final initial = await coordinator.start();
+        if (_shouldStop ||
+            _speakEpoch != epoch ||
+            !identical(_coordinator, coordinator) ||
+            coordinator.bookGeneration != bookGen) {
+          return;
+        }
         if (initial == null) {
           updateTtsState(TtsStateEnum.stopped);
           return;
         }
       }
     } on ReaderBridgeDisposedException {
-      await _abortReaderPlayback();
+      if (_speakEpoch == epoch && coordinator.bookGeneration == bookGen) {
+        await _abortReaderPlayback();
+      }
       return;
     } on ReaderBridgeTimeoutException {
-      await _abortReaderPlayback();
+      if (_speakEpoch == epoch && coordinator.bookGeneration == bookGen) {
+        await _abortReaderPlayback();
+      }
       return;
     } catch (e) {
       AnxLog.severe('Online TTS start failed: ${e.runtimeType}');
-      await _abortReaderPlayback();
+      if (_speakEpoch == epoch && coordinator.bookGeneration == bookGen) {
+        await _abortReaderPlayback();
+      }
       return;
     }
 
-    if (_shouldStop) return;
+    if (_shouldStop ||
+        _speakEpoch != epoch ||
+        !identical(_coordinator, coordinator) ||
+        coordinator.bookGeneration != bookGen) {
+      return;
+    }
+    final sessionGen = coordinator.sessionGeneration;
     _prefetchCursor = coordinator.createPrefetchCursor();
     _prefetchNeedsCurrent = true;
     _prefetchExhausted = false;
-    _prefetchSessionGeneration = coordinator.sessionGeneration;
+    _prefetchBookGeneration = bookGen;
+    _prefetchSessionGeneration = sessionGen;
     _prefetchSourceGeneration = coordinator.sourceGeneration;
+    _prefetchEpoch++;
 
-    unawaited(_startPrefetcher());
-    await _startPlayer();
+    unawaited(_startPrefetcher(
+      epoch: epoch,
+      coordinator: coordinator,
+      bookGen: bookGen,
+      sessionGen: sessionGen,
+    ));
+    await _startPlayer(
+      epoch: epoch,
+      coordinator: coordinator,
+      bookGen: bookGen,
+      sessionGen: sessionGen,
+    );
   }
 
   @override
   Future<void> stop() async {
+    _speakEpoch++;
+    _prefetchEpoch++;
+    _audioFetchVersion++;
     _shouldStop = true;
+    _signalFetchVersionChanged();
+    _signalPrefetchWake();
     updateTtsState(TtsStateEnum.stopped);
 
     final playing = _playbackCompleter;
@@ -684,15 +907,23 @@ class OnlineTts extends BaseTts {
     Function? legacyMove,
   ) async {
     await stop();
+    final epoch = _speakEpoch;
     final coordinator = _coordinator;
     if (coordinator != null) {
+      final bookGen = coordinator.bookGeneration;
       final moved = await move(coordinator);
-      if (moved == null) return;
+      if (moved == null ||
+          _speakEpoch != epoch ||
+          !identical(_coordinator, coordinator) ||
+          coordinator.bookGeneration != bookGen) {
+        return;
+      }
       await speak(syncToCurrent: false);
       return;
     }
     if (legacyMove != null) {
       await legacyMove();
+      if (_speakEpoch != epoch) return;
       await speak(syncToCurrent: false);
     }
   }

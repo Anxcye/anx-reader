@@ -34,11 +34,13 @@ class BookContentCacheStats {
 final class _BookIndexCache {
   const _BookIndexCache({
     required this.spineCount,
+    required this.spineLinear,
     required this.toc,
     required this.hrefToSpineIndex,
   });
 
   final int spineCount;
+  final List<bool> spineLinear;
   final List<TocItem> toc;
   final Map<String, int> hrefToSpineIndex;
 }
@@ -106,6 +108,16 @@ class DefaultBookContentEngine implements BookContentEngine {
 
     final index = await _loadBookIndex(book, key);
     return index.spineCount;
+  }
+
+  @override
+  Future<List<bool>> getSpineLinearity(BookRef book) async {
+    final key = await _resolveBookKey(book);
+    final cached = _bookIndexCache.get(key);
+    if (cached != null) return cached.spineLinear;
+
+    final index = await _loadBookIndex(book, key);
+    return index.spineLinear;
   }
 
   @override
@@ -244,6 +256,7 @@ class DefaultBookContentEngine implements BookContentEngine {
     final raw = await _runTask(() => _readIndexSync(path, format));
     final cached = _BookIndexCache(
       spineCount: raw.spineCount,
+      spineLinear: raw.spineLinear,
       toc: raw.toc,
       hrefToSpineIndex: raw.hrefToSpineIndex,
     );
@@ -367,11 +380,13 @@ class DefaultBookContentEngine implements BookContentEngine {
 final class _RawBookIndex {
   const _RawBookIndex({
     required this.spineCount,
+    required this.spineLinear,
     required this.toc,
     required this.hrefToSpineIndex,
   });
 
   final int spineCount;
+  final List<bool> spineLinear;
   final List<TocItem> toc;
   final Map<String, int> hrefToSpineIndex;
 }
@@ -435,11 +450,14 @@ Future<_RawBookIndex> _readIndexSync(
   final doc = await openParsedBookDocument(path, formatHint: format);
   try {
     final hrefMap = <String, int>{};
+    final spineLinear = <bool>[];
     for (final sec in doc.spine) {
       hrefMap[sec.href] = sec.index;
+      spineLinear.add(sec.linear);
     }
     return _RawBookIndex(
       spineCount: doc.spine.length,
+      spineLinear: List<bool>.unmodifiable(spineLinear),
       toc: doc.toc,
       hrefToSpineIndex: hrefMap,
     );

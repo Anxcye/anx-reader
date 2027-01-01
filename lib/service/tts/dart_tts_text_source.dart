@@ -27,12 +27,33 @@ class DartTtsTextSource implements TtsTextSource {
   final LruCache<int, List<TtsSentenceUnit>> _sentenceCache;
 
   int? _spineCount;
+  List<bool>? _spineLinear;
+  bool _hasAnyLinearSection = false;
 
   @override
   bool get isBackgroundSafe => true;
 
-  Future<int> _ensureSpineCount() async {
-    return _spineCount ??= await _engine.getSpineCount(bookRef);
+  Future<({int spineCount, List<bool> linearity})> _ensureSpineMeta() async {
+    final cachedCount = _spineCount;
+    final cachedLinear = _spineLinear;
+    if (cachedCount != null && cachedLinear != null) {
+      return (spineCount: cachedCount, linearity: cachedLinear);
+    }
+
+    final linearity = await _engine.getSpineLinearity(bookRef);
+    final spineCount = linearity.length;
+    _spineCount = spineCount;
+    _spineLinear = linearity;
+    _hasAnyLinearSection = linearity.any((isLinear) => isLinear);
+    return (spineCount: spineCount, linearity: linearity);
+  }
+
+  bool _isLinearSection(int spineIndex, List<bool> linearity) {
+    if (spineIndex < 0 || spineIndex >= linearity.length) return false;
+    // If every spine item in a malformed book is marked non-linear, treat all
+    // items as readable instead of rendering the entire book empty.
+    if (!_hasAnyLinearSection) return true;
+    return linearity[spineIndex];
   }
 
   Future<List<TtsSentenceUnit>> _loadSentences(int spineIndex) async {
@@ -49,15 +70,17 @@ class DartTtsTextSource implements TtsTextSource {
     return sentences;
   }
 
-  Future<int?> _findNonEmptySection(
+  Future<int?> _findLinearNonEmptySection(
     int startIndex, {
     required int direction,
-    required int spineCount,
+    required List<bool> linearity,
   }) async {
     var idx = startIndex;
-    while (idx >= 0 && idx < spineCount) {
-      final sentences = await _loadSentences(idx);
-      if (sentences.isNotEmpty) return idx;
+    while (idx >= 0 && idx < linearity.length) {
+      if (_isLinearSection(idx, linearity)) {
+        final sentences = await _loadSentences(idx);
+        if (sentences.isNotEmpty) return idx;
+      }
       idx += direction;
     }
     return null;
@@ -100,12 +123,14 @@ class DartTtsTextSource implements TtsTextSource {
 
   @override
   Future<TtsCursor> seekToCfi(String? cfi) async {
-    final spineCount = await _ensureSpineCount();
+    final meta = await _ensureSpineMeta();
+    final spineCount = meta.spineCount;
+    final linearity = meta.linearity;
     if (spineCount <= 0) {
       return TtsCursor(spineIndex: 0, sentenceIndex: 0, cfi: cfi);
     }
 
-    var targetSpine = 0;
+    int? targetSpine;
     ParsedCfi? parsed;
     final trimmed = cfi?.trim() ?? '';
     if (trimmed.isNotEmpty) {
@@ -117,27 +142,43 @@ class DartTtsTextSource implements TtsTextSource {
         }
       } catch (_) {
         parsed = null;
-        targetSpine = 0;
+        targetSpine = null;
       }
     }
 
-    var resolvedSpine = targetSpine;
-    var sentences = await _loadSentences(resolvedSpine);
+    int resolvedSpine;
+    List<TtsSentenceUnit> sentences;
+    if (targetSpine != null) {
+      resolvedSpine = targetSpine;
+      sentences = await _loadSentences(resolvedSpine);
+    } else {
+      final firstLinear = await _findLinearNonEmptySection(
+        0,
+        direction: 1,
+        linearity: linearity,
+      );
+      if (firstLinear == null) {
+        return TtsCursor(spineIndex: 0, sentenceIndex: 0, cfi: cfi);
+      }
+      resolvedSpine = firstLinear;
+      sentences = await _loadSentences(resolvedSpine);
+    }
+
     if (sentences.isEmpty) {
-      final nextNonEmpty = await _findNonEmptySection(
+      final nextNonEmpty = await _findLinearNonEmptySection(
         resolvedSpine + 1,
         direction: 1,
-        spineCount: spineCount,
+        linearity: linearity,
       );
       if (nextNonEmpty != null) {
         resolvedSpine = nextNonEmpty;
         sentences = await _loadSentences(resolvedSpine);
-        parsed = null; // Moved to a subsequent chapter; start from sentence 0.
+        parsed = null; // Moved to a subsequent linear chapter; start at sentence 0.
       } else {
-        final prevNonEmpty = await _findNonEmptySection(
+        final prevNonEmpty = await _findLinearNonEmptySection(
           resolvedSpine - 1,
           direction: -1,
-          spineCount: spineCount,
+          linearity: linearity,
         );
         if (prevNonEmpty == null) {
           return TtsCursor(spineIndex: 0, sentenceIndex: 0, cfi: cfi);
@@ -148,9 +189,10 @@ class DartTtsTextSource implements TtsTextSource {
       }
     }
 
-    final resolvedSentence = (parsed != null && resolvedSpine == targetSpine)
-        ? _resolveSentenceIndex(sentences, trimmed, parsed)
-        : 0;
+    final resolvedSentence =
+        (parsed != null && targetSpine != null && resolvedSpine == targetSpine)
+            ? _resolveSentenceIndex(sentences, trimmed, parsed)
+            : 0;
     final unit = sentences[resolvedSentence];
     return TtsCursor(
       spineIndex: unit.spineIndex,
@@ -162,21 +204,27 @@ class DartTtsTextSource implements TtsTextSource {
 
   @override
   Future<TtsSentenceUnit?> current(TtsCursor cursor) async {
-    final spineCount = await _ensureSpineCount();
+    final meta = await _ensureSpineMeta();
+    final spineCount = meta.spineCount;
+    final linearity = meta.linearity;
     if (spineCount <= 0) return null;
 
-    var sIdx = cursor.spineIndex.clamp(0, spineCount - 1);
-    var sentIdx = cursor.sentenceIndex < 0 ? 0 : cursor.sentenceIndex;
+    final startSpine = cursor.spineIndex.clamp(0, spineCount - 1);
+    final startSentence = cursor.sentenceIndex < 0 ? 0 : cursor.sentenceIndex;
 
-    while (sIdx < spineCount) {
-      final sentences = await _loadSentences(sIdx);
-      if (sentIdx < sentences.length) {
-        return sentences[sentIdx];
-      }
-      sIdx++;
-      sentIdx = 0;
+    final initialSentences = await _loadSentences(startSpine);
+    if (startSentence < initialSentences.length) {
+      return initialSentences[startSentence];
     }
-    return null;
+
+    final nextLinear = await _findLinearNonEmptySection(
+      startSpine + 1,
+      direction: 1,
+      linearity: linearity,
+    );
+    if (nextLinear == null) return null;
+    final nextSentences = await _loadSentences(nextLinear);
+    return nextSentences.isEmpty ? null : nextSentences.first;
   }
 
   @override
@@ -186,15 +234,27 @@ class DartTtsTextSource implements TtsTextSource {
     bool includeCurrent = false,
   }) async {
     if (count <= 0) return const [];
-    final spineCount = await _ensureSpineCount();
+    final meta = await _ensureSpineMeta();
+    final spineCount = meta.spineCount;
+    final linearity = meta.linearity;
     if (spineCount <= 0) return const [];
 
     final results = <TtsSentenceUnit>[];
-    var sIdx = cursor.spineIndex < 0 ? 0 : cursor.spineIndex;
+    final startSpine = cursor.spineIndex < 0 ? 0 : cursor.spineIndex;
+    var sIdx = startSpine;
     var sentIdx = includeCurrent ? cursor.sentenceIndex : cursor.sentenceIndex + 1;
     if (sentIdx < 0) sentIdx = 0;
 
     while (results.length < count && sIdx < spineCount) {
+      // Allow finishing the section the cursor is already in (even if sought
+      // directly to an auxiliary item), but skip all non-linear items when
+      // advancing across section boundaries.
+      if (sIdx != startSpine && !_isLinearSection(sIdx, linearity)) {
+        sIdx++;
+        sentIdx = 0;
+        continue;
+      }
+
       final sentences = await _loadSentences(sIdx);
       if (sentIdx < sentences.length) {
         final remaining = count - results.length;
@@ -213,17 +273,19 @@ class DartTtsTextSource implements TtsTextSource {
 
   @override
   Future<TtsSentenceUnit?> advance(TtsCursor cursor) async {
-    final spineCount = await _ensureSpineCount();
+    final meta = await _ensureSpineMeta();
+    final spineCount = meta.spineCount;
+    final linearity = meta.linearity;
     if (spineCount <= 0) return null;
 
-    var sIdx = cursor.spineIndex < 0 ? 0 : cursor.spineIndex;
-    var sentIdx = cursor.sentenceIndex + 1;
-    if (sentIdx < 0) sentIdx = 0;
+    final startSpine = cursor.spineIndex < 0 ? 0 : cursor.spineIndex;
+    final nextSentIdx = cursor.sentenceIndex + 1;
 
-    while (sIdx < spineCount) {
-      final sentences = await _loadSentences(sIdx);
-      if (sentIdx < sentences.length) {
-        final unit = sentences[sentIdx];
+    if (startSpine < spineCount) {
+      final currentSentences = await _loadSentences(startSpine);
+      final clampedNext = nextSentIdx < 0 ? 0 : nextSentIdx;
+      if (clampedNext < currentSentences.length) {
+        final unit = currentSentences[clampedNext];
         cursor
           ..spineIndex = unit.spineIndex
           ..sentenceIndex = unit.sentenceIndex
@@ -231,57 +293,91 @@ class DartTtsTextSource implements TtsTextSource {
           ..chapterTitle = unit.chapterTitle;
         return unit;
       }
-      sIdx++;
-      sentIdx = 0;
     }
-    return null;
+
+    final nextLinear = await _findLinearNonEmptySection(
+      startSpine + 1,
+      direction: 1,
+      linearity: linearity,
+    );
+    if (nextLinear == null) return null;
+
+    final nextSentences = await _loadSentences(nextLinear);
+    if (nextSentences.isEmpty) return null;
+    final unit = nextSentences.first;
+    cursor
+      ..spineIndex = unit.spineIndex
+      ..sentenceIndex = unit.sentenceIndex
+      ..cfi = unit.cfi
+      ..chapterTitle = unit.chapterTitle;
+    return unit;
   }
 
   @override
   Future<TtsSentenceUnit?> retreat(TtsCursor cursor) async {
-    final spineCount = await _ensureSpineCount();
+    final meta = await _ensureSpineMeta();
+    final spineCount = meta.spineCount;
+    final linearity = meta.linearity;
     if (spineCount <= 0) return null;
 
-    var sIdx = cursor.spineIndex.clamp(0, spineCount - 1);
-    var sentIdx = cursor.sentenceIndex - 1;
+    final startSpine = cursor.spineIndex.clamp(0, spineCount - 1);
+    final prevSentIdx = cursor.sentenceIndex - 1;
 
-    while (sIdx >= 0) {
-      final sentences = await _loadSentences(sIdx);
-      if (sentences.isNotEmpty) {
-        if (sentIdx >= sentences.length) {
-          sentIdx = sentences.length - 1;
-        }
-        if (sentIdx >= 0) {
-          final unit = sentences[sentIdx];
-          cursor
-            ..spineIndex = unit.spineIndex
-            ..sentenceIndex = unit.sentenceIndex
-            ..cfi = unit.cfi
-            ..chapterTitle = unit.chapterTitle;
-          return unit;
-        }
-      }
-      sIdx--;
-      if (sIdx >= 0) {
-        final prevSentences = await _loadSentences(sIdx);
-        sentIdx = prevSentences.length - 1;
+    if (prevSentIdx >= 0) {
+      final currentSentences = await _loadSentences(startSpine);
+      if (currentSentences.isNotEmpty) {
+        final resolvedIdx = prevSentIdx >= currentSentences.length
+            ? currentSentences.length - 1
+            : prevSentIdx;
+        final unit = currentSentences[resolvedIdx];
+        cursor
+          ..spineIndex = unit.spineIndex
+          ..sentenceIndex = unit.sentenceIndex
+          ..cfi = unit.cfi
+          ..chapterTitle = unit.chapterTitle;
+        return unit;
       }
     }
-    return null;
+
+    final prevLinear = await _findLinearNonEmptySection(
+      startSpine - 1,
+      direction: -1,
+      linearity: linearity,
+    );
+    if (prevLinear == null) return null;
+
+    final prevSentences = await _loadSentences(prevLinear);
+    if (prevSentences.isEmpty) return null;
+    final unit = prevSentences.last;
+    cursor
+      ..spineIndex = unit.spineIndex
+      ..sentenceIndex = unit.sentenceIndex
+      ..cfi = unit.cfi
+      ..chapterTitle = unit.chapterTitle;
+    return unit;
   }
 
   @override
   Future<TtsSentenceUnit?> jumpToSection(TtsCursor cursor, int delta) async {
     if (delta == 0) return current(cursor);
-    final spineCount = await _ensureSpineCount();
+    final meta = await _ensureSpineMeta();
+    final spineCount = meta.spineCount;
+    final linearity = meta.linearity;
     if (spineCount <= 0) return null;
 
     final direction = delta > 0 ? 1 : -1;
-    final found = await _findNonEmptySection(
-      cursor.spineIndex + delta,
-      direction: direction,
-      spineCount: spineCount,
-    );
+    final steps = delta.abs();
+    var currentIdx = cursor.spineIndex;
+    int? found;
+    for (var step = 0; step < steps; step++) {
+      found = await _findLinearNonEmptySection(
+        currentIdx + direction,
+        direction: direction,
+        linearity: linearity,
+      );
+      if (found == null) return null;
+      currentIdx = found;
+    }
     if (found == null) return null;
 
     final sentences = await _loadSentences(found);

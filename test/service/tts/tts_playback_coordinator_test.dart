@@ -273,12 +273,14 @@ class _FakeWebViewController implements EpubWebViewController {
 }
 
 TtsBookContext _sampleBook({
+  int bookId = 42,
+  String title = 'Test Book',
   String filePath = '/tmp/book.epub',
   bool persistProgress = true,
 }) =>
     TtsBookContext(
-      bookId: 42,
-      title: 'Test Book',
+      bookId: bookId,
+      title: title,
       author: 'Test Author',
       coverFullPath: '',
       filePath: filePath,
@@ -697,5 +699,399 @@ void main() {
       await speakFuture.timeout(const Duration(seconds: 2));
       await coordinator.dispose();
     });
+
+    test(
+        'discards stale async TTS start/advance/synthesis state when switching from book A to book B',
+        () async {
+      final persisted = <({int bookId, String? cfi, String text})>[];
+      final mediaEvents = <({int bookId, String title})>[];
+      final coordinator = TtsPlaybackCoordinator(
+        onPersistProgress: (book, unit) async {
+          persisted.add((bookId: book.bookId, cfi: unit.cfi, text: unit.text));
+        },
+        onMediaItemUpdate: (book, title) {
+          mediaEvents.add((bookId: book.bookId, title: title));
+        },
+      );
+
+      final bookA = _sampleBook(bookId: 101, title: 'Book A');
+      final bookB = _sampleBook(bookId: 202, title: 'Book B');
+      final bookASeekGate = Completer<void>();
+      final bookAChapters = [
+        [
+          TtsSentenceUnit(
+            spineIndex: 0,
+            chapterTitle: 'Book A Ch 1',
+            sentenceIndex: 0,
+            text: 'Book A delayed sentence.',
+            charOffset: 0,
+            cfi: 'epubcfi(/6/2!/4/2/1:0[bookA])',
+            contextHash: TtsSentenceUnit.computeContextHash('Book A delayed sentence.'),
+          ),
+        ],
+      ];
+      final bookBChapters = [
+        [
+          TtsSentenceUnit(
+            spineIndex: 0,
+            chapterTitle: 'Book B Ch 1',
+            sentenceIndex: 0,
+            text: 'Book B active sentence.',
+            charOffset: 0,
+            cfi: 'epubcfi(/6/2!/4/2/1:0[bookB])',
+            contextHash: TtsSentenceUnit.computeContextHash('Book B active sentence.'),
+          ),
+        ],
+      ];
+
+      final delayedSourceA = _DelayedSeekTextSource(
+        bookAChapters,
+        seekGate: bookASeekGate,
+      );
+      final sourceB = _FakeTtsTextSource(bookBChapters);
+      final sinkB = _FakeHighlightSink();
+
+      // 1. Coordinator-level race: start Book A (pending), switch to Book B
+      //    before A completes, then resolve A, then pause on B.
+      await coordinator.configureSession(
+        book: bookA,
+        primarySource: delayedSourceA,
+      );
+      final pendingStartA = coordinator.start();
+      await Future<void>.delayed(Duration.zero);
+
+      await coordinator.configureSession(
+        book: bookB,
+        primarySource: sourceB,
+        highlightSink: sinkB,
+      );
+
+      // Complete Book A's delayed seek after switching to Book B.
+      bookASeekGate.complete();
+      final staleResultA = await pendingStartA;
+      expect(staleResultA, isNull);
+      expect(coordinator.currentBook?.bookId, bookB.bookId);
+      expect(coordinator.currentUnit, isNull);
+      expect(coordinator.playbackCursor, isNull);
+      expect(mediaEvents, isEmpty);
+      expect(sinkB.highlights, isEmpty);
+
+      // Pausing on Book B must NOT persist Book A's CFI to Book B's callback.
+      await coordinator.onPaused();
+      expect(persisted, isEmpty);
+
+      // 1b. Stale pending advance() failure from Book A must NOT trigger
+      //     fallback on Book B or corrupt Book B's active cursor.
+      final advanceFailGate = Completer<void>();
+      final failingAdvanceA = _DelayedSeekTextSource(
+        bookAChapters,
+        seekGate: Completer<void>()..complete(),
+        advanceGate: advanceFailGate,
+        throwOnAdvance: StateError('book A disposed mid-advance'),
+      );
+      final fallbackForB = _FakeTtsTextSource(
+        bookBChapters,
+        isBackgroundSafe: false,
+      );
+      await coordinator.configureSession(
+        book: bookA,
+        primarySource: failingAdvanceA,
+      );
+      await coordinator.start();
+      final pendingAdvanceA = coordinator.advance();
+      await Future<void>.delayed(Duration.zero);
+
+      await coordinator.configureSession(
+        book: bookB,
+        primarySource: _FakeTtsTextSource(bookBChapters),
+        fallbackSource: fallbackForB,
+        highlightSink: sinkB,
+      );
+      final startedB = await coordinator.start();
+      expect(startedB?.text, 'Book B active sentence.');
+
+      advanceFailGate.complete();
+      expect(await pendingAdvanceA, isNull);
+      expect(coordinator.isUsingFallback, isFalse);
+      expect(coordinator.currentBook?.bookId, bookB.bookId);
+      expect(coordinator.currentUnit?.text, 'Book B active sentence.');
+      mediaEvents.clear();
+      sinkB.highlights.clear();
+
+      // 2. OnlineTts end-to-end race: start Book A via OnlineTts (pending),
+      //    switch to Book B and start playing Book B, then complete Book A.
+      final bookAGate2 = Completer<void>();
+      final delayedSourceA2 = _DelayedSeekTextSource(
+        bookAChapters,
+        seekGate: bookAGate2,
+      );
+      final fallbackB = _FakeTtsTextSource(bookBChapters, isBackgroundSafe: false);
+
+      await coordinator.configureSession(
+        book: bookA,
+        primarySource: delayedSourceA2,
+      );
+      final fakeAudio = _FakeAudioOutput();
+      final spokenTexts = <String>[];
+      final tts = OnlineTts.forTesting(
+        audioOutputFactory: (_) async => fakeAudio,
+        synthesizer: (text, _, __, ___) async {
+          spokenTexts.add(text);
+          return Uint8List.fromList([text.length]);
+        },
+      );
+      await tts.initCoordinator(coordinator);
+
+      final speakA = tts.speak();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      // Switch to Book B while Book A's start() is still pending.
+      await coordinator.configureSession(
+        book: bookB,
+        primarySource: _FakeTtsTextSource(bookBChapters),
+        fallbackSource: fallbackB,
+        highlightSink: sinkB,
+      );
+      await tts.initCoordinator(coordinator);
+      final speakB = tts.speak();
+
+      // Wait for Book B to start playing.
+      for (var i = 0; i < 60 && fakeAudio.playedBytes.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+
+      // Now complete Book A's delayed operation.
+      bookAGate2.complete();
+      await speakA.timeout(const Duration(seconds: 2));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // Active state must belong strictly to Book B, never Book A.
+      expect(coordinator.isUsingFallback, isFalse);
+      expect(tts.isPlaying, isTrue);
+      expect(tts.currentVoiceText, 'Book B active sentence.');
+      expect(coordinator.currentUnit?.text, 'Book B active sentence.');
+      expect(spokenTexts, ['Book B active sentence.']);
+      expect(
+        mediaEvents.every((e) => e.bookId == bookB.bookId),
+        isTrue,
+      );
+
+      // Pausing must persist ONLY Book B's CFI to Book B's callback.
+      await tts.pause();
+      await coordinator.onPaused();
+      expect(persisted, [
+        (
+          bookId: bookB.bookId,
+          cfi: 'epubcfi(/6/2!/4/2/1:0[bookB])',
+          text: 'Book B active sentence.',
+        ),
+      ]);
+
+      await tts.stop();
+      await speakB.timeout(const Duration(seconds: 2));
+      await coordinator.dispose();
+    });
+
+    test(
+        'PDF / WebView fallback OnlineTts plays continuously across two-page bridge boundaries',
+        () async {
+      // Simulate real foliate-js / PDF WebView behavior:
+      // - ttsCollectDetails ONLY sees sentences on the currently active page
+      //   and returns [] at the end of page 1.
+      // - ttsNext() advances through sentences on the current page and crosses
+      //   onto page 2 when page 1 finishes, returning page 2's first sentence.
+      Future<({List<String> mediaTitles, List<String> persisted})>
+          runTwoPageWebViewCase({
+        required TtsBookContext book,
+        required List<List<({String text, String? cfi})>> pages,
+        required List<String> pageTitles,
+      }) async {
+        var currentPage = 0;
+        var currentSentence = 0;
+
+        final controller = _FakeWebViewController()
+          ..onCallAsync = (body) async {
+            if (body.contains('ttsCurrentDetail')) {
+              if (currentPage >= pages.length) {
+                return const EpubJavaScriptResult(value: null);
+              }
+              final item = pages[currentPage][currentSentence];
+              return EpubJavaScriptResult(
+                value: {'text': item.text, 'cfi': item.cfi},
+              );
+            }
+            if (body.contains('ttsCollectDetails')) {
+              final match = RegExp(
+                r'ttsCollectDetails\((\d+),\s*(true|false),\s*(\d+)\)',
+              ).firstMatch(body)!;
+              final count = int.parse(match.group(1)!);
+              final includeCurrent = match.group(2) == 'true';
+              final offset = int.parse(match.group(3)!);
+
+              final page = pages[currentPage];
+              final out = <Map<String, Object?>>[];
+              if (includeCurrent && currentSentence < page.length) {
+                final cur = page[currentSentence];
+                out.add({'text': cur.text, 'cfi': cur.cfi});
+              }
+              final startIdx = currentSentence + offset;
+              for (var idx = startIdx;
+                  idx < page.length && out.length < count;
+                  idx++) {
+                out.add({'text': page[idx].text, 'cfi': page[idx].cfi});
+              }
+              return EpubJavaScriptResult(value: out);
+            }
+            if (body.contains('ttsNext()')) {
+              if (currentSentence + 1 < pages[currentPage].length) {
+                currentSentence++;
+                return EpubJavaScriptResult(
+                  value: pages[currentPage][currentSentence].text,
+                );
+              }
+              if (currentPage + 1 < pages.length) {
+                currentPage++;
+                currentSentence = 0;
+                return EpubJavaScriptResult(
+                  value: pages[currentPage][currentSentence].text,
+                );
+              }
+              return const EpubJavaScriptResult(value: '');
+            }
+            return const EpubJavaScriptResult();
+          };
+
+        final bridge = TypedReaderBridge(controller);
+        final persisted = <String>[];
+        final mediaTitles = <String>[];
+        final coordinator = TtsPlaybackCoordinator(
+          onPersistProgress: (_, unit) async {
+            if (unit.cfi != null) persisted.add(unit.cfi!);
+          },
+          onMediaItemUpdate: (_, title) => mediaTitles.add(title),
+        );
+
+        final sources = TtsPlaybackCoordinator.createTextSources(
+          book: book,
+          bridgeProvider: () => bridge,
+          chapterTitleProvider: () => pageTitles[currentPage],
+          useNativeEngine: false,
+        );
+        expect(sources.primary, isA<WebViewTtsTextSource>());
+
+        await coordinator.configureSession(
+          book: book,
+          primarySource: sources.primary,
+          fallbackSource: sources.fallback,
+        );
+
+        final fakeAudio = _FakeAudioOutput();
+        final playedTexts = <String>[];
+        final tts = OnlineTts.forTesting(
+          audioOutputFactory: (_) async => fakeAudio,
+          synthesizer: (text, _, __, ___) async {
+            return Uint8List.fromList(text.codeUnits);
+          },
+        );
+        await tts.initCoordinator(coordinator);
+
+        final speakFuture = tts.speak();
+        final expectedTexts =
+            pages.expand((p) => p).map((item) => item.text).toList();
+
+        for (var step = 0; step < expectedTexts.length; step++) {
+          for (var i = 0;
+              i < 80 && fakeAudio.playedBytes.length <= step;
+              i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          expect(
+            fakeAudio.playedBytes.length,
+            greaterThan(step),
+            reason:
+                'Playback stopped prematurely before sentence $step (${expectedTexts[step]})',
+          );
+          playedTexts.add(String.fromCharCodes(fakeAudio.playedBytes[step]));
+          fakeAudio.completeCurrent();
+        }
+
+        await speakFuture.timeout(const Duration(seconds: 2));
+        expect(playedTexts, expectedTexts);
+        expect(tts.ttsStateNotifier.value, TtsStateEnum.stopped);
+        expect(currentPage, pages.length - 1);
+
+        bridge.dispose();
+        await coordinator.dispose();
+        return (mediaTitles: mediaTitles, persisted: persisted);
+      }
+
+      // Case 1: Two-page WebView fallback with EPUB CFIs across spine 0 -> 1.
+      final epubFallbackResult = await runTwoPageWebViewCase(
+        book: _sampleBook(bookId: 501, filePath: '/tmp/fallback.epub'),
+        pageTitles: ['Page 1', 'Page 2'],
+        pages: [
+          [
+            (text: 'Page 1 sentence 1.', cfi: 'epubcfi(/6/2!/4/2/1:0)'),
+            (text: 'Page 1 sentence 2.', cfi: 'epubcfi(/6/2!/4/2/1:18)'),
+          ],
+          [
+            (text: 'Page 2 sentence 1.', cfi: 'epubcfi(/6/4!/4/2/1:0)'),
+            (text: 'Page 2 sentence 2.', cfi: 'epubcfi(/6/4!/4/2/1:18)'),
+          ],
+        ],
+      );
+      expect(epubFallbackResult.mediaTitles, ['Page 1', 'Page 2']);
+      expect(
+        epubFallbackResult.persisted,
+        ['epubcfi(/6/4!/4/2/1:0)', 'epubcfi(/6/4!/4/2/1:18)'],
+      );
+
+      // Case 2: PDF book (no native Dart engine, null CFIs) across 3 pages
+      // including single-sentence pages.
+      await runTwoPageWebViewCase(
+        book: _sampleBook(bookId: 502, filePath: '/tmp/paper.pdf'),
+        pageTitles: ['PDF Page 1', 'PDF Page 2', 'PDF Page 3'],
+        pages: [
+          [
+            (text: 'PDF page one only sentence.', cfi: null),
+          ],
+          [
+            (text: 'PDF page two first sentence.', cfi: null),
+            (text: 'PDF page two second sentence.', cfi: null),
+          ],
+          [
+            (text: 'PDF page three final sentence.', cfi: null),
+          ],
+        ],
+      );
+    });
   });
+}
+
+class _DelayedSeekTextSource extends _FakeTtsTextSource {
+  _DelayedSeekTextSource(
+    super.chapters, {
+    required this.seekGate,
+    this.advanceGate,
+    this.throwOnAdvance,
+  });
+
+  final Completer<void> seekGate;
+  final Completer<void>? advanceGate;
+  final Object? throwOnAdvance;
+
+  @override
+  Future<TtsCursor> seekToCfi(String? cfi) async {
+    await seekGate.future;
+    return super.seekToCfi(cfi);
+  }
+
+  @override
+  Future<TtsSentenceUnit?> advance(TtsCursor cursor) async {
+    final gate = advanceGate;
+    if (gate != null) await gate.future;
+    final err = throwOnAdvance;
+    if (err != null) throw err;
+    return super.advance(cursor);
+  }
 }

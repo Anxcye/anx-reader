@@ -291,5 +291,46 @@ void main() {
       final sub = isolateEngine.search(ref, 'beta').listen((_) {});
       await sub.cancel();
     });
+
+    test('produces consistent sentence and search CFIs for CRLF EPUB XHTML in Isolate',
+        () async {
+      final crlfEpub = File('${tempDir.path}/crlf_sample.epub');
+      final lfBody = 'One.\nTwo.\nThree.';
+      final crlfBody = 'One.\r\nTwo.\r\nThree.';
+      _createTestEpub(crlfEpub, [('CRLF Chapter', crlfBody)]);
+
+      final lfEpub = File('${tempDir.path}/lf_sample.epub');
+      _createTestEpub(lfEpub, [('CRLF Chapter', lfBody)]);
+
+      final engine = DefaultBookContentEngine(useIsolate: true);
+      final crlfRef = BookRef(path: crlfEpub.path, format: BookFormat.epub);
+      final lfRef = BookRef(path: lfEpub.path, format: BookFormat.epub);
+
+      final crlfSentences = await engine.readChapterSentences(crlfRef, 0);
+      final lfSentences = await engine.readChapterSentences(lfRef, 0);
+      expect(crlfSentences, lfSentences);
+      expect(
+        crlfSentences.map((s) => s.text).toList(),
+        ['CRLF Chapter', 'One.', 'Two.', 'Three.'],
+      );
+
+      final crlfSearch = await engine.search(crlfRef, 'Two.').toList();
+      final lfSearch = await engine.search(lfRef, 'Two.').toList();
+      final crlfMatch = crlfSearch
+          .where((e) => e.chapterResult != null)
+          .single
+          .chapterResult!
+          .matches
+          .single;
+      final lfMatch = lfSearch
+          .where((e) => e.chapterResult != null)
+          .single
+          .chapterResult!
+          .matches
+          .single;
+      expect(crlfMatch.cfi, lfMatch.cfi);
+      expect(crlfMatch.charOffset, lfMatch.charOffset);
+      expect(await engine.getSpineLinearity(crlfRef), [true]);
+    });
   });
 }

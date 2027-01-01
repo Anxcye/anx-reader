@@ -315,8 +315,17 @@ final class XmlDoc {
     }
   }
 
+  /// Normalizes XML/HTML line endings (`\r\n` and standalone `\r` -> `\n`)
+  /// before tokenization per XML 1.0 §2.11 and WHATWG HTML5 §13.2.3.5 so text
+  /// node offsets and CFI ranges match Chromium/WebView DOM parsers across
+  /// LF, CRLF, and CR input files.
+  static String normalizeLineEndings(String source) {
+    if (!source.contains('\r')) return source;
+    return source.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  }
+
   static XmlDoc parse(String source, {String? xmlEncoding}) {
-    final parser = _XmlParser(source);
+    final parser = _XmlParser(normalizeLineEndings(source));
     return parser.parseDocument(declaredEncoding: xmlEncoding);
   }
 
@@ -324,14 +333,15 @@ final class XmlDoc {
   /// `epub.js` and `mobi.js`) so non-well-formed HTML/XHTML chapters still
   /// produce a valid DOM tree with accurate child order for CFI & segmentation.
   static XmlDoc parseXhtmlOrHtml(String source, {bool preferHtml = false}) {
+    final normalized = normalizeLineEndings(source);
     if (!preferHtml) {
-      final strict = tryParse(source);
+      final strict = tryParse(normalized);
       if (strict != null &&
           strict.documentElement.localName.toLowerCase() == 'html') {
         return strict;
       }
     }
-    final htmlDoc = html_parser.parse(source);
+    final htmlDoc = html_parser.parse(normalized);
     final rootHtml = htmlDoc.documentElement;
     if (rootHtml == null) {
       return XmlDoc(XmlEl(name: 'html', localName: 'html'));
@@ -341,7 +351,7 @@ final class XmlDoc {
 
   /// Parse an HTML fragment inside a synthetic `<html><body>...</body></html>`.
   static XmlDoc parseHtmlFragment(String source) {
-    final htmlDoc = html_parser.parse(source);
+    final htmlDoc = html_parser.parse(normalizeLineEndings(source));
     final rootHtml = htmlDoc.documentElement;
     if (rootHtml == null) {
       return XmlDoc(XmlEl(name: 'html', localName: 'html'));

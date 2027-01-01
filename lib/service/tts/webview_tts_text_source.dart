@@ -112,7 +112,13 @@ class WebViewTtsTextSource implements TtsTextSource {
       includeCurrent: includeCurrent,
       offset: offset,
     );
-    if (details.isEmpty) return const [];
+    if (details.isEmpty) {
+      if (includeCurrent) {
+        final cur = await current(cursor);
+        return cur == null ? const [] : [cur];
+      }
+      return const [];
+    }
 
     final startIndex =
         includeCurrent ? cursor.sentenceIndex : cursor.sentenceIndex + 1;

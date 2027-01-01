@@ -253,7 +253,7 @@ class EpubDocumentParser implements ParsedBookDocument {
         if (idref == null) continue;
         final item = manifestById[idref];
         if (item == null) continue;
-        final linearAttr = itemref.getAttribute('linear')?.toLowerCase();
+        final linearAttr = itemref.getAttribute('linear')?.trim().toLowerCase();
         final entry = entries[item.href];
         final spineIndex = spine.length;
         final title = tocTitlesByHref[item.href] ??
