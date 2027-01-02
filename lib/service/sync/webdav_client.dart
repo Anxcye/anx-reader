@@ -463,27 +463,14 @@ class WebdavClient extends SyncClientBase {
           'WebDAV did not provide a usable revision for conditional replacement',
         );
       }
-      final staleId = 'anx-stale-$nonce';
-      final staleTag = probeTag!.startsWith('"') ? '"$staleId"' : staleId;
-      final stale = await put(
-        directConditionalProbe,
-        Stream.value([7, 8]),
-        2,
-        ifMatch: staleTag,
-      );
-      final unchanged = await readWithRetry(
-        () => client.readProps(directConditionalProbe),
-      );
-      if (stale != 412 || unchanged.size != 1) {
-        throw StateError(
-          'WebDAV server did not enforce If-Match; kept the remote database',
-        );
-      }
+      // Keep the replacement the same length: a server whose validator is
+      // based only on file size (or coarse timestamps) must not pass this
+      // probe just because we changed the length.
       final currentStatus = await put(
         directConditionalProbe,
-        Stream.value([1, 2, 3]),
-        3,
-        ifMatch: probeTag,
+        Stream.value([1]),
+        1,
+        ifMatch: probeTag!,
       );
       if (currentStatus != 200 && currentStatus != 204) {
         throw StateError(
@@ -493,7 +480,7 @@ class WebdavClient extends SyncClientBase {
       final probeAfter = await readWithRetry(
         () => client.readProps(directConditionalProbe),
       );
-      if (probeAfter.size != 3) {
+      if (probeAfter.size != 1) {
         throw StateError('WebDAV conditional write could not be verified');
       }
       // A server that keeps the validator unchanged after the representation
@@ -504,6 +491,26 @@ class WebdavClient extends SyncClientBase {
         throw StateError(
           'WebDAV server kept the same revision after a conditional write; '
           'refused to replace the remote database',
+        );
+      }
+
+      // Replay the server's actual previous validator, not an invented token:
+      // rejecting an unknown tag does not prove that an old revision is
+      // rejected. Use a different length here to detect an erroneous mutation.
+      final stale = await put(
+        directConditionalProbe,
+        Stream.value([7, 8]),
+        2,
+        ifMatch: probeTag,
+      );
+      final unchanged = await readWithRetry(
+        () => client.readProps(directConditionalProbe),
+      );
+      if (stale != 412 ||
+          unchanged.size != probeAfter.size ||
+          unchanged.eTag != probeAfter.eTag) {
+        throw StateError(
+          'WebDAV server did not enforce If-Match; kept the remote database',
         );
       }
 

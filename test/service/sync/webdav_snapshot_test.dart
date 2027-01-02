@@ -39,6 +39,11 @@ void main() {
   late int livePropfindFailures;
   late Map<String, String> fileTags;
   String stageTag() => bareEtag ? 'stage' : '"stage"';
+  String tagForFile(String key) => key == live
+      ? tag
+      : failure == 'etag-length-only'
+          ? '"length-${files[key]?.length}"'
+          : (fileTags[key] ?? stageTag());
   String nextStageTag() => bareEtag
       ? 'stage' + (++stageSeq).toString()
       : '"stage' + (++stageSeq).toString() + '"';
@@ -119,12 +124,15 @@ void main() {
                 return;
               }
             }
-            final expectedTag = key == live ? tag : stageTag();
+            final expectedTag = tagForFile(key);
             if (failure == 'if-match-ignored') {
               final existed = files.containsKey(key);
               files[key] = body;
               response.statusCode = existed ? 204 : 201;
-            } else if (ifMatch != expectedTag) {
+            } else if (ifMatch != expectedTag &&
+                !(failure == 'stale-etag-accepted' &&
+                    key != live &&
+                    ifMatch == stageTag())) {
               response.statusCode = 412;
             } else if (failure == 'conditional-race' && key == live) {
               files[live] = [9, 8, 7];
@@ -132,11 +140,11 @@ void main() {
             } else {
               final existed = files.containsKey(key);
               files[key] = body;
-              if (key == live) {
+              if (key == live && failure != 'etag-length-only') {
                 tag = bareEtag
                     ? 'v' + (++liveSeq).toString()
                     : '"v' + (++liveSeq).toString() + '"';
-              } else if (failure != 'etag-static') {
+              } else if (key != live && failure != 'etag-static') {
                 fileTags[key] = nextStageTag();
               }
               response.statusCode = existed ? 204 : 201;
@@ -208,7 +216,7 @@ void main() {
               '<D:resourcetype>${dirs.contains(href) ? '<D:collection/>' : ''}</D:resourcetype>'
               '<D:getcontentlength>${files[href]?.length ?? 0}</D:getcontentlength>'
               '<D:getlastmodified>Sat, 12 Dec 2026 01:00:00 GMT</D:getlastmodified>'
-              '<D:getetag>${href == live ? tag : (fileTags[href] ?? stageTag())}</D:getetag>'
+              '<D:getetag>${tagForFile(href)}</D:getetag>'
               '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>',
             );
           }
@@ -224,6 +232,8 @@ void main() {
             response.statusCode = 200;
           } else if (failure == 'no-lock' ||
               failure == 'etag-static' ||
+              failure == 'etag-length-only' ||
+              failure == 'stale-etag-accepted' ||
               failure == 'if-match-ignored' ||
               failure == 'conditional-race' ||
               (failure == 'no-parent-lock' && key == parent) ||
@@ -570,6 +580,49 @@ void main() {
       expect(files[live], previous);
       expect(livePutAttempts, 0);
       expect(files[sentinel], [99]);
+    },
+  );
+
+  test(
+    'conditional fallback rejects a validator that distinguishes length only',
+    () async {
+      // Equal-length database revisions share this validator. The probe must
+      // detect that before it attempts to replace the live database.
+      final original = [1, 2, 3, 0];
+      files[live] = original;
+      tag = '"length-4"';
+      final old = await client.readProps(path);
+      failure = 'etag-length-only';
+      conditionalFallback = true;
+      await expectLater(
+        client.uploadDatabase(snapshot.path, path, expected: old),
+        throwsStateError,
+      );
+      expect(livePutAttempts, 0);
+      expect(files, {
+        live: original,
+        sentinel: [99],
+      });
+    },
+  );
+
+  test(
+    'conditional fallback rejects a server that accepts a real stale ETag',
+    () async {
+      final old = await client.readProps(path);
+      failure = 'stale-etag-accepted';
+      conditionalFallback = true;
+      // A random invalid validator is rejected, but a previously issued
+      // validator is accepted even after the representation has changed.
+      await expectLater(
+        client.uploadDatabase(snapshot.path, path, expected: old),
+        throwsStateError,
+      );
+      expect(livePutAttempts, 0);
+      expect(files, {
+        live: previous,
+        sentinel: [99],
+      });
     },
   );
 
