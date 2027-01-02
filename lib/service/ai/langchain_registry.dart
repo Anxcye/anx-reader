@@ -11,6 +11,7 @@ import 'package:langchain_core/tools.dart';
 import 'package:langchain_google/langchain_google.dart';
 import 'package:langchain_openai/langchain_openai.dart';
 
+import 'ai_services.dart';
 import 'langchain_ai_config.dart';
 
 /// Factory responsible for building chat models based on user preferences.
@@ -38,6 +39,7 @@ class LangchainAiRegistry {
       case 'deepseek':
       case 'openrouter':
       case 'requesty':
+      case 'xindu':
       case 'openai':
       default:
         return _buildPipeline(
@@ -77,6 +79,11 @@ class LangchainAiRegistry {
   }
 
   BaseChatModel _buildOpenAi(LangchainAiConfig config) {
+    // Legacy configurations bypass the provider API key check.
+    if (config.apiKey.trim().isEmpty &&
+        (config.identifier == 'xindu' || isXinduEndpoint(config.baseUrl))) {
+      throw ArgumentError('AI provider API key is required');
+    }
     return ChatOpenAI(
       apiKey: config.apiKey.isEmpty ? null : config.apiKey,
       baseUrl: config.baseUrl ?? 'https://api.openai.com/v1',

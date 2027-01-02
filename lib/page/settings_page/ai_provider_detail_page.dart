@@ -4,6 +4,7 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/ai_provider.dart';
 import 'package:anx_reader/providers/ai_providers.dart';
 import 'package:anx_reader/service/ai/ai_model_service.dart';
+import 'package:anx_reader/service/ai/ai_services.dart';
 import 'package:anx_reader/service/ai/index.dart';
 import 'package:anx_reader/service/ai/prompt_generate.dart';
 import 'package:anx_reader/widgets/ai/ai_stream.dart';
@@ -14,6 +15,7 @@ import 'package:anx_reader/widgets/common/reader_dialog.dart';
 import 'package:anx_reader_ui/anx_ui.dart' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 class AiProviderDetailPage extends ConsumerStatefulWidget {
@@ -108,33 +110,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
             ),
             const SizedBox(height: 16),
 
-            // Protocol Type
-            Text(l10n.settingsAiProviderProtocol,
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            AnxSegmentedButton<AiProtocol>(
-              selected: {_selectedProtocol},
-              segments: [
-                SegmentButtonItem(
-                  value: AiProtocol.openai,
-                  label: l10n.settingsAiProviderProtocolOpenai,
-                ),
-                SegmentButtonItem(
-                  value: AiProtocol.claude,
-                  label: l10n.settingsAiProviderProtocolClaude,
-                ),
-                SegmentButtonItem(
-                  value: AiProtocol.gemini,
-                  label: l10n.settingsAiProviderProtocolGemini,
-                ),
-              ],
-              onSelectionChanged: (Set<AiProtocol> selection) {
-                setState(() {
-                  _selectedProtocol = selection.first;
-                  _isModified = true;
-                });
-              },
-            ),
+            _buildProtocolPicker(l10n),
             const SizedBox(height: 16),
 
             // API URL
@@ -143,6 +119,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
               decoration: InputDecoration(
                 labelText: l10n.settingsAiProviderUrl,
                 border: const OutlineInputBorder(),
+                helperMaxLines: 2,
                 helperText: _selectedProtocol == AiProtocol.openai
                     ? l10n.settingsAiProviderUrlHint
                     : null,
@@ -181,8 +158,22 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(l10n.settingsAiProviderApiKeys,
-                    style: Theme.of(context).textTheme.titleMedium),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(l10n.settingsAiProviderApiKeys,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      if (isXinduEndpoint(_urlController.text))
+                        TextButton.icon(
+                          onPressed: _getApiKey,
+                          icon: const Icon(Icons.open_in_new, size: 16),
+                          label: Text(l10n.settingsAiProviderGetKey),
+                        ),
+                    ],
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.add),
                   onPressed: _addApiKey,
@@ -198,25 +189,38 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    overflowAlignment: OverflowBarAlignment.center,
+                    spacing: 8,
+                    overflowSpacing: 8,
                     children: [
-                      Icon(
-                        Icons.key_off_outlined,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withAlpha(120),
-                      ),
-                      Text(
-                        l10n.settingsAiProviderNoValidKeys,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withAlpha(150),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.key_off_outlined,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withAlpha(120),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              l10n.settingsAiProviderNoValidKeys,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withAlpha(150),
+                                  ),
                             ),
-                        textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
                       AnxButton.icon(
                         onPressed: _addApiKey,
@@ -419,6 +423,55 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     );
   }
 
+  Widget _buildProtocolPicker(L10n l10n) {
+    final protocols = {
+      AiProtocol.openai: l10n.settingsAiProviderProtocolOpenai,
+      AiProtocol.claude: l10n.settingsAiProviderProtocolClaude,
+      AiProtocol.gemini: l10n.settingsAiProviderProtocolGemini,
+    };
+    void select(AiProtocol value) {
+      setState(() {
+        _selectedProtocol = value;
+        _isModified = true;
+      });
+    }
+
+    if (MediaQuery.sizeOf(context).width < 420) {
+      return ReaderDropdown<AiProtocol>(
+        label: l10n.settingsAiProviderProtocol,
+        value: _selectedProtocol,
+        options: protocols,
+        onChanged: select,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.settingsAiProviderProtocol,
+            style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        AnxSegmentedButton<AiProtocol>(
+          selected: {_selectedProtocol},
+          segments: [
+            for (final entry in protocols.entries)
+              SegmentButtonItem(value: entry.key, label: entry.value),
+          ],
+          onSelectionChanged: (selection) => select(selection.first),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _getApiKey() async {
+    if (!await launchUrl(Uri.parse(xinduWebsite),
+            mode: LaunchMode.externalApplication) &&
+        mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).commonFailed)),
+      );
+    }
+  }
+
   void _addApiKey() {
     final l10n = L10n.of(context);
     final labelController = TextEditingController();
@@ -584,49 +637,45 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     }
   }
 
-  void _saveProvider() {
+  bool _saveProvider({bool closePage = true}) {
     final l10n = L10n.of(context);
 
     if (_nameController.text.isEmpty || _urlController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.commonFailed)),
       );
-      return;
+      return false;
     }
 
+    final notifier = ref.read(aiProvidersProvider.notifier);
+    final existing = widget.providerId == null
+        ? null
+        : notifier.getProviderById(widget.providerId!);
     final provider = AiProvider(
       id: widget.providerId ?? const Uuid().v4(),
       title: _nameController.text,
+      logoAsset: existing?.logoAsset,
       url: _urlController.text,
       protocol: _selectedProtocol,
-      enabled: true,
-      isBuiltin: widget.providerId != null
-          ? ref
-              .read(aiProvidersProvider)
-              .firstWhere((p) => p.id == widget.providerId)
-              .isBuiltin
-          : false,
+      enabled: existing?.enabled ?? true,
+      isBuiltin: existing?.isBuiltin ?? false,
       apiKeys: _apiKeys,
       model: _modelController.text,
       reasoningEffort: _reasoningEffort,
       keyIndex: 0,
-      createdAt: widget.providerId != null
-          ? ref
-              .read(aiProvidersProvider)
-              .firstWhere((p) => p.id == widget.providerId)
-              .createdAt
-          : DateTime.now(),
+      createdAt: existing?.createdAt ?? DateTime.now(),
       updatedAt: DateTime.now(),
     );
 
     if (widget.providerId == null) {
-      ref.read(aiProvidersProvider.notifier).addProvider(provider);
+      notifier.addProvider(provider);
     } else {
-      ref.read(aiProvidersProvider.notifier).updateProvider(provider);
+      notifier.updateProvider(provider);
     }
 
     setState(() => _isModified = false);
-    Navigator.pop(context);
+    if (closePage) Navigator.pop(context);
+    return true;
   }
 
   void _testConnection() {
@@ -644,44 +693,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     }
 
     // Save any pending changes before testing so the provider has the latest config
-    if (_isModified) {
-      if (_nameController.text.isEmpty || _urlController.text.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.commonFailed)),
-        );
-        return;
-      }
-      final provider = AiProvider(
-        id: widget.providerId ?? const Uuid().v4(),
-        title: _nameController.text,
-        url: _urlController.text,
-        protocol: _selectedProtocol,
-        enabled: true,
-        isBuiltin: widget.providerId != null
-            ? ref
-                .read(aiProvidersProvider)
-                .firstWhere((p) => p.id == widget.providerId)
-                .isBuiltin
-            : false,
-        apiKeys: _apiKeys,
-        model: _modelController.text,
-        reasoningEffort: _reasoningEffort,
-        keyIndex: 0,
-        createdAt: widget.providerId != null
-            ? ref
-                .read(aiProvidersProvider)
-                .firstWhere((p) => p.id == widget.providerId)
-                .createdAt
-            : DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
-      if (widget.providerId == null) {
-        ref.read(aiProvidersProvider.notifier).addProvider(provider);
-      } else {
-        ref.read(aiProvidersProvider.notifier).updateProvider(provider);
-      }
-      setState(() => _isModified = false);
-    }
+    if (_isModified && !_saveProvider(closePage: false)) return;
 
     showReaderDialog(
       context: context,

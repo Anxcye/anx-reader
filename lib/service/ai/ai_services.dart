@@ -1,5 +1,12 @@
 import 'package:anx_reader/utils/env_var.dart';
 
+const xinduWebsite = 'https://xindu.xyz';
+
+bool isXinduEndpoint(String? url) {
+  final uri = Uri.tryParse(url?.trim() ?? '');
+  return uri?.scheme == 'https' && uri?.host == 'xindu.xyz';
+}
+
 class AiServiceOption {
   const AiServiceOption({
     required this.identifier,
@@ -77,6 +84,14 @@ List<AiServiceOption> buildDefaultAiServices() {
       defaultUrl: 'https://router.requesty.ai/v1/chat/completions',
       defaultApiKey: 'YOUR_API_KEY',
       defaultModel: 'openai/gpt-4o-mini',
+    ),
+    AiServiceOption(
+      identifier: 'xindu',
+      title: 'Xindu',
+      logo: 'assets/images/xindu.png',
+      defaultUrl: '$xinduWebsite/v1/chat/completions',
+      defaultApiKey: '',
+      defaultModel: 'gpt-6.3-astra',
     ),
   ];
 }

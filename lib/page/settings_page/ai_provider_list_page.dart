@@ -13,6 +13,7 @@ class AiProviderListPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final providers = ref.watch(aiProvidersProvider);
+    final compact = MediaQuery.sizeOf(context).width < 420;
     final selectedId =
         ref.watch(aiProvidersProvider.notifier).getSelectedProvider()?.id;
 
@@ -33,6 +34,9 @@ class AiProviderListPage extends ConsumerWidget {
           final provider = providers[index];
           final isSelected = provider.id == selectedId;
           final hasValidKey = provider.hasValidKey;
+          void setDefault() => ref
+              .read(aiProvidersProvider.notifier)
+              .setSelectedProvider(provider.id);
 
           return ListTile(
             leading: _buildProviderLogo(provider),
@@ -64,13 +68,15 @@ class AiProviderListPage extends ConsumerWidget {
                     labelStyle: TextTheme.of(context).labelSmall,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   )
+                else if (compact)
+                  IconButton(
+                    icon: const Icon(Icons.star_outline),
+                    tooltip: l10n.settingsAiProviderSetDefault,
+                    onPressed: setDefault,
+                  )
                 else
                   TextButton(
-                    onPressed: () {
-                      ref
-                          .read(aiProvidersProvider.notifier)
-                          .setSelectedProvider(provider.id);
-                    },
+                    onPressed: setDefault,
                     child: Text(l10n.settingsAiProviderSetDefault),
                   ),
                 const SizedBox(width: 8),
