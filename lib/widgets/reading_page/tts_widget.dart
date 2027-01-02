@@ -5,6 +5,7 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/page/book_player/epub_player.dart';
 import 'package:anx_reader/page/settings_page/narrate.dart';
+import 'package:anx_reader/service/book_content/models.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/service/tts/tts_service.dart' as tts_svc;
@@ -34,15 +35,19 @@ class _TtsWidgetState extends State<TtsWidget> {
   @override
   void initState() {
     if (TtsHandler().ttsStateNotifier.value != TtsStateEnum.playing) {
-      TtsHandler()
-          .init(
-        widget.epubPlayerKey.currentState!.initTts,
-        widget.epubPlayerKey.currentState!.ttsNext,
-        widget.epubPlayerKey.currentState!.ttsPrev,
-      )
-          .then((value) {
-        audioHandler.play();
-      });
+      final state = widget.epubPlayerKey.currentState;
+      if (state != null) {
+        final bookContext = state.buildTtsBookContext();
+        TtsHandler()
+            .initForBook(
+          book: bookContext,
+          bridgeProvider: () => state.mounted ? state.readerBridge : null,
+          chapterTitleProvider: () => state.mounted ? state.chapterTitle : '',
+        )
+            .then((_) {
+          audioHandler.play();
+        });
+      }
     }
 
     super.initState();
@@ -195,10 +200,8 @@ class _TtsWidgetState extends State<TtsWidget> {
               alignment: WrapAlignment.spaceAround,
               children: [
                 IconButton(
-                  onPressed: () async {
-                    audioHandler.stop();
-                    await widget.epubPlayerKey.currentState!.ttsPrevSection();
-                    TtsHandler().playPrevious();
+                  onPressed: () {
+                    TtsHandler().playPreviousSection();
                   },
                   icon: const Icon(EvaIcons.arrowhead_left),
                 ),
@@ -209,7 +212,7 @@ class _TtsWidgetState extends State<TtsWidget> {
                   icon: const Icon(EvaIcons.chevron_left),
                 ),
                 IconButton(
-                  onPressed: () async {
+                  onPressed: () {
                     ttsState == TtsStateEnum.playing
                         ? audioHandler.pause()
                         : audioHandler.play();
@@ -231,15 +234,41 @@ class _TtsWidgetState extends State<TtsWidget> {
                   icon: const Icon(EvaIcons.chevron_right),
                 ),
                 IconButton(
-                  onPressed: () async {
-                    audioHandler.stop();
-                    await widget.epubPlayerKey.currentState!.ttsNextSection();
-                    TtsHandler().playNext();
+                  onPressed: () {
+                    TtsHandler().playNextSection();
                   },
                   icon: const Icon(EvaIcons.arrowhead_right),
                 ),
               ],
             ),
+          );
+        }
+
+        Widget locateButton() {
+          return ValueListenableBuilder<TtsSentenceUnit?>(
+            valueListenable: TtsHandler().currentUnitNotifier,
+            builder: (context, currentUnit, _) {
+              final canLocate = currentUnit != null;
+              return ValueListenableBuilder<bool>(
+                valueListenable: TtsHandler().isFollowingNotifier,
+                builder: (context, isFollowing, _) {
+                  return TextButton.icon(
+                    onPressed: canLocate
+                        ? () {
+                            TtsHandler().locateCurrentPosition();
+                          }
+                        : null,
+                    icon: Icon(
+                      isFollowing
+                          ? Icons.my_location
+                          : Icons.location_searching,
+                      size: 18,
+                    ),
+                    label: Text(L10n.of(context).ttsLocate),
+                  );
+                },
+              );
+            },
           );
         }
 
@@ -308,6 +337,7 @@ class _TtsWidgetState extends State<TtsWidget> {
                 ReadingSettings.style,
               ),
               buttons(),
+              locateButton(),
               const Divider(),
               stopTimerWidget(),
               sliders(),

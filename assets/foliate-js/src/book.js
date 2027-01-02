@@ -2274,6 +2274,208 @@ window.ttsHighlightByCfi = cfi => {
   return reader.view.tts.highlightCfi(cfi)
 }
 
+const ttsNormalizeText = (value) => (value ?? '')
+  .toLowerCase()
+  .replace(/\s+/g, '')
+  .replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '')
+
+const ttsComputeContextHash = async (text) => {
+  const normalized = ttsNormalizeText(text)
+  const seed = normalized || (text ?? '').trim().toLowerCase()
+  if (!seed || !globalThis.crypto?.subtle?.digest) return null
+  try {
+    const data = new TextEncoder().encode(seed)
+    const digest = await globalThis.crypto.subtle.digest('SHA-1', data)
+    return Array.from(new Uint8Array(digest))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 16)
+  } catch (_) {
+    return null
+  }
+}
+
+const ttsApplyHighlightRange = (index, range, scrollIntoView) => {
+  const contents = reader.view.renderer.getContents()
+  const obj = contents.find(c => c.index === index && c.overlayer)
+  if (!obj) return false
+  const { overlayer } = obj
+  if (reader.view.oldValue) {
+    try { overlayer.remove(reader.view.oldValue) } catch (_) {}
+  }
+  const value = reader.view.getCFI(index, range)
+  overlayer.add(value, range, Overlayer.highlight, { color: '#39c5bc83' })
+  reader.view.oldValue = value
+  if (scrollIntoView) {
+    reader.view.renderer.scrollToAnchor(range)
+  }
+  return true
+}
+
+const ttsFindRangeByText = async (doc, targetText, targetHash) => {
+  const normalizedTarget = ttsNormalizeText(targetText)
+  if (!doc?.body || (!normalizedTarget && !targetHash)) return null
+  const blockTags = [
+    'article', 'aside', 'blockquote', 'caption', 'dd', 'div', 'dt',
+    'figcaption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'p', 'pre', 'td', 'th',
+  ]
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+  const spans = []
+  let combined = ''
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement
+    if (parent?.closest?.('script, style, noscript')) continue
+    const raw = node.textContent ?? ''
+    if (!raw) continue
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i]
+      if (/\s/.test(ch)) continue
+      const lower = ch.toLowerCase()
+      for (let j = 0; j < lower.length; j++) {
+        spans.push({ node, start: i, end: i + 1 })
+        combined += lower[j]
+      }
+    }
+  }
+  if (!combined) return null
+
+  const buildRangeFromSpan = (startIdx, endIdx) => {
+    const start = spans[startIdx]
+    const end = spans[endIdx]
+    if (!start || !end) return null
+    const range = doc.createRange()
+    range.setStart(start.node, start.start)
+    range.setEnd(end.node, end.end)
+    return range
+  }
+
+  // 1. Direct normalized text anchor match (immune to whitespace / DOM drift).
+  if (normalizedTarget) {
+    const hit = combined.indexOf(normalizedTarget)
+    if (hit >= 0) {
+      return buildRangeFromSpan(hit, hit + normalizedTarget.length - 1)
+    }
+    // 2. Prefix anchor match for minor punctuation / footnote drift.
+    if (normalizedTarget.length >= 12) {
+      const anchor = normalizedTarget.slice(0, Math.min(24, normalizedTarget.length))
+      const anchorHit = combined.indexOf(anchor)
+      if (anchorHit >= 0) {
+        const endIdx = Math.min(anchorHit + normalizedTarget.length - 1, spans.length - 1)
+        return buildRangeFromSpan(anchorHit, endIdx)
+      }
+    }
+  }
+
+  // 3. Exact SHA-1 contextHash match across block elements.
+  if (targetHash) {
+    const candidates = doc.body.querySelectorAll?.(blockTags.join(',')) ?? []
+    for (const el of candidates) {
+      const text = el.textContent ?? ''
+      if (!text.trim()) continue
+      const h = await ttsComputeContextHash(text)
+      if (h && h === targetHash) {
+        const range = doc.createRange()
+        range.selectNodeContents(el)
+        return range
+      }
+    }
+  }
+  return null
+}
+
+window.ttsHighlightUnit = async (payload = {}) => {
+  const {
+    cfi,
+    text,
+    contextHash,
+    spineIndex,
+    scrollIntoView = false,
+    pushHistory = false,
+  } = payload
+  const view = reader.view
+  if (!view?.renderer) return { matched: false }
+
+  let targetIndex = Number.isInteger(spineIndex) ? spineIndex : null
+  let resolved = null
+  if (cfi) {
+    try {
+      resolved = view.resolveNavigation(cfi)
+      if (resolved && Number.isInteger(resolved.index)) {
+        targetIndex = resolved.index
+      }
+    } catch (_) {}
+  }
+
+  let contents = view.renderer.getContents?.() ?? []
+  let content = targetIndex != null
+    ? contents.find(c => c.index === targetIndex && c.doc)
+    : contents[0]
+
+  // Navigate to the target section when scrollIntoView is enabled (either
+  // auto-follow without pushing history, or explicit Locate with history).
+  if (!content && scrollIntoView) {
+    const navigateToTarget = async (target) => {
+      if (pushHistory) {
+        await view.goTo(target)
+        return
+      }
+      const nav = view.resolveNavigation?.(target)
+      if (nav) {
+        await view.renderer.goTo(nav)
+      } else {
+        await view.goTo(target)
+      }
+    }
+    const goTarget = cfi || (targetIndex != null ? targetIndex : null)
+    if (goTarget != null) {
+      try {
+        await navigateToTarget(goTarget)
+      } catch (_) {
+        if (targetIndex != null) {
+          try { await navigateToTarget(targetIndex) } catch (_) {}
+        }
+      }
+      contents = view.renderer.getContents?.() ?? []
+      content = targetIndex != null
+        ? contents.find(c => c.index === targetIndex && c.doc)
+        : contents[0]
+    }
+  }
+
+  if (!content?.doc) {
+    return { matched: false, reason: 'section_not_loaded' }
+  }
+
+  const index = content.index ?? targetIndex
+  const doc = content.doc
+
+  // 1. Prefer exact CFI resolution.
+  if (resolved?.anchor) {
+    try {
+      const range = resolved.anchor(doc)
+      if (range && !range.collapsed) {
+        const applied = ttsApplyHighlightRange(index, range, scrollIntoView)
+        if (applied) return { matched: true, method: 'cfi' }
+      }
+    } catch (_) {}
+  }
+
+  // 2. Fallback: normalized text anchor / contextHash matching.
+  try {
+    const fallbackRange = await ttsFindRangeByText(doc, text, contextHash)
+    if (fallbackRange && !fallbackRange.collapsed) {
+      const applied = ttsApplyHighlightRange(index, fallbackRange, scrollIntoView)
+      if (applied) return { matched: true, method: 'text_anchor' }
+    }
+  } catch (_) {}
+
+  // 3. Explicit locate still landed on the target section even if text drifted.
+  if (scrollIntoView && targetIndex != null) {
+    return { matched: true, method: 'section_only' }
+  }
+  return { matched: false, reason: 'not_found' }
+}
+
 // A renderer can decline a chapter turn at the ends of a book or while
 // another turn is locked. Do not recurse forever past the last section.
 const ttsSectionIndex = () => reader.view.renderer.getContents()[0]?.index

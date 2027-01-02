@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anx_reader/dao/book.dart';
@@ -17,6 +18,7 @@ import 'package:anx_reader/providers/sync.dart';
 import 'package:anx_reader/providers/iap.dart';
 import 'package:anx_reader/providers/book_list.dart';
 import 'package:anx_reader/providers/toc_search.dart';
+import 'package:anx_reader/service/book_content/book_content.dart';
 import 'package:anx_reader/service/convert_to_epub/txt/convert_from_txt.dart';
 import 'package:anx_reader/service/md5_service.dart';
 import 'package:anx_reader/utils/webView/anx_headless_webview.dart';
@@ -36,8 +38,52 @@ import 'package:path/path.dart' as path;
 
 import 'book_player/book_player_server.dart';
 
-AnxHeadlessWebView? headlessInAppWebView;
 final allowBookExtensions = ["epub", "mobi", "azw3", "fb2", "txt", "pdf"];
+final _webViewMetadataLock = _MetadataAsyncLock();
+
+/// Extracted book metadata normalized for [saveBook].
+class ExtractedBookMetadata {
+  const ExtractedBookMetadata({
+    required this.title,
+    required this.author,
+    required this.description,
+    required this.cover,
+  });
+
+  final String title;
+  final String author;
+  final String description;
+  final String cover;
+}
+
+typedef WebViewMetadataExtractor = Future<ExtractedBookMetadata> Function(
+  File file,
+);
+
+typedef BookMetadataSaver = Future<void> Function(
+  File file,
+  String title,
+  String author,
+  String description,
+  String? md5,
+  String cover, {
+  Book? provideBook,
+});
+
+class _MetadataAsyncLock {
+  Future<void> _pending = Future.value();
+
+  Future<T> synchronized<T>(Future<T> Function() action) {
+    final completer = Completer<void>();
+    final previous = _pending;
+    _pending = completer.future;
+    return previous.then((_) => action()).whenComplete(() {
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    });
+  }
+}
 
 /// import book list and **delete file**
 void importBookList(List<File> fileList, BuildContext context, WidgetRef ref) {
@@ -395,7 +441,7 @@ void _showImportDialog(
 Future<void> importBook(File file, WidgetRef ref) async {
   String? md5 = await MD5Service.calculateFileMd5(file.path);
 
-  if (file.path.split('.').last == 'txt') {
+  if (file.path.split('.').last.toLowerCase() == 'txt') {
     final tempFile = await convertFromTxt(file);
     file.deleteSync();
     file = tempFile;
@@ -481,7 +527,7 @@ void updateBookRating(Book book, double rating) {
 
 Future<void> resetBookCover(Book book) async {
   File file = File(book.fileFullPath);
-  getBookMetadata(file);
+  await getBookMetadata(file);
 }
 
 Future<void> saveBook(
@@ -516,9 +562,12 @@ Future<void> saveBook(
 
   await file.copy(filePath);
   // remove cached file
-  file.delete();
+  await file.delete();
 
-  dbCoverPath = await saveImageToLocal(cover, dbCoverPath);
+  dbCoverPath = await saveImageToLocal(
+    cover.isEmpty ? null : cover,
+    dbCoverPath,
+  );
   if (md5 != null) {
     provideBook ??= await bookDao.getBookByMd5(md5);
   }
@@ -538,10 +587,146 @@ Future<void> saveBook(
       updateTime: DateTime.now());
 
   book.id = await bookDao.insertBook(book);
-  AnxToast.show(L10n.of(navigatorKey.currentContext!).serviceImportSuccess);
-  await headlessInAppWebView?.dispose();
-  headlessInAppWebView = null;
+  final context = navigatorKey.currentContext;
+  if (context != null && context.mounted) {
+    AnxToast.show(L10n.of(context).serviceImportSuccess);
+  }
   return;
+}
+
+ExtractedBookMetadata _metadataFromParsedBook(ParsedBookMetadata metadata) {
+  final title =
+      metadata.title.trim().isEmpty ? 'Unknown' : metadata.title.trim();
+  final author =
+      metadata.author.trim().isEmpty ? 'Unknown' : metadata.author.trim();
+  return ExtractedBookMetadata(
+    title: title,
+    author: author,
+    description: metadata.description ?? '',
+    cover: metadata.coverBase64DataUri ?? '',
+  );
+}
+
+ExtractedBookMetadata _parseWebViewMetadata(Map<String, dynamic> metadata) {
+  final rawTitle = metadata['title'];
+  final title = (rawTitle is String && rawTitle.trim().isNotEmpty)
+      ? rawTitle
+      : 'Unknown';
+
+  final authorData = metadata['author'];
+  final String author;
+  if (authorData is String && authorData.trim().isNotEmpty) {
+    author = authorData;
+  } else if (authorData is List) {
+    final names = authorData
+        .map((item) => item is String
+            ? item
+            : (item is Map ? item['name']?.toString() : null))
+        .whereType<String>()
+        .where((name) => name.trim().isNotEmpty)
+        .toList();
+    author = names.isEmpty ? 'Unknown' : names.join(', ');
+  } else {
+    author = 'Unknown';
+  }
+
+  final cover = metadata['cover'] is String ? metadata['cover'] as String : '';
+  final description = metadata['description'] is String
+      ? metadata['description'] as String
+      : '';
+  return ExtractedBookMetadata(
+    title: title,
+    author: author,
+    description: description,
+    cover: cover,
+  );
+}
+
+Future<ExtractedBookMetadata> _extractMetadataWithHeadlessWebView(
+  File file, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final serverFileName = Server().setTempFile(file);
+  final bookUrl = 'http://127.0.0.1:${Server().port}/$serverFileName';
+  AnxLog.info('import start: book url: $bookUrl');
+
+  final importUrl = generateUrl(
+    bookUrl,
+    '',
+    importing: true,
+  );
+
+  final completer = Completer<ExtractedBookMetadata>();
+  final webview = AnxHeadlessWebView(
+    webViewEnvironment: webViewEnvironment,
+    initialUrl: importUrl,
+    onWebViewCreated: (controller) {
+      controller.addJavaScriptHandler(
+        handlerName: 'onMetadata',
+        callback: (args) {
+          if (completer.isCompleted || args.isEmpty) {
+            return null;
+          }
+          try {
+            final raw = args.first;
+            final metadata = raw is Map<String, dynamic>
+                ? raw
+                : Map<String, dynamic>.from(raw as Map);
+            completer.complete(_parseWebViewMetadata(metadata));
+          } catch (error, stackTrace) {
+            if (!completer.isCompleted) {
+              completer.completeError(error, stackTrace);
+            }
+          }
+          return null;
+        },
+      );
+    },
+    onConsoleMessage: (controller, message, {required isError}) {
+      if (isError) {
+        if (!completer.isCompleted) {
+          completer.completeError(Exception('Webview: $message'));
+        }
+        return;
+      }
+      AnxLog.info('Webview: $message');
+    },
+    onLoadError: (controller, url, code, message) {
+      if (!completer.isCompleted) {
+        completer.completeError(
+          Exception('Failed to load import reader: [$code] $message'),
+        );
+      }
+    },
+    onLoadHttpError: (controller, url, statusCode, description) {
+      if (!completer.isCompleted) {
+        completer.completeError(
+          Exception(
+            'HTTP error while loading import reader: [$statusCode] $description',
+          ),
+        );
+      }
+    },
+  );
+
+  try {
+    await webview.run();
+    return await completer.future.timeout(
+      timeout,
+      onTimeout: () => throw TimeoutException(
+        'Import: Get book metadata timeout',
+        timeout,
+      ),
+    );
+  } finally {
+    try {
+      await webview.dispose();
+    } catch (error, stackTrace) {
+      AnxLog.warning(
+        'Import: failed to dispose isolated headless webview: $error\n$stackTrace',
+      );
+    }
+  }
 }
 
 Future<void> getBookMetadata(
@@ -549,75 +734,59 @@ Future<void> getBookMetadata(
   Book? book,
   String? md5,
   WidgetRef? ref,
+  @visibleForTesting BookContentEngine? contentEngine,
+  @visibleForTesting bool? useNativeEngine,
+  @visibleForTesting WebViewMetadataExtractor? webViewExtractor,
+  @visibleForTesting BookMetadataSaver? bookSaver,
 }) async {
-  String serverFileName = Server().setTempFile(file);
+  final enableNative = useNativeEngine ?? true;
+  final nativeFormat =
+      enableNative ? detectSupportedNativeBookFormat(file.path) : null;
 
-  String cfi = '';
-
-  String bookUrl = "http://127.0.0.1:${Server().port}/$serverFileName";
-  AnxLog.info("import start: book url: $bookUrl");
-
-  final importUrl = generateUrl(
-    bookUrl,
-    cfi,
-    importing: true,
-  );
-
-  AnxHeadlessWebView webview = AnxHeadlessWebView(
-    webViewEnvironment: webViewEnvironment,
-    initialUrl: importUrl,
-    onLoadStop: (controller, url) async {
-      controller.addJavaScriptHandler(
-          handlerName: 'onMetadata',
-          callback: (args) async {
-            Map<String, dynamic> metadata = args[0];
-            String title = metadata['title'] ?? 'Unknown';
-            dynamic authorData = metadata['author'];
-            String author = authorData is String
-                ? authorData
-                : authorData
-                        ?.map((author) =>
-                            author is String ? author : author['name'])
-                        ?.join(', ') ??
-                    'Unknown';
-
-            // base64 cover
-            String cover = metadata['cover'] ?? '';
-            String description = metadata['description'] ?? '';
-            saveBook(
-              file,
-              title,
-              author,
-              description,
-              md5,
-              cover,
-              provideBook: book,
-            );
-            ref?.read(bookListProvider.notifier).refresh();
-          });
-    },
-    onConsoleMessage: (controller, message, {required isError}) {
-      if (isError) {
-        headlessInAppWebView?.dispose();
-        headlessInAppWebView = null;
-        throw Exception('Webview: $message');
-      }
-      AnxLog.info('Webview: $message');
-    },
-  );
-
-  await webview.run();
-  headlessInAppWebView = webview;
-  // max 30s
-  int count = 0;
-  while (count < 300) {
-    if (headlessInAppWebView == null) {
-      return;
+  ExtractedBookMetadata? extracted;
+  if (nativeFormat != null) {
+    final engine = contentEngine ?? sharedBookContentEngine;
+    try {
+      final parsed = await engine.readMetadata(
+        BookRef(path: file.path, format: nativeFormat),
+      );
+      extracted = _metadataFromParsedBook(parsed);
+      AnxLog.info(
+        'Import: extracted metadata via pure-Dart engine '
+        '(format=$nativeFormat, file=${path.basename(file.path)})',
+      );
+    } catch (error, stackTrace) {
+      AnxLog.warning(
+        'Import: pure-Dart metadata parsing failed for ${file.path} '
+        '(format=$nativeFormat), falling back to isolated WebView channel: '
+        '$error\n$stackTrace',
+      );
     }
-    await Future.delayed(const Duration(milliseconds: 100));
-    count++;
+  } else if (isPdfFilePath(file.path)) {
+    AnxLog.info(
+      'Import: routing PDF to isolated headless WebView channel '
+      '(${path.basename(file.path)})',
+    );
+  } else if (!enableNative) {
+    AnxLog.info(
+      'Import: native book engine disabled; using isolated headless WebView '
+      'channel (${path.basename(file.path)})',
+    );
   }
-  await headlessInAppWebView?.dispose();
-  headlessInAppWebView = null;
-  throw Exception('Import: Get book metadata timeout');
+
+  final ExtractedBookMetadata resolvedMetadata = extracted ??
+      await _webViewMetadataLock.synchronized<ExtractedBookMetadata>(
+        () => (webViewExtractor ?? _extractMetadataWithHeadlessWebView)(file),
+      );
+
+  await (bookSaver ?? saveBook)(
+    file,
+    resolvedMetadata.title,
+    resolvedMetadata.author,
+    resolvedMetadata.description,
+    md5,
+    resolvedMetadata.cover,
+    provideBook: book,
+  );
+  ref?.read(bookListProvider.notifier).refresh();
 }

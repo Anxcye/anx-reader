@@ -116,6 +116,18 @@ class BookDao extends BaseDao {
     );
   }
 
+  Future<void> updateLastReadPosition(int bookId, String cfi) {
+    return update(
+      table,
+      {
+        'last_read_position': cfi,
+        'update_time': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [bookId],
+    );
+  }
+
   Future<List<Book>> getBooksWithoutMd5() {
     return queryList(
       table,

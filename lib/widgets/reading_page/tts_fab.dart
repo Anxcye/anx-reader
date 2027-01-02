@@ -1,3 +1,4 @@
+import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/service/tts/base_tts.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
@@ -130,6 +131,21 @@ class _TtsFabState extends State<TtsFab> with SingleTickerProviderStateMixin {
                                   TtsHandler().playNext();
                                 },
                               ),
+                              ValueListenableBuilder<bool>(
+                                valueListenable:
+                                    TtsHandler().isFollowingNotifier,
+                                builder: (context, isFollowing, _) {
+                                  return _ActionButton(
+                                    icon: isFollowing
+                                        ? Icons.my_location
+                                        : Icons.location_searching,
+                                    tooltip: L10n.of(context).ttsLocate,
+                                    onPressed: () {
+                                      TtsHandler().locateCurrentPosition();
+                                    },
+                                  );
+                                },
+                              ),
                               _ActionButton(
                                 icon: EvaIcons.stop_circle_outline,
                                 onPressed: () {
@@ -181,15 +197,18 @@ class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,
     required this.onPressed,
+    this.tooltip,
   });
 
   final IconData icon;
   final VoidCallback onPressed;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       icon: Icon(icon, size: 22),
+      tooltip: tooltip,
       onPressed: onPressed,
       splashRadius: 20,
       visualDensity: VisualDensity.compact,

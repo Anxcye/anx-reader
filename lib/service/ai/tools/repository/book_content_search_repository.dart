@@ -10,6 +10,7 @@ import 'package:anx_reader/providers/current_reading.dart';
 import 'package:anx_reader/providers/toc_search.dart';
 import 'package:anx_reader/service/ai/tools/input/book_content_search_input.dart';
 import 'package:anx_reader/service/ai/tools/repository/books_repository.dart';
+import 'package:anx_reader/service/book_content/book_content.dart';
 import 'package:anx_reader/service/book_player/book_player_server.dart';
 import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/webView/gererate_url.dart';
@@ -23,16 +24,38 @@ class BookContentSearchRepository {
   BookContentSearchRepository({
     required this.ref,
     BooksRepository? booksRepository,
+    BookContentEngine? bookContentEngine,
     Duration? searchTimeout,
     Duration? sessionIdleTimeout,
+    @visibleForTesting bool? useNativeEngine,
+    @visibleForTesting bool? isWindows,
+    @visibleForTesting
+    Future<Map<String, dynamic>> Function(
+      Book book,
+      BookContentSearchInput input,
+    )? legacySearchRunner,
   })  : _booksRepository = booksRepository ?? const BooksRepository(),
+        _bookContentEngine = bookContentEngine,
         _searchTimeout = searchTimeout ?? const Duration(seconds: 15),
-        _sessionIdleTimeout = sessionIdleTimeout ?? const Duration(minutes: 3);
+        _sessionIdleTimeout = sessionIdleTimeout ?? const Duration(minutes: 3),
+        _useNativeEngine = useNativeEngine,
+        _isWindows = isWindows,
+        _legacySearchRunner = legacySearchRunner;
 
   final WidgetRef ref;
   final BooksRepository _booksRepository;
+  final BookContentEngine? _bookContentEngine;
   final Duration _searchTimeout;
   final Duration _sessionIdleTimeout;
+  final bool? _useNativeEngine;
+  final bool? _isWindows;
+  final Future<Map<String, dynamic>> Function(
+    Book book,
+    BookContentSearchInput input,
+  )? _legacySearchRunner;
+
+  BookContentEngine get _engine =>
+      _bookContentEngine ?? sharedBookContentEngine;
 
   final Map<int, _HeadlessSearchSession> _sessions = {};
 
@@ -46,7 +69,44 @@ class BookContentSearchRepository {
     AnxLog.info(
         'BookContentSearchRepository: Starting search for book=${book.id}, keyword="$keyword"');
 
-    if (Platform.isWindows) {
+    final maxResults = input.resolvedMaxResults();
+    final maxSnippets = input.resolvedMaxSnippets();
+    final maxCharacters = input.resolvedMaxCharacters();
+
+    final enableNative = _useNativeEngine ?? true;
+    final nativeFormat =
+        enableNative ? detectSupportedNativeBookFormat(book.fileFullPath) : null;
+
+    if (nativeFormat != null) {
+      try {
+        return await _runNativeBookSearch(
+          book: book,
+          format: nativeFormat,
+          keyword: keyword,
+          maxResults: maxResults,
+          maxSnippets: maxSnippets,
+          maxCharacters: maxCharacters,
+        );
+      } on Object catch (error, stackTrace) {
+        AnxLog.warning(
+          'BookContentSearchRepository: native search failed for '
+          'book=${book.id} (format=$nativeFormat), falling back to legacy '
+          'search: $error\n$stackTrace',
+        );
+      }
+    } else if (isPdfFilePath(book.fileFullPath)) {
+      AnxLog.info(
+        'BookContentSearchRepository: PDF book=${book.id}; falling back to '
+        'legacy search path',
+      );
+    }
+
+    final legacySearchRunner = _legacySearchRunner;
+    if (legacySearchRunner != null) {
+      return legacySearchRunner(book, input);
+    }
+
+    if (_isWindows ?? Platform.isWindows) {
       final playerState = epubPlayerKey.currentState;
       final currentBookId = ref.read(currentReadingProvider).book?.id;
       if (playerState != null && currentBookId == book.id) {
@@ -56,9 +116,9 @@ class BookContentSearchRepository {
           playerState: playerState,
           book: book,
           keyword: keyword,
-          maxResults: input.resolvedMaxResults(),
-          maxSnippets: input.resolvedMaxSnippets(),
-          maxCharacters: input.resolvedMaxCharacters(),
+          maxResults: maxResults,
+          maxSnippets: maxSnippets,
+          maxCharacters: maxCharacters,
         );
       }
       throw StateError(
@@ -74,9 +134,9 @@ class BookContentSearchRepository {
       final response = await session
           .runSearch(
             keyword: keyword,
-            maxResults: input.resolvedMaxResults(),
-            maxSnippets: input.resolvedMaxSnippets(),
-            maxCharacters: input.resolvedMaxCharacters(),
+            maxResults: maxResults,
+            maxSnippets: maxSnippets,
+            maxCharacters: maxCharacters,
             timeout: _searchTimeout,
           )
           .timeout(
@@ -105,6 +165,127 @@ class BookContentSearchRepository {
         _sessions.remove(book.id);
       }
     }
+  }
+
+  Future<Map<String, dynamic>> _runNativeBookSearch({
+    required Book book,
+    required BookFormat format,
+    required String keyword,
+    required int maxResults,
+    required int maxSnippets,
+    required int? maxCharacters,
+  }) async {
+    AnxLog.info(
+      'BookContentSearchRepository: using pure-Dart BookContentEngine search '
+      '(book=${book.id}, format=$format)',
+    );
+    final stopwatch = Stopwatch()..start();
+    final results = <_SearchResult>[];
+    var completed = false;
+    Object? streamError;
+    StackTrace? streamStackTrace;
+
+    final bookRef = BookRef(
+      path: book.fileFullPath,
+      format: format,
+      cacheKey: '${book.id}:${book.fileFullPath}',
+    );
+    final options = SearchOptions(
+      matchCase: false,
+      maxResults: maxResults,
+      maxSnippetsPerChapter: maxSnippets,
+      maxCharactersPerSnippet: maxCharacters,
+    );
+
+    final done = Completer<void>();
+    late final StreamSubscription<BookSearchProgress> subscription;
+    final timer = Timer(_searchTimeout, () {
+      if (!done.isCompleted) {
+        AnxLog.warning(
+          'BookContentSearchRepository: native search timed out after '
+          '${_searchTimeout.inSeconds}s for book=${book.id}, returning '
+          '${results.length} partial chapter results',
+        );
+        done.complete();
+      }
+    });
+
+    subscription = _engine.search(bookRef, keyword, options: options).listen(
+      (event) {
+        final chapterResult = event.chapterResult;
+        if (chapterResult != null && results.length < maxResults) {
+          results.add(
+            _SearchResult(
+              chapterTitle: chapterResult.chapterTitle.trim(),
+              chapterCfi: chapterResult.chapterCfi.trim(),
+              matches: chapterResult.matches
+                  .take(maxSnippets)
+                  .map(
+                    (match) => _SearchMatch(
+                      cfi: match.cfi.trim(),
+                      pre: _SearchMatch._sanitizeSnippet(
+                        match.pre,
+                        maxCharacters,
+                      ),
+                      match: _SearchMatch._sanitizeSnippet(
+                        match.match,
+                        maxCharacters,
+                      ),
+                      post: _SearchMatch._sanitizeSnippet(
+                        match.post,
+                        maxCharacters,
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          );
+        }
+        if (event.completed || results.length >= maxResults) {
+          completed = true;
+          if (!done.isCompleted) {
+            done.complete();
+          }
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        streamError = error;
+        streamStackTrace = stackTrace;
+        if (!done.isCompleted) {
+          done.complete();
+        }
+      },
+      onDone: () {
+        if (!done.isCompleted) {
+          done.complete();
+        }
+      },
+      cancelOnError: true,
+    );
+
+    try {
+      await done.future;
+    } finally {
+      timer.cancel();
+      await subscription.cancel();
+      stopwatch.stop();
+    }
+
+    if (streamError != null) {
+      Error.throwWithStackTrace(
+        streamError!,
+        streamStackTrace ?? StackTrace.current,
+      );
+    }
+
+    return {
+      'bookId': book.id,
+      'bookTitle': book.title,
+      'keyword': keyword,
+      'results': results.map((result) => result.toMap()).toList(),
+      'searchDurationMs': stopwatch.elapsed.inMilliseconds,
+      'completed': completed,
+    };
   }
 
   Future<Map<String, dynamic>> _runLiveReaderSearch({

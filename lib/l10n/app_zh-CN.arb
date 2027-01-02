@@ -425,6 +425,7 @@
   "ttsType": "朗读引擎类型",
   "ttsTypeInternal": "内置朗读",
   "ttsTypeSystem": "系统朗读",
+  "ttsLocate": "定位到朗读位置",
   "statisticJustNow": "刚刚",
   "statisticMinutesAgo": "{count, plural, =1{1分钟前} other{{count}分钟前}}",
   "statisticHoursAgo": "{count, plural, =1{1小时前} other{{count}小时前}}",

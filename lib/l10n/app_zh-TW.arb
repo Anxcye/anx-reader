@@ -359,6 +359,7 @@
   "ttsType": "TTS 引擎類型",
   "ttsTypeInternal": "內建 TTS",
   "ttsTypeSystem": "系統 TTS",
+  "ttsLocate": "定位到朗讀位置",
   "statisticJustNow": "剛剛",
   "statisticMinutesAgo": "{count, plural, other{{count} 分鐘前}}",
   "statisticHoursAgo": "{count, plural, other{{count} 小時前}}",
