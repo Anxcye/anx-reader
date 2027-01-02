@@ -617,6 +617,8 @@
   "notes": "筆記",
   "eBookProcess": "電子書轉換",
   "chapterSplitting": "章節分割",
+  "smartChapterSplitTitle": "智慧分章（預設）",
+  "smartChapterSplitDesc": "自動辨識中/英/日/韓章節與卷級巢狀目錄，區分量詞避免內文誤切，支援序號連續性過濾、分隔線合併與超長章節二次切分。",
   "deleteCustomRule": "刪除自訂規則",
   "removeRule": "是否刪除「{name}」？",
   "invalidPattern": "無效的正則表達式",

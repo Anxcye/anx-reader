@@ -34,10 +34,9 @@ class _ChapterSplitRulesPageState extends State<ChapterSplitRulesPage> {
   Future<void> _refreshRules() async {
     final prefs = Prefs();
     final activeRule = prefs.activeChapterSplitRule;
-    final storedId = prefs.chapterSplitSelectedRuleId;
 
     setState(() {
-      _selectedRuleId = storedId ?? activeRule.id;
+      _selectedRuleId = activeRule.id;
       _builtinRules = builtinChapterSplitRules
           .map((rule) => _RuleEntry(
                 rule: rule,
@@ -172,34 +171,46 @@ class _ChapterSplitRulesPageState extends State<ChapterSplitRulesPage> {
                   onChanged: (_) => _onSelectRule(rule.id),
                 ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        rule.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      SelectableText(
-                        rule.pattern,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(fontFamily: 'monospace'),
-                      ),
-                      if (!evaluation.isValid)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            evaluation.errorMessage ??
-                                L10n.of(context).invalidPattern,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                              fontSize: 12,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _onSelectRule(rule.id),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rule.isSmartStrategy
+                              ? L10n.of(context).smartChapterSplitTitle
+                              : rule.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        if (rule.isSmartStrategy)
+                          Text(
+                            L10n.of(context).smartChapterSplitDesc,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          )
+                        else
+                          SelectableText(
+                            rule.pattern,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(fontFamily: 'monospace'),
+                          ),
+                        if (!evaluation.isValid)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              evaluation.errorMessage ??
+                                  L10n.of(context).invalidPattern,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 if (allowActions)
